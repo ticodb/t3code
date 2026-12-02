@@ -1827,6 +1827,43 @@ describe("OrchestratorMcpService provider resolution", () => {
     }),
   );
 
+  it.effect("uses provider defaults when a role's provider is overridden without options", () =>
+    Effect.gen(function* () {
+      const codex = {
+        ...rolePrimaryProvider,
+        models: [
+          {
+            slug: primaryRoleSelection.model,
+            name: primaryRoleSelection.model,
+            isCustom: false,
+            capabilities: { optionDescriptors: [] },
+          },
+        ],
+      };
+      const { delegate, selections } = yield* roleHarness({
+        providers: [codex, roleFallbackProvider],
+        roles: [
+          {
+            ...coderRole,
+            modelSelection: {
+              ...fallbackRoleSelection,
+              options: [{ id: "effort", value: "high" }],
+            },
+            fallbackModelSelection: null,
+          },
+        ],
+      });
+      yield* delegate({
+        role: "feature-coder",
+        providerInstanceId: codexInstanceId,
+        model: primaryRoleSelection.model,
+      });
+      assert.deepEqual(selections, [
+        { instanceId: codexInstanceId, model: primaryRoleSelection.model, options: [] },
+      ]);
+    }),
+  );
+
   it.effect("uses an explicit model with the configured provider and options", () =>
     Effect.gen(function* () {
       const model = "gpt-5.5";

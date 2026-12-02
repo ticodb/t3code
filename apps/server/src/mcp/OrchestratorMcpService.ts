@@ -574,10 +574,13 @@ const resolveRoleSelection = Effect.fnUntraced(function* (input: {
   readonly now: number;
 }) {
   const { role, target, providers, settings, projectId, now } = input;
+  const instanceId = target?.providerInstanceId ?? role.modelSelection.instanceId;
   const selection = {
-    instanceId: target?.providerInstanceId ?? role.modelSelection.instanceId,
+    instanceId,
     model: target?.model ?? role.modelSelection.model,
-    options: target?.options ?? role.modelSelection.options ?? [],
+    options:
+      target?.options ??
+      (instanceId === role.modelSelection.instanceId ? (role.modelSelection.options ?? []) : []),
   };
   const checkSelection = Effect.fnUntraced(function* (selection: ModelSelection) {
     const { instanceId, model } = selection;
