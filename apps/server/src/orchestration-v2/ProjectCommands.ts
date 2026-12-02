@@ -2,7 +2,6 @@ import {
   type CommandId,
   type EventId,
   MAX_SCRIPT_ID_LENGTH,
-  type ModelSelection,
   type ProjectIconOverride,
   ProjectId,
   type ProjectScript,
@@ -33,7 +32,6 @@ export interface ProjectMetaUpdateCommand {
   readonly projectId: ProjectId;
   readonly title?: string;
   readonly workspaceRoot?: string;
-  readonly defaultModelSelection?: ModelSelection | null;
   readonly defaultThreadEnvMode?: ThreadEnvMode | null;
   readonly autoPull?: boolean;
   readonly faviconPath?: string | null;
@@ -206,9 +204,6 @@ export function planProjectCommand(input: {
           projectId: command.projectId,
           ...(command.title === undefined ? {} : { title: command.title }),
           ...(command.workspaceRoot === undefined ? {} : { workspaceRoot: command.workspaceRoot }),
-          ...(command.defaultModelSelection === undefined
-            ? {}
-            : { defaultModelSelection: command.defaultModelSelection }),
           ...(command.defaultThreadEnvMode === undefined
             ? {}
             : { defaultThreadEnvMode: command.defaultThreadEnvMode }),

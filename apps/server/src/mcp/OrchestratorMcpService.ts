@@ -1446,12 +1446,14 @@ const make = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
-    const selection = resolveProjectSettings(settings, project.id, project).settings
-      .defaultModelSelection;
+    const selection = yield* ThreadLaunchService.ThreadLaunchService.resolveDefaultModelSelection(
+      project.id,
+      resolveProjectSettings(settings, project.id, project).settings,
+    ).pipe(Effect.provideService(ProviderRegistry.ProviderRegistry, providerRegistry));
     if (selection === null)
       return yield* failure(
         "invalid_request",
-        `Project ${project.id} has no default model, so this caller cannot pick one for it.`,
+        "No default model is set for this project. Choose one in Settings → Threads → New threads → Model.",
       );
     return selection;
   });

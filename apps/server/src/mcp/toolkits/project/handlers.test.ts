@@ -3,6 +3,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";
 import {
+  CommandId,
   EnvironmentId,
   GitCommandError,
   ProjectId,
@@ -31,6 +32,15 @@ import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as LegacyV1ThreadImporter from "../../../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
+import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
+import * as RuntimeLayer from "../../../orchestration-v2/runtimeLayer.ts";
+import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
+import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
+import * as ProjectEnrichment from "../../../project/ProjectEnrichmentService.ts";
+import * as WorkspacePaths from "../../../workspace/WorkspacePaths.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -1634,6 +1644,83 @@ it.effect("reading a project shows the default model and actions saved in Settin
       defaultModelSelection: overrideModel,
       scripts: overrideScripts,
     });
+  }),
+);
+
+it.effect("project updates set and clear the model used by new threads on a folded install", () =>
+  Effect.gen(function* () {
+    const launched: ThreadLaunch.ThreadLaunchInput[] = [];
+    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched,
+    });
+    const overrideModel = { ...modelSelection, model: "claude-sonnet" };
+    const testDependencies = Project.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          RuntimeLayer.layerEventSink,
+          ProjectStore.layer,
+          ProjectionStore.layer,
+          IdAllocator.layer,
+          Layer.mock(LegacyV1ThreadImporter.LegacyV1ThreadImporter)({}),
+          Layer.mock(ThreadCommandExecutor.ThreadCommandExecutor)({}),
+          Layer.mock(ProjectEnrichment.ProjectEnrichmentService)({
+            getAvailable: () =>
+              Effect.succeed({
+                repositoryIdentity: null,
+                faviconPath: null,
+                repositoryIdentityResolved: false,
+              }),
+            invalidate: () => Effect.void,
+          }),
+          Layer.mock(WorkspacePaths.WorkspacePaths)({
+            normalizeWorkspaceRoot: Effect.succeed,
+          }),
+        ).pipe(Layer.provide(SqlitePersistence.layerMemory)),
+      ),
+      Layer.provideMerge(
+        Layer.merge(
+          dependencies,
+          ServerSettings.layerTest({
+            projectSettingsFolded: true,
+            defaultModelSelection: modelSelection,
+          }),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const workspaceRoot = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const projects = yield* Project.ProjectService;
+      yield* projects.create({
+        commandId: CommandId.make("project:create:default-model"),
+        projectId,
+        title: "Client target",
+        workspaceRoot,
+      });
+      const toolkit = yield* ProjectToolkit.pipe(
+        Effect.provide(McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer)),
+      );
+
+      for (const defaultModelSelection of [overrideModel, null]) {
+        const updated = yield* toolkit
+          .handle("t3_project_update", { projectId, defaultModelSelection })
+          .pipe(Stream.unwrap, Stream.runCollect);
+        expect(updated.at(-1)?.result).toMatchObject({ id: projectId, defaultModelSelection });
+        const result = yield* toolkit
+          .handle("t3_thread_launch", { projectId, title: "Use the saved default" })
+          .pipe(Stream.unwrap, Stream.runCollect);
+        expect(result.at(-1)?.result).toMatchObject({
+          modelSelection: defaultModelSelection ?? modelSelection,
+        });
+        expect(
+          Option.getOrThrow(yield* projects.getById(projectId)).defaultModelSelection,
+        ).toBeNull();
+      }
+      expect(launched.map((entry) => entry.modelSelection)).toEqual([
+        overrideModel,
+        modelSelection,
+      ]);
+    }).pipe(Effect.provide(testDependencies));
   }),
 );
 

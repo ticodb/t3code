@@ -2,6 +2,7 @@ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
   CommandId,
   type ChatAttachment,
@@ -21,6 +22,7 @@ import {
   type RunId,
   type RuntimeMode,
   type ScheduledTaskId,
+  type ServerSettings as ServerSettingsSnapshot,
   type GitCommandError,
   type GitManagerServiceError,
   TaskFolderError,
@@ -288,7 +290,26 @@ export class ThreadLaunchService extends Context.Service<
     >;
     readonly prepareRun: (input: ThreadLaunchPreparationInput) => Effect.Effect<void>;
   }
->()("t3/orchestration-v2/ThreadLaunchService") {}
+>()("t3/orchestration-v2/ThreadLaunchService") {
+  static readonly resolveDefaultModelSelection = Effect.fn(
+    "ThreadLaunchService.resolveDefaultModelSelection",
+  )(function* (projectId: ProjectId, effectiveSettings: ServerSettingsSnapshot) {
+    if (
+      effectiveSettings.defaultModelSelection === null ||
+      effectiveSettings.fallbackModelSelection === null
+    )
+      return effectiveSettings.defaultModelSelection;
+    const registry = yield* ProviderRegistry.ProviderRegistry;
+    return resolveNewThreadModelSelection({
+      defaultSelection: effectiveSettings.defaultModelSelection,
+      fallbackSelection: effectiveSettings.fallbackModelSelection,
+      providers: yield* registry.getProviders,
+      settings: effectiveSettings,
+      projectId,
+      now: yield* Clock.currentTimeMillis,
+    }).selection;
+  });
+}
 
 const isThreadLaunchError = Schema.is(ThreadLaunchError);
 

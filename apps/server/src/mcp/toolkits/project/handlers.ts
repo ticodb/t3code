@@ -33,7 +33,6 @@ import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as DateTime from "effect/DateTime";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
   resolveProjectFileBackedSetting,
   resolveProjectSettings,
@@ -438,24 +437,17 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           launchedModel ??
           validatedModelSelection ??
           caller?.modelSelection ??
-          (projectDefaults
-            ? resolveNewThreadModelSelection({
-                defaultSelection: projectDefaults.defaultModelSelection,
-                fallbackSelection: projectDefaults.fallbackModelSelection,
-                providers: yield* ProviderRegistry.ProviderRegistry.pipe(
-                  Effect.flatMap((registry) => registry.getProviders),
-                ),
-                settings: projectDefaults,
+          (projectDefaults === undefined
+            ? null
+            : yield* ThreadLaunch.ThreadLaunchService.resolveDefaultModelSelection(
                 projectId,
-                now: DateTime.toEpochMillis(yield* DateTime.now),
-              }).selection
-            : null) ??
-          undefined;
-        if (modelSelection === undefined)
+                projectDefaults,
+              ));
+        if (modelSelection === null)
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models.",
+              "No default model is set for this project. Choose one in Settings → Threads → New threads → Model, or pass modelSelection.",
           });
         let startedRuntimeMode =
           projectDefaults !== undefined && input.runtimeMode === undefined

@@ -4632,6 +4632,9 @@ describe("OrchestratorMcpService provider resolution", () => {
       defaults: {
         readonly project: ScheduledTask["modelSelection"] | null;
         readonly environment?: ScheduledTask["modelSelection"];
+        readonly override?: ScheduledTask["modelSelection"];
+        readonly fallback?: ScheduledTask["modelSelection"];
+        readonly providers?: readonly ServerProvider[];
       } = { project: existing.modelSelection },
     ) =>
       OrchestratorMcpService.layer.pipe(
@@ -4644,12 +4647,25 @@ describe("OrchestratorMcpService provider resolution", () => {
             Layer.mock(ThreadManagementService.ThreadManagementService)({
               getThreadShell: () => Effect.succeed(null),
             }),
-            ServerSettings.layerTest(
-              defaults.environment === undefined
+            ServerSettings.layerTest({
+              ...(defaults.environment === undefined
                 ? {}
-                : { defaultModelSelection: defaults.environment },
-            ),
-            Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+                : { defaultModelSelection: defaults.environment }),
+              ...(defaults.override === undefined
+                ? {}
+                : {
+                    projectSettingsFolded: true,
+                    projectSettingsOverrides: {
+                      [projectId]: { defaultModelSelection: defaults.override },
+                    },
+                  }),
+              ...(defaults.fallback === undefined
+                ? {}
+                : { fallbackModelSelection: defaults.fallback }),
+            }),
+            Layer.mock(ProviderRegistry.ProviderRegistry)({
+              getProviders: Effect.succeed(defaults.providers ?? []),
+            }),
             Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
               list: () => Effect.succeed([]),
             }),
@@ -4699,12 +4715,50 @@ describe("OrchestratorMcpService provider resolution", () => {
       }),
     );
 
-    it.effect("uses the environment's default model when the project inherits it", () =>
+    const environmentDefault = {
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      model: "claude-opus-5-5",
+    };
+    const providers: ServerProvider[] = ["claudeAgent", "codex"].map((driver) => ({
+      instanceId: ProviderInstanceId.make(driver),
+      driver: ProviderDriverKind.make(driver),
+      enabled: true,
+      installed: true,
+      status: "ready",
+      version: null,
+      auth: { status: "authenticated" },
+      checkedAt: "2026-01-01T00:00:00Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+      ...(driver === "claudeAgent"
+        ? {
+            usageLimits: {
+              checkedAt: "2026-01-01T00:00:00Z",
+              windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 100 }],
+            },
+          }
+        : {}),
+    }));
+
+    it.effect.each([
+      {
+        name: "uses the environment's default model when the project inherits it",
+        defaults: {},
+        expected: environmentDefault,
+      },
+      {
+        name: "uses the project model override before the environment default",
+        defaults: { override: existing.modelSelection },
+        expected: existing.modelSelection,
+      },
+      {
+        name: "uses the fallback model when the environment default is exhausted",
+        defaults: { fallback: existing.modelSelection, providers },
+        expected: existing.modelSelection,
+      },
+    ])("$name", ({ defaults, expected }) =>
       Effect.gen(function* () {
-        const environmentDefault = {
-          instanceId: ProviderInstanceId.make("claudeAgent"),
-          model: "claude-opus-5-5",
-        };
         const inputs = yield* Ref.make<ReadonlyArray<ScheduledTaskUpsertInput>>([]);
         const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
           Effect.provide(
@@ -4713,14 +4767,14 @@ describe("OrchestratorMcpService provider resolution", () => {
               yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]),
               existing,
               inputs,
-              { project: null, environment: environmentDefault },
+              { project: null, environment: environmentDefault, ...defaults },
             ),
           ),
         );
         yield* mcp.scheduleTask(client, { projectId, prompt: "Check the build", schedule });
         assert.deepEqual(
           (yield* Ref.get(inputs)).map((input) => input.modelSelection),
-          [environmentDefault],
+          [expected],
         );
       }),
     );
