@@ -55,6 +55,18 @@ async function loadHooks(
 }
 
 describe("Pi orchestration prompt section", () => {
+  it.each([true, false])(
+    "uses ask_user guidance only when the tool is offered (%s)",
+    async (questionCards) => {
+      const bridge = await loadMcpBridge({ questionCards });
+      const result = await bridge.handlers.get("before_agent_start")!(
+        { systemPrompt: "base" },
+        { ui: { notify: assert.fail } },
+      );
+      assert.equal(result?.systemPrompt.includes("call `ask_user`"), questionCards);
+    },
+  );
+
   it.each([
     {
       name: "on Pi builds without prompt sections",

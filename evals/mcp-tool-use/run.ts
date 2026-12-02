@@ -619,6 +619,7 @@ const claudeQueryOptions = (
   const input: Parameters<typeof makeClaudeQueryOptions>[0] & {
     readonly deviceToolsAvailable?: boolean;
     readonly browserToolsAvailable?: boolean;
+    readonly questionCardsAvailable?: boolean;
   } = {
     modelSelection: { instanceId: ProviderInstanceId.make(CLAUDE_PROVIDER), model },
     nativeThreadId: "mcp-tool-use-eval",
@@ -628,6 +629,7 @@ const claudeQueryOptions = (
     agentFeedback,
     deviceToolsAvailable: device,
     browserToolsAvailable: browser,
+    questionCardsAvailable: true,
   };
   return makeClaudeQueryOptions(input);
 };
@@ -685,7 +687,7 @@ const t3ContextReport = (model: Model) => {
   const descriptions = t3Tools.reduce((sum, tool) => sum + valueText(tool.description).length, 0);
   const schemas = JSON.stringify(t3Tools).length;
   return [
-    `- T3 context: system text ${size((isCodex(model) ? JSON.stringify(buildCodexAdditionalContext({ model }, { browser: true, device: true })) : t3SystemAppend(model)).length)}`,
+    `- T3 context: system text ${size((isCodex(model) ? JSON.stringify(buildCodexAdditionalContext({ model }, { browser: true, device: true, askUser: true })) : t3SystemAppend(model)).length)}`,
     `tool descriptions ${size(descriptions)}`,
     `full tool schemas ${size(schemas)} across ${t3Tools.length} tools.`,
   ].join(", ");
@@ -734,7 +736,7 @@ export const buildBase = (
     readonly arm?: Arm;
   },
 ) => {
-  const t3 = visibleT3Tools(options);
+  const t3 = visibleT3Tools(options).filter((tool) => tool.name !== `${T3_PREFIX}ask_user`);
   const firstAssistant = template.messages.findIndex((message) => message.role === "assistant");
   const head = template.messages.slice(0, firstAssistant === -1 ? undefined : firstAssistant);
   const systemTexts = [
@@ -872,7 +874,7 @@ const buildCodexBase = (
       reasoningEffort: effort,
       agentFeedback: options.agentFeedback ?? "off",
     },
-    { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
+    { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true, askUser: true },
   );
   input.push(
     ...Object.entries(context).map(([key, entry]) =>

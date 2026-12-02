@@ -1052,6 +1052,7 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
   const options = (input: {
     readonly mcp: boolean;
     readonly deviceToolsAvailable: boolean;
+    readonly questionCardsAvailable?: boolean;
     readonly agentFeedback?: "off" | "on-request" | "auto";
   }) =>
     ClaudeAdapterV2.makeClaudeQueryOptions({
@@ -1066,11 +1067,22 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
         ? { mcpServers: { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } } }
         : {}),
       deviceToolsAvailable: input.deviceToolsAvailable,
+      questionCardsAvailable: input.questionCardsAvailable ?? false,
       agentFeedback: input.agentFeedback ?? "off",
       environment: {},
     });
   const append = (input: Parameters<typeof options>[0]) =>
     (options(input).systemPrompt as { readonly append?: string }).append ?? "";
+
+  it("steers Claude to its native question tool only when question cards are on", () => {
+    const input = { mcp: true, deviceToolsAvailable: false };
+    const enabled = append({ ...input, questionCardsAvailable: true });
+    assert.include(enabled, "call `AskUserQuestion`");
+    assert.include(enabled, "At most 4 per call; call again for more.");
+    assert.notInclude(enabled, "`ask_user`");
+    assert.notInclude(append(input), "### Questions for the user");
+    assert.deepEqual(options(input).disallowedTools, ["mcp__t3-code__ask_user"]);
+  });
 
   it("gives a session with device access the device block and the ToolSearch line to load it", () => {
     const text = append({ mcp: true, deviceToolsAvailable: true });

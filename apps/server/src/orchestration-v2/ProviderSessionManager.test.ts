@@ -938,6 +938,8 @@ function runBrowserAccessScenario(input: {
   readonly enableAgentBrowserAccess: boolean;
   readonly projectOverride: boolean;
   readonly deviceOverride?: boolean;
+  readonly agentQuestionCards?: ServerSettingsType["agentQuestionCards"];
+  readonly questionCardsOverride?: ServerSettingsType["agentQuestionCards"];
   readonly enableAgentDeviceAccess?: boolean;
   readonly enableDeviceSupport?: boolean;
   readonly createThread?: boolean;
@@ -1002,6 +1004,9 @@ function runBrowserAccessScenario(input: {
             : (layer: ReturnType<typeof ServerSettings.layerTest>) => layer)(
             ServerSettings.layerTest({
               enableAgentBrowserAccess: input.enableAgentBrowserAccess,
+              ...(input.agentQuestionCards === undefined
+                ? {}
+                : { agentQuestionCards: input.agentQuestionCards }),
               ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
               ...(input.enableAgentDeviceAccess === undefined
                 ? {}
@@ -1015,6 +1020,9 @@ function runBrowserAccessScenario(input: {
                   ...(input.deviceOverride === undefined
                     ? {}
                     : { enableAgentDeviceAccess: input.deviceOverride }),
+                  ...(input.questionCardsOverride === undefined
+                    ? {}
+                    : { agentQuestionCards: input.questionCardsOverride }),
                   ...(input.projectMcpServers === undefined
                     ? {}
                     : { mcpServers: input.projectMcpServers }),
@@ -2899,7 +2907,7 @@ it.effect(
         assert.equal(resolved?.thread.threadId, threadId);
         assert.deepEqual(
           resolved?.capabilities,
-          new Set(["preview", "orchestration", "worktree", "pull-requests", "issues"]),
+          new Set(["preview", "orchestration", "worktree", "pull-requests", "issues", "ask-user"]),
         );
 
         assert.isFalse(yield* captured!.hasPendingWake!);
@@ -3011,7 +3019,7 @@ it.effect(
         const resolved = yield* registry.resolve(token!);
         assert.deepEqual(
           resolved?.capabilities,
-          new Set(["orchestration", "worktree", "pull-requests", "issues"]),
+          new Set(["orchestration", "worktree", "pull-requests", "issues", "ask-user"]),
         );
 
         yield* manager.close(providerSessionId);
@@ -6774,6 +6782,25 @@ it.effect(
         projectExists: false,
       });
       assert.isFalse(denied?.capabilities?.has("device"));
+    }),
+);
+
+it.effect.each([
+  { agentQuestionCards: undefined, questionCardsOverride: undefined, available: true },
+  { agentQuestionCards: "off", questionCardsOverride: undefined, available: false },
+  { agentQuestionCards: "on", questionCardsOverride: "off", available: false },
+  { agentQuestionCards: "off", questionCardsOverride: "on", available: true },
+] as const)(
+  "ProviderSessionManagerV2 issues question card access from effective settings %#",
+  ({ agentQuestionCards, questionCardsOverride, available }) =>
+    Effect.gen(function* () {
+      const session = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: false,
+        projectOverride: false,
+        ...(agentQuestionCards === undefined ? {} : { agentQuestionCards }),
+        ...(questionCardsOverride === undefined ? {} : { questionCardsOverride }),
+      });
+      assert.equal(session?.capabilities?.has("ask-user"), available);
     }),
 );
 

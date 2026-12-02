@@ -108,6 +108,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   );
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
+  const mixedQuestionCards = useScopedSettingsMixed(["agentQuestionCards"]);
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
@@ -437,6 +438,23 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             }
           />
           {workspaceRow}
+          <SettingsRow
+            serverScoped
+            settingKeys={["agentQuestionCards"]}
+            mixed={mixedQuestionCards}
+            {...searchableSetting("question-cards")}
+            description={gt`Agents ask what they need from you as cards you answer by clicking. When off, they ask in plain text.`}
+            control={
+              <Switch
+                aria-label={gt`Question cards`}
+                mixed={mixedQuestionCards}
+                checked={!mixedQuestionCards && settings.agentQuestionCards === "on"}
+                onCheckedChange={(enabled) =>
+                  updateSettings({ agentQuestionCards: enabled ? "on" : "off" })
+                }
+              />
+            }
+          />
         </>
       ) : (
         <>

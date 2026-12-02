@@ -10,9 +10,9 @@ Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of the
 - **Preview browser**: Before publishing, agents verify their visual with T3 Code's bundled headless Chromium (~120 MB one-time download, shared with [remote browser tabs](./remote-access.md#browser-host-setup)).
 - **Network restrictions**: Previews can load public CDN assets but block private/local-network IPs. If Clash/Mihomo fake-IP DNS causes CDN loads to fail, inline the resource, add the host to `fake-ip-filter`, or switch proxy DNS to `redir-host`.
 
-## Forms and choices
+## Forms
 
-When an agent needs you to pick options or fill in a few values, it can show a small form in the thread instead of a page. Ask for one ("give me something I can click through"), or an agent may offer one for a choice with several parts. Forms use [A2UI](https://a2ui.org), an open format for agent interfaces, and work with every provider, on web, desktop, and mobile.
+When you need to fill in several fields together, ask the agent to show a form in the thread. Forms use [A2UI](https://a2ui.org), an open format for agent interfaces, and work with every provider, on web, desktop, and mobile.
 
 Pressing a form's button sends what you entered to the agent as your next message, so it shows in the thread like anything else you send. If the agent is busy, it is queued. Forms follow your theme. Pages that were shared through a guest link can be viewed, but their buttons do nothing.
 

@@ -123,6 +123,7 @@ const claudeSystemAppend = () => {
       model: "claude-opus-5-5",
     },
     nativeThreadId: "context-budget",
+    questionCardsAvailable: true,
     resume: false,
     cwd: null,
     mcpServers: { "t3-code": { type: "http", url: "http://127.0.0.1/mcp" } },
@@ -134,7 +135,7 @@ const codexAdditionalContext = () =>
   Object.values(
     buildCodexAdditionalContext(
       { model: "gpt-6.1-sol", modelName: "GPT-6.1 Sol", reasoningEffort: "high" },
-      { browser: true, device: true },
+      { browser: true, device: true, askUser: true },
     ),
   )
     .map((entry) => entry.value)

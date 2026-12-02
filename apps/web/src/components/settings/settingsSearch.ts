@@ -325,6 +325,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("new thread project provider reasoning effort")],
   },
   {
+    id: "question-cards",
+    title: msg("Question cards"),
+    to: "/settings/threads",
+    scope: "project-defaults",
+  },
+  {
     id: "roles",
     title: msg("Roles"),
     to: "/settings/threads",

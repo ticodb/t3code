@@ -16,6 +16,7 @@ import {
   ProviderInstanceId,
   ProviderInteractionMode,
   RuntimeMode,
+  RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -310,6 +311,7 @@ it.effect("rejects a metadata-only response when the screenshot is saved", () =>
 
 const layerRecordingTools = (calls: Array<unknown>) => {
   const RecordingToolkit = Toolkit.make(
+    OrchestratorToolkit.tools.ask_user,
     OrchestratorToolkit.tools.delegate_task,
     OrchestratorToolkit.tools.t3_thread_list,
     OrchestratorToolkit.tools.t3_thread_read,
@@ -330,6 +332,12 @@ const layerRecordingTools = (calls: Array<unknown>) => {
   return McpHttpServer.toolkitRegistration(
     RecordingToolkit,
     McpToolAccess.toLayer(RecordingToolkit, {
+      ask_user: McpToolAccess.actsAsCaller(() =>
+        Effect.succeed({
+          requestId: RuntimeRequestId.make("question-request"),
+          message: "Question card shown.",
+        }),
+      ),
       delegate_task: record,
       t3_thread_list: record,
       t3_thread_read: record,
@@ -693,6 +701,29 @@ it.effect("rejects a hand-registered tool's undeclared argument before asking th
       ]);
     }),
   ).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("hides ask_user without the question card capability", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const entry = server.tools.find(({ tool }) => tool.name === "ask_user")!;
+    const enabled = Context.getOrUndefined(entry.annotations, McpSchema.EnabledWhen)!;
+    const withQuestionCards = {
+      ...invocation,
+      capabilities: new Set([...invocation.capabilities, "ask-user"] as const),
+    };
+    const isOffered = (scope: typeof withQuestionCards) =>
+      Effect.sync(() => enabled(client.initializePayload)).pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+      );
+
+    expect(yield* isOffered(invocation)).toBe(false);
+    expect(yield* isOffered(withQuestionCards)).toBe(true);
+    const denied = yield* callTool("ask_user", {
+      questions: [{ header: "Date", question: "When should we launch?" }],
+    }).pipe(Effect.flip);
+    expect(denied.message).toBe("Tool 'ask_user' not found");
+  }).pipe(Effect.provide(layerRecordingTools([]))),
 );
 
 it.effect("decodes null optional arguments the way it decodes omitted ones", () => {

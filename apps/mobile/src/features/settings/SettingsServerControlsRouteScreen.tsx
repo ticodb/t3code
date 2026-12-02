@@ -61,6 +61,7 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "defaultRuntimeMode",
     "responseStreamingMode",
     "enableAgentBrowserAccess",
+    "agentQuestionCards",
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
   ],
@@ -422,6 +423,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     value={uniform("enableAgentBrowserAccess")}
                     disabled={disabledFor("enableAgentBrowserAccess")}
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
+                  />
+                </SettingsSection>
+                <SettingsSection>
+                  <SettingsSwitchRow
+                    icon="questionmark.bubble"
+                    label={gt`Question cards`}
+                    subtitle={managedSubtitle(
+                      "agentQuestionCards",
+                      gt`Agents ask what they need from you as cards you answer by clicking. When off, they ask in plain text.`,
+                    )}
+                    value={
+                      isMixed("agentQuestionCards") ? null : uniform("agentQuestionCards") === "on"
+                    }
+                    disabled={disabledFor("agentQuestionCards")}
+                    onValueChange={(value) => write({ agentQuestionCards: value ? "on" : "off" })}
                   />
                 </SettingsSection>
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />

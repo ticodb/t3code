@@ -12,7 +12,7 @@ describe("buildCodexAdditionalContext", () => {
   describe.each([
     { model: "custom-model", modelName: "Custom 🦊 Model", reasoningEffort: "xhigh" },
   ])("with runtime $model", (runtime) => {
-    it.each([undefined, { browser: true, device: true }])(
+    it.each([undefined, { browser: true, device: true, askUser: true }])(
       "keeps every entry within Codex's per-entry cap with tools %j",
       (availability) => {
         const context = buildCodexAdditionalContext(runtime, availability);
@@ -44,6 +44,18 @@ describe("Codex runtime context", () => {
 });
 
 describe("Codex orchestration context", () => {
+  it("adds a fourth section only when the session holds question card access", () => {
+    const context = (askUser: boolean) =>
+      buildCodexAdditionalContext(
+        { model: "gpt-6.1-sol" },
+        { browser: true, device: false, askUser },
+      );
+
+    NodeAssert.match(context(true).t3_code_orchestration_04!.value, /call `ask_user`/);
+    NodeAssert.doesNotMatch(context(true).t3_code_orchestration_04!.value, /AskUserQuestion/);
+    NodeAssert.equal(context(false).t3_code_orchestration_04, undefined);
+  });
+
   it("routes subagents native first, delegate_task for the rest", () => {
     const orchestration = Object.entries(buildCodexAdditionalContext({ model: "gpt-6.1-sol" }))
       .filter(([key]) => key.startsWith("t3_code_orchestration_"))
