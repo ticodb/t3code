@@ -636,11 +636,11 @@ describe("mobile task permissions", () => {
     useSelectedThreadRequests().onSelectUserInputOption(requestId, state.question, "TypeScript");
     state.grantedEnvironments.add("secondary");
     const requests = useSelectedThreadRequests();
-    expect(requests.activePendingUserInputAnswers).toEqual({ language: "TypeScript" });
+    expect(requests.userInput.responsePlan.ready[0]?.answers).toEqual({ language: "TypeScript" });
     state.grantedEnvironments.delete("secondary");
     await requests.onSubmitUserInput();
     expect(state.answer).not.toHaveBeenCalled();
-    expect(useSelectedThreadRequests().activePendingUserInputAnswers).toEqual({
+    expect(useSelectedThreadRequests().userInput.responsePlan.ready[0]?.answers).toEqual({
       language: "TypeScript",
     });
     state.grantedEnvironments.add("secondary");

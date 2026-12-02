@@ -32,6 +32,7 @@ import {
 
 interface PendingActionState {
   questionIndex: number;
+  hasQuestionStepper?: boolean;
   isLastQuestion: boolean;
   canAdvance: boolean;
   isResponding: boolean;
@@ -305,6 +306,17 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         : null}
     </>
   );
+
+  if (pendingAction?.hasQuestionStepper) {
+    return (
+      <div className={cn("flex items-center justify-end", compact ? "gap-1.5" : "gap-2")}>
+        {children}
+        {canInterrupt || stopPhase === "pending" || stopPhase === "timedOut"
+          ? renderStopGenerationButton(true)
+          : null}
+      </div>
+    );
+  }
 
   if (pendingAction) {
     return (

@@ -22004,5 +22004,35 @@
   "e89cb2c807088134": "Change in New threads",
   "56c0f5c428879692": "No roles yet",
   "5fe9c8f3a4175a57": "Roles",
-  "39e3bd801b212014": "agent role delegation model effort fallback"
+  "39e3bd801b212014": "agent role delegation model effort fallback",
+  "91a8423785716104": "All questions",
+  "d433f36c4e38f6b9": "Dismiss all",
+  "6da5b998d4b9c78d": "Answer to send",
+  "8add4081e25298b3": "Answered",
+  "3621b68bdaed7854": "Skipped",
+  "21fed156edf56502": "Open",
+  "8a8dcbd4db7b9024": ["Card ", ["n"]],
+  "262ad34f88759a4d": ["Question ", ["n"], " of ", ["total"]],
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " question"],
+        "other": [["n"], " questions"]
+      }
+    ]
+  ],
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Send ", ["n"], " answer"],
+        "other": ["Send ", ["n"], " answers"]
+      }
+    ]
+  ],
+  "4da1c3182f0243aa": ["Sends ", ["n"], " messages, one per card"],
+  "54675aea857ac955": [["card"], ": answer every question to send it"]
 }

@@ -12716,5 +12716,37 @@
   "91f782c6268111ee": "PM",
   "3ce0179b0a9e5c69": "Inga leverantörer tillgängliga",
   "cab169cc97af2bf8": "Redigera roller i datorappen eller på webben.",
-  "c0eaf0b8b284c44e": "roller"
+  "c0eaf0b8b284c44e": "roller",
+  "91a8423785716104": "Alla frågor",
+  "d433f36c4e38f6b9": "Avfärda alla",
+  "6da5b998d4b9c78d": "Svara för att skicka",
+  "8add4081e25298b3": "Besvarad",
+  "3621b68bdaed7854": "Överhoppad",
+  "21fed156edf56502": "Öppen",
+  "5df4ae7aee07f400": "Nästa fråga",
+  "b81daff902d87761": "Föregående fråga",
+  "8a8dcbd4db7b9024": ["Kort ", ["n"]],
+  "262ad34f88759a4d": ["Fråga ", ["n"], " av ", ["total"]],
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " fråga"],
+        "other": [["n"], " frågor"]
+      }
+    ]
+  ],
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Skicka ", ["n"], " svar"],
+        "other": ["Skicka ", ["n"], " svar"]
+      }
+    ]
+  ],
+  "4da1c3182f0243aa": ["Skickar ", ["n"], " meddelanden, ett per kort"],
+  "54675aea857ac955": [["card"], ": svara på alla frågor för att skicka kortet"]
 }

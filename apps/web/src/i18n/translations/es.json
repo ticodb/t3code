@@ -22299,5 +22299,35 @@
   "e89cb2c807088134": "Cambiar en Hilos nuevos",
   "56c0f5c428879692": "Todavía no hay roles",
   "5fe9c8f3a4175a57": "Roles",
-  "39e3bd801b212014": "agente rol delegación modelo razonamiento alternativa"
+  "39e3bd801b212014": "agente rol delegación modelo razonamiento alternativa",
+  "91a8423785716104": "Todas las preguntas",
+  "d433f36c4e38f6b9": "Descartar todo",
+  "6da5b998d4b9c78d": "Responde para enviar",
+  "8add4081e25298b3": "Respondida",
+  "3621b68bdaed7854": "Omitida",
+  "21fed156edf56502": "Pendiente",
+  "8a8dcbd4db7b9024": ["Tarjeta ", ["n"]],
+  "262ad34f88759a4d": ["Pregunta ", ["n"], " de ", ["total"]],
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " pregunta"],
+        "other": [["n"], " preguntas"]
+      }
+    ]
+  ],
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Enviar ", ["n"], " respuesta"],
+        "other": ["Enviar ", ["n"], " respuestas"]
+      }
+    ]
+  ],
+  "4da1c3182f0243aa": ["Envía ", ["n"], " mensajes, uno por tarjeta"],
+  "54675aea857ac955": [["card"], ": responde todas las preguntas para enviarla"]
 }

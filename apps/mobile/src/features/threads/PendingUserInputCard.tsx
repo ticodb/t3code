@@ -8,8 +8,8 @@ import {
   type TextDirection,
 } from "@t3tools/shared/textDirection";
 import { useNavigation } from "@react-navigation/native";
-import { Plural, T, useGT, Var, plural, part } from "gt-react-native";
-import { useRef } from "react";
+import { Plural, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
+import { useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -33,17 +33,34 @@ import {
 } from "../files/filePath";
 import { useLiveThreadLinkLabels } from "../../state/entities";
 import {
+  activeUserInputStepIndex,
   isPendingUserInputOptionSelected,
-  type PendingUserInputDraftAnswer,
+  moveToUserInputStep,
+  pendingUserInputCardLabel,
+  pendingUserInputGroupLabel,
+  pendingUserInputSendHints,
+  pendingUserInputSendLabel,
+  pendingUserInputStepLabel,
+  pendingUserInputStepStatus,
+  questionPlainText,
+  type PendingUserInputDraftsByCard,
+  type PendingUserInputNavigation,
+  type PendingUserInputResponsePlan,
+  type PendingUserInputStep,
 } from "@t3tools/client-runtime/state/pending-user-input";
-import type { PendingUserInput } from "../../lib/threadActivity";
+export interface PendingUserInputCardModel {
+  readonly steps: ReadonlyArray<PendingUserInputStep>;
+  readonly draftsByCard: PendingUserInputDraftsByCard;
+  readonly responsePlan: PendingUserInputResponsePlan;
+  readonly isResponding: boolean;
+}
 
 export interface PendingUserInputCardProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly workspaceRoot: string | null;
   readonly canOperateThread: boolean;
-  readonly pendingUserInput: PendingUserInput;
+  readonly userInput: PendingUserInputCardModel;
   readonly maxHeight: DerivedValue<number>;
   readonly collapsed: boolean;
   readonly onToggleCollapsed: () => void;
@@ -52,9 +69,6 @@ export interface PendingUserInputCardProps {
   readonly cardCoverage: SharedValue<number>;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   readonly onInputFocusChange?: (focused: boolean) => void;
-  readonly drafts: Record<string, PendingUserInputDraftAnswer>;
-  readonly answers: Record<string, string | ReadonlyArray<string>> | null;
-  readonly respondingUserInputId: RuntimeRequestId | null;
   readonly onSelectOption: (
     requestId: RuntimeRequestId,
     question: ThreadUserInputQuestion,
@@ -66,7 +80,7 @@ export interface PendingUserInputCardProps {
     customAnswer: string,
   ) => void;
   readonly onSubmit: () => Promise<unknown>;
-  readonly onDismiss: () => Promise<unknown>;
+  readonly onDismiss: (requestId?: RuntimeRequestId) => Promise<unknown>;
 }
 
 function proseDirectionStyle(text: string, setDirection: TextDirection | undefined) {
@@ -123,18 +137,32 @@ function QuestionText(props: {
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
-  const questionCount = props.pendingUserInput.questions.length;
-  const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
-  const isResponding = props.respondingUserInputId === props.pendingUserInput.requestId;
+  const m = useMessages();
+  const { steps, draftsByCard, responsePlan, isResponding } = props.userInput;
+  const [navigation, setNavigation] = useState<PendingUserInputNavigation>({});
+  const [showOverview, setShowOverview] = useState(false);
+  const questionIndex = activeUserInputStepIndex(steps, navigation);
+  const activeStep = steps[questionIndex];
+  const prompt = activeStep?.card;
+  const questionCount = steps.length;
+  const multipleQuestions = questionCount > 1;
+  const multipleCards = steps.some((step) => step.card !== prompt);
+  const canDismissAll = multipleCards && steps.every((step) => step.card.dismissible);
+  const overview = multipleQuestions && showOverview;
+  const canRespond = prompt?.responseCapability !== "not_resumable";
   const responseDisabled = !canRespond || isResponding;
+  const jump = (index: number) => {
+    setNavigation((current) => moveToUserInputStep(current, steps, draftsByCard, index));
+    setShowOverview(false);
+  };
   const setDirection = markdownProseDirection(
-    props.pendingUserInput.questions
+    prompt?.questions
       .flatMap((question) => [
         question.header,
         question.question,
         ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
       ])
-      .join(" "),
+      .join(" ") ?? "",
   );
 
   const { cardCoverage, cardProgress, maxHeight } = props;
@@ -173,6 +201,20 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   }));
   const overlayHeightStyle = useAnimatedStyle(() => ({ height: maxHeight.value }));
 
+  if (!activeStep || !prompt) return null;
+  const { question } = activeStep;
+  const draft = draftsByCard.get(prompt.requestId)?.[question.id];
+  const status = multipleQuestions
+    ? steps.map((step) => pendingUserInputStepStatus(step, draftsByCard, navigation, m))
+    : [];
+  const markdownProps = {
+    environmentId: props.environmentId,
+    threadId: props.threadId,
+    workspaceRoot: props.workspaceRoot,
+    setDirection,
+    preserveSoftBreaks: true,
+  };
+  const submitEnabled = responsePlan.ready.length > 0 && !isResponding && props.canOperateThread;
   const stopButton = props.onStopThread ? (
     <ControlPill
       accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
@@ -248,12 +290,21 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           className="flex-1 flex-row items-start gap-2"
         >
           <View className="flex-1 gap-2.5">
-            <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-              <T>User input needed</T>
-            </Text>
-            <Text className="font-t3-bold text-lg text-foreground">
-              <T>Fill in the pending answers</T>
-            </Text>
+            {multipleQuestions ? (
+              <Text numberOfLines={2} className="font-t3-bold text-base text-foreground">
+                {question.header}
+                {multipleCards ? ` · ${pendingUserInputCardLabel(activeStep, m)}` : ""}
+              </Text>
+            ) : (
+              <>
+                <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
+                  <T>User input needed</T>
+                </Text>
+                <Text className="font-t3-bold text-lg text-foreground">
+                  <T>Fill in the pending answers</T>
+                </Text>
+              </>
+            )}
           </View>
           <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
             <SymbolView
@@ -266,7 +317,21 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         </Pressable>
         {stopButton}
       </View>
+      {multipleQuestions ? (
+        <View className="flex-row flex-wrap items-center justify-between gap-x-2">
+          <Text className="font-sans text-xs text-foreground-muted">
+            {pendingUserInputStepLabel(questionIndex + 1, questionCount, m)}
+          </Text>
+          <Button
+            label={gt`All questions`}
+            size="compact"
+            tone={overview ? "secondary" : "text"}
+            onPress={() => setShowOverview(!overview)}
+          />
+        </View>
+      ) : null}
       <ScrollView
+        key={overview ? "overview" : activeStep.key}
         bounces={false}
         className="min-h-0"
         contentContainerClassName="gap-2.5 pb-1"
@@ -275,32 +340,104 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         showsVerticalScrollIndicator
         style={{ flexShrink: 1 }}
       >
-        {!canRespond ? (
-          <Text className="font-sans text-sm leading-5 text-foreground-muted">
-            <T>
-              The provider process for this request is no longer available. Interrupt or restart the
-              run to continue.
-            </T>
-          </Text>
+        {multipleQuestions && !overview ? (
+          <View className="flex-row flex-wrap items-center">
+            {steps.map((step, index) => {
+              const state = status[index]?.state;
+              return (
+                <Pressable
+                  key={step.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: index === questionIndex }}
+                  accessibilityLabel={`${pendingUserInputStepLabel(index + 1, questionCount, m)} · ${status[index]?.label}`}
+                  onPress={() => jump(index)}
+                  className={cn(
+                    "h-9 w-8 items-center justify-center rounded-md active:bg-subtle",
+                    step.questionIndex === 0 && index > 0 && "ml-2",
+                  )}
+                >
+                  <View
+                    className={cn(
+                      "h-5 w-5 items-center justify-center rounded-full border",
+                      index === questionIndex ? "border-primary" : "border-transparent",
+                    )}
+                  >
+                    <View
+                      className={cn(
+                        "h-2 w-2 rounded-full border",
+                        state === "answered"
+                          ? "border-primary bg-primary"
+                          : state === "skipped"
+                            ? "border-dashed border-foreground-muted"
+                            : "border-foreground-muted bg-input",
+                      )}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
         ) : null}
-        {props.pendingUserInput.questions.map((question) => {
-          const draft = props.drafts[question.id];
-          return (
-            <View key={question.id} className="gap-2 pt-1">
-              <Text
-                className="font-t3-bold text-xs uppercase tracking-[1px] text-foreground-muted"
-                style={proseDirectionStyle(question.header, setDirection)}
-              >
-                {question.header}
+        {overview ? (
+          <View>
+            {steps.map((step, index) => (
+              <View key={step.key}>
+                {step.questionIndex === 0 ? (
+                  <Text
+                    numberOfLines={1}
+                    className="mb-1 mt-2 font-t3-bold text-xs text-foreground-muted"
+                  >
+                    {pendingUserInputGroupLabel(step, m)}
+                  </Text>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: index === questionIndex }}
+                  onPress={() => jump(index)}
+                  className="min-h-11 flex-row items-center gap-2 rounded-md px-2 active:bg-subtle"
+                >
+                  <Text className="min-w-5 font-sans text-xs text-foreground-muted">
+                    {index + 1}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    className="min-w-0 flex-1 font-sans text-sm text-foreground"
+                  >
+                    {questionPlainText(step.question.question)}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    className="max-w-[33%] font-sans text-xs text-foreground-muted"
+                  >
+                    {status[index]?.label}
+                  </Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <>
+            {!canRespond ? (
+              <Text className="font-sans text-sm leading-5 text-foreground-muted">
+                <T>
+                  The provider process for this request is no longer available. Interrupt or restart
+                  the run to continue.
+                </T>
               </Text>
-              <QuestionText
-                markdown={question.question}
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-                workspaceRoot={props.workspaceRoot}
-                setDirection={setDirection}
-                preserveSoftBreaks
-              />
+            ) : null}
+            <View className="gap-2 pt-1">
+              {!multipleQuestions ? (
+                <Text
+                  className="font-t3-bold text-xs uppercase tracking-[1px] text-foreground-muted"
+                  style={proseDirectionStyle(question.header, setDirection)}
+                >
+                  {question.header}
+                </Text>
+              ) : null}
+              {prompt.context ? (
+                <QuestionText markdown={prompt.context} {...markdownProps} />
+              ) : null}
+              <QuestionText markdown={question.question} {...markdownProps} />
               <View className="gap-2">
                 {question.options.map((option) => {
                   const optionValue = option.value ?? option.label.trim();
@@ -317,13 +454,16 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                           "min-h-12 w-full rounded-2xl border px-3.5 py-3",
                           selected ? "border-primary bg-primary/10" : "border-border bg-input",
                         )}
-                        onPress={() =>
-                          props.onSelectOption(
-                            props.pendingUserInput.requestId,
-                            question,
-                            optionValue,
-                          )
-                        }
+                        onPress={() => {
+                          props.onSelectOption(prompt.requestId, question, optionValue);
+                          const next = steps[questionIndex + 1];
+                          if (!question.multiSelect && next) {
+                            setNavigation((current) => ({
+                              ...current,
+                              active: { key: next.key, requestId: next.card.requestId },
+                            }));
+                          }
+                        }}
                       >
                         <View className="min-w-0 flex-1 gap-0.5">
                           <Text
@@ -347,14 +487,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                       </Pressable>
                       {option.preview ? (
                         <View className="px-3.5">
-                          <QuestionText
-                            markdown={option.preview}
-                            environmentId={props.environmentId}
-                            threadId={props.threadId}
-                            workspaceRoot={props.workspaceRoot}
-                            setDirection={setDirection}
-                            preserveSoftBreaks
-                          />
+                          <QuestionText markdown={option.preview} {...markdownProps} />
                         </View>
                       ) : null}
                     </View>
@@ -363,35 +496,84 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               </View>
               {question.allowCustomAnswer !== false ? (
                 <QuestionAttachments
-                  key={`${props.pendingUserInput.requestId}:${question.id}`}
-                  requestId={props.pendingUserInput.requestId}
+                  key={activeStep.key}
+                  requestId={prompt.requestId}
                   question={question}
-                  questions={props.pendingUserInput.questions}
+                  questions={prompt.questions}
                   disabled={responseDisabled}
                   value={draft?.customAnswer ?? ""}
                   onChangeText={(value) =>
-                    props.onChangeCustomAnswer(props.pendingUserInput.requestId, question.id, value)
+                    props.onChangeCustomAnswer(prompt.requestId, question.id, value)
                   }
                   onInputFocusChange={props.onInputFocusChange}
                 />
               ) : null}
             </View>
-          );
-        })}
+          </>
+        )}
+        {multipleQuestions ? (
+          <>
+            <View className="flex-row flex-wrap items-center justify-between gap-2 pt-1">
+              <View className="flex-row items-center gap-1">
+                <ControlPill
+                  accessibilityLabel={gt`Previous question`}
+                  icon={setDirection === "rtl" ? "chevron.right" : "chevron.left"}
+                  disabled={questionIndex === 0}
+                  onPress={() => jump(questionIndex - 1)}
+                />
+                <ControlPill
+                  accessibilityLabel={gt`Next question`}
+                  icon={setDirection === "rtl" ? "chevron.left" : "chevron.right"}
+                  disabled={questionIndex === questionCount - 1}
+                  onPress={() => jump(questionIndex + 1)}
+                />
+              </View>
+              <View className="min-w-0 flex-1 flex-row flex-wrap items-center justify-end gap-2">
+                {pendingUserInputSendHints(responsePlan, m).map(({ key, text }) => (
+                  <Text
+                    key={key}
+                    className="min-w-0 shrink font-sans text-xs text-foreground-muted"
+                  >
+                    {text}
+                  </Text>
+                ))}
+                <Button
+                  label={pendingUserInputSendLabel(responsePlan.answerCount, m)}
+                  size="compact"
+                  tone={submitEnabled ? "primary" : "secondary"}
+                  disabled={!submitEnabled || responsePlan.answerCount === 0}
+                  onPress={() => void props.onSubmit()}
+                />
+              </View>
+            </View>
+            {canDismissAll ? (
+              <Button
+                label={gt`Dismiss all`}
+                icon="xmark"
+                tone="text"
+                size="compact"
+                disabled={isResponding || !props.canOperateThread}
+                onPress={() => void props.onDismiss()}
+              />
+            ) : null}
+          </>
+        ) : null}
       </ScrollView>
-      <Button
-        label={gt`Submit answers`}
-        fullWidth
-        tone={props.answers ? "primary" : "secondary"}
-        disabled={!props.canOperateThread || responseDisabled || props.answers === null}
-        onPress={() => void props.onSubmit()}
-      />
-      {props.pendingUserInput.dismissible ? (
+      {!multipleQuestions ? (
+        <Button
+          label={gt`Submit answers`}
+          fullWidth
+          tone={submitEnabled ? "primary" : "secondary"}
+          disabled={!submitEnabled}
+          onPress={() => void props.onSubmit()}
+        />
+      ) : null}
+      {prompt.dismissible && !canDismissAll ? (
         <Button
           label={gt`Dismiss without answering`}
           tone="text"
           disabled={isResponding}
-          onPress={() => void props.onDismiss()}
+          onPress={() => void props.onDismiss(prompt.requestId)}
         />
       ) : null}
       {!props.canOperateThread ? (

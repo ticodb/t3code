@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vite-plus/test";
+import { RuntimeRequestId } from "@t3tools/contracts";
+import type { ThreadPendingUserInput } from "./threadRequests.ts";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   buildPendingUserInputAnswers,
+  flattenPendingUserInputQuestions,
+  moveToUserInputStep,
+  pendingUserInputStepStatus,
+  planPendingUserInputResponses,
+  sendReadyUserInputCards,
   isPendingUserInputOptionSelected,
   resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
@@ -283,4 +290,131 @@ it.each([
   );
 
   expect(JSON.stringify(answers)).toBe(`{"__proto__":${json},"name":"Orchestration-first"}`);
+});
+
+const messageCard = (
+  id: string,
+  day: number,
+  questions: ThreadPendingUserInput["questions"],
+  context?: string,
+): ThreadPendingUserInput => ({
+  requestId: RuntimeRequestId.make(id),
+  createdAt: `2026-10-0${day}T00:00:00.000Z`,
+  responseCapability: "message",
+  dismissible: true,
+  questions,
+  ...(context ? { context } : {}),
+});
+const codexCard = messageCard("codex", 1, [singleSelectQuestion, nativeChoiceQuestion]);
+const askUserCard = messageCard(
+  "ask-user",
+  2,
+  [
+    { ...singleSelectQuestion, required: false },
+    { ...nativeChoiceQuestion, required: false, multiSelect: true },
+    { ...nativeChoiceQuestion, id: "notes", required: false, options: [] },
+  ],
+  "From [retry plan](docs/retry-plan.md) and `README.md`",
+);
+const anotherAskUserCard = messageCard("another-ask-user", 3, askUserCard.questions);
+
+describe("pending user input stepper", () => {
+  it("flattens cards by creation time and preserves order and identity within cards", () => {
+    const steps = flattenPendingUserInputQuestions([askUserCard, codexCard]);
+
+    expect(
+      steps.map(({ card, cardIndex, question, questionIndex, optional }) => [
+        card.requestId,
+        cardIndex,
+        question.id,
+        questionIndex,
+        optional,
+      ]),
+    ).toEqual([
+      ["codex", 0, "scope", 0, false],
+      ["codex", 0, "result", 1, false],
+      ["ask-user", 1, "scope", 0, true],
+      ["ask-user", 1, "result", 1, true],
+      ["ask-user", 1, "notes", 2, true],
+    ]);
+    expect(new Set(steps.map(({ key }) => key)).size).toBe(steps.length);
+    expect(steps[2]?.card.context).toBe(askUserCard.context);
+    expect(steps[2]?.contextLabel).toBe("From retry plan and README.md");
+  });
+
+  it("sends one response per ready card in order and holds partially answered Codex cards", async () => {
+    const steps = flattenPendingUserInputQuestions([anotherAskUserCard, codexCard, askUserCard]);
+    expect(planPendingUserInputResponses(steps, new Map())).toEqual({
+      ready: [],
+      blocked: [],
+      answerCount: 0,
+      messageCount: 0,
+    });
+    const drafts = new Map([
+      [codexCard.requestId, { scope: { selectedOptionValues: ["Node.js"] } }],
+      [askUserCard.requestId, { scope: { selectedOptionValues: ["Orchestration-first"] } }],
+      [
+        anotherAskUserCard.requestId,
+        {
+          scope: { customAnswer: "Start with web" },
+          result: { selectedOptionValues: [" first\t", "second"] },
+        },
+      ],
+    ]);
+    const plan = planPendingUserInputResponses(steps, drafts);
+    expect(plan.answerCount).toBe(3);
+    expect(plan.messageCount).toBe(2);
+    expect(plan.blocked.map(({ card }) => card.requestId)).toEqual([codexCard.requestId]);
+    const respond = vi.fn<Parameters<typeof sendReadyUserInputCards>[1]>(async () => {});
+    await sendReadyUserInputCards(plan, respond);
+    expect(respond.mock.calls).toEqual([
+      [askUserCard, { scope: "Orchestration-first" }],
+      [anotherAskUserCard, { scope: "Start with web", result: [" first\t", "second"] }],
+    ]);
+    expect(drafts.get(codexCard.requestId)).toEqual({
+      scope: { selectedOptionValues: ["Node.js"] },
+    });
+    const next = planPendingUserInputResponses(
+      flattenPendingUserInputQuestions([codexCard]),
+      new Map([
+        [
+          codexCard.requestId,
+          { ...drafts.get(codexCard.requestId), result: { selectedOptionValues: ["second"] } },
+        ],
+      ]),
+    );
+    expect(next.ready).toEqual([
+      { card: codexCard, answers: { scope: "Node.js", result: "second" } },
+    ]);
+  });
+
+  it("marks only optional questions actually passed as skipped, even with reused question ids", () => {
+    const steps = flattenPendingUserInputQuestions([codexCard, askUserCard, anotherAskUserCard]);
+    const drafts = new Map();
+    let navigation = moveToUserInputStep({}, steps, drafts, 2);
+    navigation = moveToUserInputStep(navigation, steps, drafts, 5);
+    const states = steps.map((step) => pendingUserInputStepStatus(step, drafts, navigation).state);
+    expect(states).toEqual(["open", "open", "skipped", "open", "open", "open", "open", "open"]);
+  });
+
+  it("counts an uploaded attachment as an answer and waits when an optional upload is pending", () => {
+    const steps = flattenPendingUserInputQuestions([askUserCard]);
+    const result = (pending: boolean) =>
+      planPendingUserInputResponses(
+        steps,
+        new Map([
+          [
+            askUserCard.requestId,
+            {
+              scope: { selectedOptionValues: ["Node.js"] },
+              notes: { attachmentCount: 1, attachmentsBlocked: pending },
+            },
+          ],
+        ]),
+      );
+    expect(result(true).ready).toEqual([]);
+    expect(result(false).ready).toEqual([
+      { card: askUserCard, answers: { scope: "Node.js", notes: "" } },
+    ]);
+  });
 });

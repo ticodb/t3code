@@ -12851,5 +12851,37 @@
   "91f782c6268111ee": "PM",
   "3ce0179b0a9e5c69": "No hay proveedores disponibles",
   "cab169cc97af2bf8": "Edita los roles en la aplicación de escritorio o en la web.",
-  "c0eaf0b8b284c44e": "roles"
+  "c0eaf0b8b284c44e": "roles",
+  "91a8423785716104": "Todas las preguntas",
+  "d433f36c4e38f6b9": "Descartar todo",
+  "6da5b998d4b9c78d": "Responde para enviar",
+  "8add4081e25298b3": "Respondida",
+  "3621b68bdaed7854": "Omitida",
+  "21fed156edf56502": "Pendiente",
+  "5df4ae7aee07f400": "Siguiente pregunta",
+  "b81daff902d87761": "Pregunta anterior",
+  "8a8dcbd4db7b9024": ["Tarjeta ", ["n"]],
+  "262ad34f88759a4d": ["Pregunta ", ["n"], " de ", ["total"]],
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " pregunta"],
+        "other": [["n"], " preguntas"]
+      }
+    ]
+  ],
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Enviar ", ["n"], " respuesta"],
+        "other": ["Enviar ", ["n"], " respuestas"]
+      }
+    ]
+  ],
+  "4da1c3182f0243aa": ["Envía ", ["n"], " mensajes, uno por tarjeta"],
+  "54675aea857ac955": [["card"], ": responde todas las preguntas para enviarla"]
 }

@@ -23919,5 +23919,39 @@
   "e89cb2c807088134": "Zmień w sekcji Nowe wątki",
   "56c0f5c428879692": "Nie ma jeszcze ról",
   "5fe9c8f3a4175a57": "Role",
-  "39e3bd801b212014": "agent rola delegowanie model rozumowanie zapasowy"
+  "39e3bd801b212014": "agent rola delegowanie model rozumowanie zapasowy",
+  "91a8423785716104": "Wszystkie pytania",
+  "d433f36c4e38f6b9": "Odrzuć wszystkie",
+  "6da5b998d4b9c78d": "Udziel odpowiedzi, aby wysłać",
+  "8add4081e25298b3": "Z odpowiedzią",
+  "3621b68bdaed7854": "Pominięte",
+  "21fed156edf56502": "Otwarte",
+  "8a8dcbd4db7b9024": ["Karta ", ["n"]],
+  "262ad34f88759a4d": ["Pytanie ", ["n"], " z ", ["total"]],
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " pytanie"],
+        "other": [["n"], " pytania"],
+        "few": [["n"], " pytania"],
+        "many": [["n"], " pytań"]
+      }
+    ]
+  ],
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Wyślij ", ["n"], " odpowiedź"],
+        "other": ["Wyślij ", ["n"], " odpowiedzi"],
+        "few": ["Wyślij ", ["n"], " odpowiedzi"],
+        "many": ["Wyślij ", ["n"], " odpowiedzi"]
+      }
+    ]
+  ],
+  "4da1c3182f0243aa": ["Wyśle osobną wiadomość dla każdej z ", ["n"], " kart"],
+  "54675aea857ac955": [["card"], ": odpowiedz na wszystkie pytania, aby wysłać kartę"]
 }

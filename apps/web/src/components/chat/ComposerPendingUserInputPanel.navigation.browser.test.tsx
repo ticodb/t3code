@@ -101,7 +101,7 @@ function useProbeRequests({ environmentId, projection, loading = false, draftTar
   const draft = usePendingUserInputDraft({
     environmentId,
     activeThreadId: projection.thread.id,
-    activePendingUserInput: requests.activePendingUserInput,
+    pendingUserInputs: requests.pendingUserInputs,
     supportsQuestionAttachments: false,
   });
   return { ...requests, ...draft };
@@ -254,7 +254,6 @@ it("isolates drafts by environment, thread and request and discards only resolve
     { environmentId, projection },
     { environmentId: EnvironmentId.make("other-environment"), projection },
     { environmentId, projection: questionProjection(ThreadId.make("other-thread")) },
-    { environmentId, projection: questionProjection(threadRef.threadId, ["second", "first"]) },
   ];
   await using screen = await render(null);
   const show = (scope: ComponentProps<typeof PendingRequestsProbe>) =>
@@ -298,4 +297,37 @@ it("isolates drafts by environment, thread and request and discards only resolve
       index === 0 ? undefined : `Answer ${index}`,
     );
   }
+});
+
+it("keeps custom answers scoped to their cards when older cards resolve", async () => {
+  const environmentId = EnvironmentId.make("cross-card-environment");
+  const projection = questionProjection(threadRef.threadId);
+  const probe = (props: ProbeProps = { environmentId, projection }) => (
+    <PendingRequestsProbe {...props} />
+  );
+  await using screen = await render(probe());
+
+  await act(() => requests.onChangeActivePendingUserInputCustomAnswer("question-0", "First draft"));
+  await act(() => requests.onJumpToPendingUserInputQuestion(3));
+  await act(() =>
+    requests.onChangeActivePendingUserInputCustomAnswer("question-0", "Second draft"),
+  );
+  expect(requests.activePendingUserInput?.requestId).toBe("second");
+  expect(requests.activePendingDraftAnswers["question-0"]?.customAnswer).toBe("Second draft");
+
+  await act(() => requests.onJumpToPendingUserInputQuestion(0));
+  expect(requests.activePendingDraftAnswers["question-0"]?.customAnswer).toBe("First draft");
+  await act(() => requests.onJumpToPendingUserInputQuestion(4));
+  await screen.rerender(
+    probe({
+      environmentId,
+      projection: {
+        ...projection,
+        runtimeRequests: projection.runtimeRequests.filter((request) => request.id !== "first"),
+      },
+    }),
+  );
+  expect(requests.activePendingUserInput?.requestId).toBe("second");
+  expect(requests.activePendingQuestionIndex).toBe(1);
+  expect(requests.activePendingDraftAnswers["question-0"]?.customAnswer).toBe("Second draft");
 });

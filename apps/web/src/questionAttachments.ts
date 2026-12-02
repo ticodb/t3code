@@ -1,5 +1,8 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
+import type {
+  PendingUserInputDraftAnswer,
+  PendingUserInputNavigation,
+} from "@t3tools/client-runtime/state/pending-user-input";
 import {
   onThreadRequestsResolved,
   pruneResolvedUserInputDrafts,
@@ -30,7 +33,9 @@ import {
 export const usePendingUserInputAnswers = create<
   Record<string, Record<string, PendingUserInputDraftAnswer>>
 >(() => ({}));
-export const usePendingUserInputQuestionIndex = create<Record<string, number>>(() => ({}));
+export const usePendingUserInputNavigation = create<Record<string, PendingUserInputNavigation>>(
+  () => ({}),
+);
 
 export function questionAttachmentDraftPrefix(
   environmentId: EnvironmentId,
@@ -225,10 +230,27 @@ onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unanswer
       pruneResolvedUserInputDrafts(existing, environmentId, threadId, pendingRequestIds),
     true,
   );
-  usePendingUserInputQuestionIndex.setState(
-    (existing) =>
-      pruneResolvedUserInputDrafts(existing, environmentId, threadId, pendingRequestIds),
-    true,
-  );
+  const navigationKey = userInputDraftKey(environmentId, threadId, undefined);
+  usePendingUserInputNavigation.setState((existing) => {
+    const navigation = existing[navigationKey];
+    if (!navigation) return existing;
+    const next = { ...existing };
+    if (pendingRequestIds.length === 0) {
+      delete next[navigationKey];
+    } else {
+      next[navigationKey] = {
+        active:
+          navigation.active && pendingRequestIds.includes(navigation.active.requestId)
+            ? navigation.active
+            : undefined,
+        skipped: Object.fromEntries(
+          Object.entries(navigation.skipped ?? {}).filter(([, id]) =>
+            pendingRequestIds.includes(id),
+          ),
+        ),
+      };
+    }
+    return next;
+  }, true);
   pruneResolvedQuestionAttachmentDrafts(environmentId, threadId, pendingRequestIds);
 });

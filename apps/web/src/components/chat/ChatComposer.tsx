@@ -280,6 +280,7 @@ import {
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
 import { usePendingUserInputDraft } from "./usePendingThreadRequests";
+import { planPendingUserInputResponses } from "@t3tools/client-runtime/state/pending-user-input";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
 import {
   composerRunsDraftLocally,
@@ -460,8 +461,7 @@ export interface ChatComposerProps {
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   pendingUserInputs: PendingUserInput[];
-  activePendingIsResponding: boolean;
-  respondingRequestIds: RuntimeRequestId[];
+  respondingUserInputRequestIds: ReadonlyArray<RuntimeRequestId>;
 
   runtimeMode: RuntimeMode;
   defaultRuntimeMode?: RuntimeMode;
@@ -538,6 +538,9 @@ export interface ChatComposerProps {
   onSelectActivePendingUserInputOption: (questionId: string, optionValue: string) => void;
   onAdvanceActivePendingUserInput: () => void;
   onDismissActivePendingUserInput: (requestId: RuntimeRequestId) => void;
+  onDismissAllUserInputs: () => void;
+  onJumpToPendingUserInputQuestion: (index: number) => void;
+  onSendPendingUserInputAnswers: () => void;
   onPreviousActivePendingUserInputQuestion: () => void;
   onChangeActivePendingUserInputCustomAnswer: (
     questionId: string,
@@ -602,8 +605,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     pendingApprovals,
     onHeldRequestIdsChange,
     pendingUserInputs: incomingPendingUserInputs,
-    activePendingIsResponding: incomingPendingIsResponding,
-    respondingRequestIds,
+    respondingUserInputRequestIds,
     runtimeMode,
     lockedProvider,
     providerStatuses,
@@ -642,6 +644,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onSelectActivePendingUserInputOption,
     onAdvanceActivePendingUserInput,
     onDismissActivePendingUserInput,
+    onDismissAllUserInputs,
+    onJumpToPendingUserInputQuestion,
+    onSendPendingUserInputAnswers,
     onPreviousActivePendingUserInputQuestion,
     onChangeActivePendingUserInputCustomAnswer,
     onProviderModelSelect,
@@ -660,17 +665,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canMoveEditingQueuedMessageToStash,
     onMoveEditingQueuedMessageToStash,
   } = props;
-  const {
-    activePendingProgress: incomingPendingProgress,
-    activePendingResolvedAnswers,
-    activePendingDraftAnswers,
-    activePendingQuestionIndex,
-  } = usePendingUserInputDraft({
-    environmentId,
-    activeThreadId,
-    activePendingUserInput: incomingPendingUserInputs[0] ?? null,
-    supportsQuestionAttachments,
-  });
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const {
@@ -696,8 +690,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ? heldRequestIds.has(incomingPendingUserInputs[0].requestId)
     : false;
   const pendingUserInputs = holdingUserInput ? [] : incomingPendingUserInputs;
-  const activePendingProgress = holdingUserInput ? null : incomingPendingProgress;
-  const activePendingIsResponding = !holdingUserInput && incomingPendingIsResponding;
+  const {
+    activePendingProgress,
+    activePendingUserInput,
+    activePendingQuestionIndex,
+    steps: pendingUserInputSteps,
+    draftsByCard: pendingUserInputDraftsByCard,
+    navigation: pendingUserInputNavigation,
+  } = usePendingUserInputDraft({
+    environmentId,
+    activeThreadId,
+    pendingUserInputs,
+    supportsQuestionAttachments,
+  });
+  const pendingUserInputBatchInFlight =
+    !holdingUserInput && respondingUserInputRequestIds.length > 0;
+  const activePendingIsResponding =
+    pendingUserInputBatchInFlight || activePendingUserInput?.responseCapability === "not_resumable";
+  const pendingUserInputResponsePlan = planPendingUserInputResponses(
+    pendingUserInputSteps,
+    pendingUserInputDraftsByCard,
+  );
+  const activePendingResolvedAnswers = pendingUserInputResponsePlan.ready.length > 0;
+  const hasQuestionStepper = pendingUserInputSteps.length > 1;
   const isLiteralPendingAnswer = activePendingProgress?.activeQuestion?.initialAnswer !== undefined;
   const isEditingQueuedMessage = editingQueuedAttachments !== null;
   const applyThreadModelPick = useApplyThreadModelPick();
@@ -710,11 +725,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     committedComposerDraftTargetRef.current = composerDraftTarget;
   });
   const questionAttachmentTarget =
-    pendingUserInputs[0] && activePendingProgress?.activeQuestion
+    activePendingUserInput && activePendingProgress?.activeQuestion
       ? questionAttachmentDraftId(
           environmentId,
           activeThreadId!,
-          pendingUserInputs[0].requestId,
+          activePendingUserInput.requestId,
           activePendingProgress.activeQuestion.id,
         )
       : null;
@@ -730,7 +745,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsQuestionAttachments &&
     activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
     !activePendingIsResponding;
-  const questionRequest = pendingUserInputs[0];
+  const questionRequest = activePendingUserInput;
   // Publish eligibility before async captures can observe a question the UI has already closed.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question's attachment draft in the module tracker before async captures read it
   useLayoutEffect(() => {
@@ -1336,7 +1351,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : settings.followUpBehavior;
   const composerSuggestionsVisible = composerMenuOpen;
   const composerSuggestionListVisible = composerSuggestionsVisible && composerMenuItems.length > 0;
-  const activePendingUserInput = pendingUserInputs[0] ?? null;
   const isChoiceOnlyPendingQuestion =
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const showComposerTopDrawer = pendingUserInputs.length > 0;
@@ -1383,8 +1397,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   } = useRestingComposerControlsLayout(null, true);
   const pendingPrimaryAction = activePendingProgress
     ? {
-        questionIndex: activePendingProgress.questionIndex,
-        isLastQuestion: activePendingProgress.isLastQuestion,
+        questionIndex: activePendingQuestionIndex,
+        isLastQuestion: activePendingQuestionIndex === pendingUserInputSteps.length - 1,
+        hasQuestionStepper,
         canAdvance:
           activePendingProgress.canAdvance &&
           !attachmentBlockReason &&
@@ -1416,7 +1431,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ? gt`Open composer to compact and send`
         : gt`Send message`;
   const showMobilePendingAnswerActions =
-    isMobileViewport && !isComposerCollapsedMobile && pendingPrimaryAction !== null;
+    isMobileViewport &&
+    !isComposerCollapsedMobile &&
+    pendingPrimaryAction !== null &&
+    !hasQuestionStepper;
 
   const setPrompt = (nextPrompt: string) => {
     setComposerDraftPrompt(composerDraftTarget, nextPrompt);
@@ -2376,7 +2394,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return false;
     }
     if (activePendingProgress) {
-      return activePendingProgress.isLastQuestion && Boolean(activePendingResolvedAnswers);
+      return (
+        activePendingQuestionIndex === pendingUserInputSteps.length - 1 &&
+        activePendingResolvedAnswers
+      );
     }
     return hasMessageToSend;
   };
@@ -3959,20 +3980,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
                 {pendingUserInputs.length > 0 ? (
                   <ComposerPendingUserInputPanel
-                    pendingUserInputs={pendingUserInputs}
+                    key={scopedThreadKey(routeThreadRef)}
+                    steps={pendingUserInputSteps}
                     cwd={gitCwd ?? undefined}
                     threadRef={routeThreadRef}
-                    disabled={!canOperateThread}
-                    respondingRequestIds={
-                      activePendingIsResponding && activePendingUserInput
-                        ? [...respondingRequestIds, activePendingUserInput.requestId]
-                        : respondingRequestIds
-                    }
-                    answers={activePendingDraftAnswers}
+                    disabled={!canOperateThread || environmentUnavailable !== null}
+                    isResponding={pendingUserInputBatchInFlight}
+                    draftsByCard={pendingUserInputDraftsByCard}
+                    navigation={pendingUserInputNavigation}
                     questionIndex={activePendingQuestionIndex}
+                    responsePlan={pendingUserInputResponsePlan}
                     onToggleOption={onSelectActivePendingUserInputOption}
                     onAdvance={onAdvanceActivePendingUserInput}
+                    onJump={onJumpToPendingUserInputQuestion}
+                    onSend={onSendPendingUserInputAnswers}
                     onDismiss={onDismissActivePendingUserInput}
+                    onDismissAll={onDismissAllUserInputs}
                   />
                 ) : null}
               </ComposerBanner.Root>

@@ -1,3 +1,7 @@
+import {
+  flattenPendingUserInputQuestions,
+  planPendingUserInputResponses,
+} from "@t3tools/client-runtime/state/pending-user-input";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -70,14 +74,17 @@ vi.mock("@react-navigation/native", () => ({
 
 import { PendingUserInputCard } from "./PendingUserInputCard";
 
-function setup(questionMarkdown: string) {
+function setup(questionMarkdown: string, context?: string) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   harness.navigate = [];
   harness.openedUrls = [];
 
-  const pendingUserInput = {
+  const pendingUserInput: PendingUserInput = {
     requestId: "request-1" as RuntimeRequestId,
-    responseCapability: "resumable",
+    responseCapability: "live",
+    createdAt: "2026-10-09T00:00:00.000Z",
+    dismissible: false,
+    ...(context ? { context } : {}),
     questions: [
       {
         id: "question-1",
@@ -85,9 +92,12 @@ function setup(questionMarkdown: string) {
         question: questionMarkdown,
         options: [],
         allowCustomAnswer: false,
+        multiSelect: false,
       },
     ],
-  } as unknown as PendingUserInput;
+  };
+  const steps = flattenPendingUserInputQuestions([pendingUserInput]);
+  const draftsByCard = new Map();
   const container = document.createElement("div");
   const root = createRoot(container);
   act(() =>
@@ -97,15 +107,17 @@ function setup(questionMarkdown: string) {
         threadId={"thread-1" as ThreadId}
         workspaceRoot="/repo"
         canOperateThread
-        pendingUserInput={pendingUserInput}
+        userInput={{
+          steps,
+          draftsByCard,
+          responsePlan: planPendingUserInputResponses(steps, draftsByCard),
+          isResponding: false,
+        }}
         maxHeight={{ value: 600 } as never}
         cardProgress={{ value: 1, set: () => {} } as never}
         cardCoverage={{ value: 0, set: () => {} } as never}
         collapsed={false}
         onToggleCollapsed={() => {}}
-        drafts={{}}
-        answers={null}
-        respondingUserInputId={null}
         onSelectOption={() => {}}
         onChangeCustomAnswer={() => {}}
         onSubmit={async () => {}}
@@ -137,6 +149,19 @@ it("opens a workspace file link in a question in the thread's file viewer", asyn
     [
       "ThreadFile",
       { environmentId: "env-1", threadId: "thread-1", path: ["docs", "probe.md"], line: "12" },
+    ],
+  ]);
+});
+
+it("opens a workspace file link from the card context", async () => {
+  using screen = setup("Should I update the plan?", "From [retry-plan.md](docs/retry-plan.md:3)");
+
+  await screen.pressLink("retry-plan.md");
+
+  expect(harness.navigate).toEqual([
+    [
+      "ThreadFile",
+      { environmentId: "env-1", threadId: "thread-1", path: ["docs", "retry-plan.md"], line: "3" },
     ],
   ]);
 });

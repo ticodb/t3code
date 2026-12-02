@@ -12896,5 +12896,37 @@
   "91f782c6268111ee": "PM",
   "3ce0179b0a9e5c69": "Aucun fournisseur disponible",
   "cab169cc97af2bf8": "Modifiez les rôles dans l’application de bureau ou sur le web.",
-  "c0eaf0b8b284c44e": "rôles"
+  "c0eaf0b8b284c44e": "rôles",
+  "91a8423785716104": "Toutes les questions",
+  "d433f36c4e38f6b9": "Tout ignorer",
+  "6da5b998d4b9c78d": "Répondre pour envoyer",
+  "8add4081e25298b3": "Réponse donnée",
+  "3621b68bdaed7854": "Passée",
+  "21fed156edf56502": "En attente",
+  "5df4ae7aee07f400": "Question suivante",
+  "b81daff902d87761": "Question précédente",
+  "8a8dcbd4db7b9024": ["Carte ", ["n"]],
+  "262ad34f88759a4d": ["Question ", ["n"], " sur ", ["total"]],
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " question"],
+        "other": [["n"], " questions"]
+      }
+    ]
+  ],
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Envoyer ", ["n"], " réponse"],
+        "other": ["Envoyer ", ["n"], " réponses"]
+      }
+    ]
+  ],
+  "4da1c3182f0243aa": ["Envoie ", ["n"], " messages, un par carte"],
+  "54675aea857ac955": [["card"], " : répondez à toutes les questions pour envoyer la carte"]
 }

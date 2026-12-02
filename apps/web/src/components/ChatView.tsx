@@ -1612,10 +1612,13 @@ export default function ChatView(props: ChatViewProps) {
     pendingUserInputs,
     activePendingApproval,
     activePendingUserInput,
-    activePendingIsResponding,
+    respondingUserInputRequestIds,
     respondingRequestIds,
     onRespondToApproval: onRespondToApprovalStable,
-    onDismissUserInput: onDismissUserInputStable,
+    onDismissUserInput,
+    onDismissAllUserInputs,
+    onJumpToPendingUserInputQuestion,
+    onSendPendingUserInputAnswers,
     onSelectActivePendingUserInputOption: onSelectActivePendingUserInputOptionStable,
     onChangeActivePendingUserInputCustomAnswer,
     onAdvanceActivePendingUserInput,
@@ -4124,8 +4127,7 @@ export default function ChatView(props: ChatViewProps) {
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
                                 pendingUserInputs={pendingUserInputs}
-                                activePendingIsResponding={activePendingIsResponding}
-                                respondingRequestIds={respondingRequestIds}
+                                respondingUserInputRequestIds={respondingUserInputRequestIds}
                                 runtimeMode={runtimeMode}
                                 defaultRuntimeMode={defaultRuntimeMode}
                                 lockedProvider={modelPickerLockedProvider}
@@ -4177,7 +4179,10 @@ export default function ChatView(props: ChatViewProps) {
                                 onAdvanceActivePendingUserInput={
                                   onAdvanceActivePendingUserInputStable
                                 }
-                                onDismissActivePendingUserInput={onDismissUserInputStable}
+                                onDismissActivePendingUserInput={onDismissUserInput}
+                                onDismissAllUserInputs={onDismissAllUserInputs}
+                                onJumpToPendingUserInputQuestion={onJumpToPendingUserInputQuestion}
+                                onSendPendingUserInputAnswers={onSendPendingUserInputAnswers}
                                 onPreviousActivePendingUserInputQuestion={
                                   onPreviousActivePendingUserInputQuestionStable
                                 }

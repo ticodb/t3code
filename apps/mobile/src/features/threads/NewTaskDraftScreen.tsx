@@ -1114,10 +1114,7 @@ export function NewTaskDraftScreen(props: {
         activePendingApproval={null}
         activePendingApprovals={[]}
         respondingApprovalId={null}
-        activePendingUserInput={null}
-        activePendingUserInputDrafts={{}}
-        activePendingUserInputAnswers={null}
-        respondingUserInputId={null}
+        userInput={null}
         connectionStateLabel={connectionState}
         activeThreadBusy={false}
         canStopThread={false}

@@ -1,3 +1,7 @@
+import {
+  flattenPendingUserInputQuestions,
+  planPendingUserInputResponses,
+} from "@t3tools/client-runtime/state/pending-user-input";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -14,32 +18,39 @@ type Question = {
   options: { label: string; description: string; preview?: string }[];
 };
 
-const renderPanel = (questions: Question[], questionIndex = 0) =>
-  render(
+const renderPanel = (questions: Question[], questionIndex = 0) => {
+  const steps = flattenPendingUserInputQuestions([
+    {
+      requestId: RuntimeRequestId.make("question-direction"),
+      createdAt: "2026-10-23T00:00:00.000Z",
+      dismissible: false,
+      responseCapability: "live",
+      questions: questions.map((question, index) => ({
+        ...question,
+        id: `question-${index}`,
+        multiSelect: false,
+      })),
+    },
+  ]);
+  return render(
     <ComposerPendingUserInputPanel
-      pendingUserInputs={[
-        {
-          requestId: RuntimeRequestId.make("question-direction"),
-          createdAt: "2026-10-23T00:00:00.000Z",
-          dismissible: false,
-          responseCapability: "live",
-          questions: questions.map((question, index) => ({
-            ...question,
-            id: `question-${index}`,
-            multiSelect: false,
-          })),
-        },
-      ]}
+      steps={steps}
       cwd={undefined}
       threadRef={{ environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") }}
-      respondingRequestIds={[]}
-      answers={{}}
+      isResponding={false}
+      draftsByCard={new Map()}
+      navigation={{}}
       questionIndex={questionIndex}
+      responsePlan={planPendingUserInputResponses(steps, new Map())}
       onToggleOption={() => {}}
       onAdvance={() => {}}
+      onJump={() => {}}
+      onSend={() => {}}
       onDismiss={() => {}}
+      onDismissAll={() => {}}
     />,
   );
+};
 
 it("reads a mostly Hebrew question set right to left", async () => {
   await using screen = await renderPanel([

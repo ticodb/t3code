@@ -1,3 +1,7 @@
+import {
+  flattenPendingUserInputQuestions,
+  planPendingUserInputResponses,
+} from "@t3tools/client-runtime/state/pending-user-input";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -27,17 +31,23 @@ const prompt: PendingUserInput = {
 };
 
 function panel(onToggleOption: (questionId: string, optionValue: string) => void) {
+  const steps = flattenPendingUserInputQuestions([prompt]);
   return (
     <ComposerPendingUserInputPanel
-      pendingUserInputs={[prompt]}
+      steps={steps}
       cwd={undefined}
       threadRef={threadRef}
-      respondingRequestIds={[]}
-      answers={{}}
+      isResponding={false}
+      draftsByCard={new Map()}
+      navigation={{}}
+      responsePlan={planPendingUserInputResponses(steps, new Map())}
       questionIndex={0}
       onToggleOption={onToggleOption}
       onAdvance={vi.fn()}
       onDismiss={vi.fn()}
+      onJump={vi.fn()}
+      onSend={vi.fn()}
+      onDismissAll={vi.fn()}
     />
   );
 }

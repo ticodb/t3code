@@ -22307,5 +22307,35 @@
   "e89cb2c807088134": "Alterar em Novos threads",
   "56c0f5c428879692": "Nenhuma função ainda",
   "5fe9c8f3a4175a57": "Funções",
-  "39e3bd801b212014": "agente função delegação modelo raciocínio alternativa"
+  "39e3bd801b212014": "agente função delegação modelo raciocínio alternativa",
+  "91a8423785716104": "Todas as perguntas",
+  "d433f36c4e38f6b9": "Dispensar todas",
+  "6da5b998d4b9c78d": "Responda para enviar",
+  "8add4081e25298b3": "Respondida",
+  "3621b68bdaed7854": "Ignorada",
+  "21fed156edf56502": "Em aberto",
+  "8a8dcbd4db7b9024": ["Cartão ", ["n"]],
+  "262ad34f88759a4d": ["Pergunta ", ["n"], " de ", ["total"]],
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " pergunta"],
+        "other": [["n"], " perguntas"]
+      }
+    ]
+  ],
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Enviar ", ["n"], " resposta"],
+        "other": ["Enviar ", ["n"], " respostas"]
+      }
+    ]
+  ],
+  "4da1c3182f0243aa": ["Envia ", ["n"], " mensagens, uma por cartão"],
+  "54675aea857ac955": [["card"], ": responda a todas as perguntas para enviar o cartão"]
 }
