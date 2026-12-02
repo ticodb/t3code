@@ -1140,6 +1140,82 @@ describe("MessagesTimeline work rows", () => {
 });
 
 describe("MessagesTimeline messages", () => {
+  it("offers to turn only the latest idle reply into question cards", async () => {
+    await page.viewport(760, 640);
+    const props = baseProps();
+    const onAskAsQuestions = vi.fn(async () => true);
+    const entries = [
+      message("Would you like a rollout plan?", { role: "assistant" }, "earlier-reply"),
+      message("Please outline the choices.", {}, "user-prompt"),
+      message(
+        "I found two rollout decisions.\n\n1. **Which region should we launch in?**\n2. Should we start with a canary?",
+        { role: "assistant" },
+        "latest-reply",
+      ),
+    ];
+    const renderTimeline = (overrides: Partial<TimelineProps> = {}) => (
+      <div
+        className="flex h-96 w-full max-w-2xl flex-col bg-background px-4 text-foreground"
+        data-testid="ask-as-questions-timeline"
+      >
+        <MessagesTimeline
+          {...props}
+          timelineEntries={entries}
+          onAskAsQuestions={onAskAsQuestions}
+          {...overrides}
+        />
+      </div>
+    );
+    await using screen = await render(renderTimeline());
+    const chip = screen.getByText("Ask as questions", { exact: true });
+    await expect.element(chip).toBeVisible();
+    expect(chip.element().closest("[data-message-id]")).toHaveAttribute(
+      "data-message-id",
+      "latest-reply",
+    );
+
+    if (import.meta.env.VITE_CAPTURE_ASK_AS_QUESTIONS === "1") {
+      const screenshot = (theme: "light" | "dark") =>
+        screen.getByTestId("ask-as-questions-timeline").screenshot({
+          path: `../../../../../.t3/ask-as-questions-${theme}.png`,
+          animations: "disabled",
+        });
+      await commands.resetPointer();
+      await screenshot("light");
+      document.documentElement.classList.add("dark");
+      try {
+        await screen.rerender(renderTimeline({ resolvedTheme: "dark" }));
+        await screenshot("dark");
+      } finally {
+        document.documentElement.classList.remove("dark");
+      }
+    }
+
+    await screen.rerender(renderTimeline({ hasOpenQuestion: true }));
+    await expect.element(chip).not.toBeInTheDocument();
+    await screen.rerender(renderTimeline({ isWorking: true }));
+    await expect.element(chip).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Ask as questions", exact: true }).all(),
+    ).toHaveLength(2);
+    await screen.rerender(renderTimeline({ onAskAsQuestions: undefined }));
+    await expect.element(chip).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Ask as questions", exact: true }).all(),
+    ).toHaveLength(0);
+    await screen.rerender(
+      renderTimeline({
+        timelineEntries: [...entries, message("Let's start with Europe.", {}, "later-user")],
+      }),
+    );
+    await expect.element(chip).not.toBeInTheDocument();
+    await screen.rerender(renderTimeline());
+    await expect.element(chip).toBeVisible();
+    await chip.click();
+    expect(onAskAsQuestions).toHaveBeenCalledOnce();
+    await expect.element(chip).not.toBeInTheDocument();
+  });
+
   it("shows the empty-response fallback when a whitespace-only reply finishes streaming", async () => {
     const props = baseProps();
     const timeline = (streaming: boolean) => (

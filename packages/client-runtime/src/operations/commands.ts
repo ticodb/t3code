@@ -198,6 +198,13 @@ interface StartThreadBootstrap {
   readonly runSetupScript?: boolean;
 }
 
+export function askAsQuestions<T>(send: (text: string, dispatchMode: "queue") => T): T {
+  return send(
+    "Ask me every open question, decision and next step from your last reply, and from the files it names, as question cards.",
+    "queue",
+  );
+}
+
 export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly manualContinuationOfRunId?: RunId;
   readonly message: {
@@ -386,7 +393,7 @@ const resendAfterSocketLoss = Effect.fn("EnvironmentCommands.resendAfterSocketLo
   }
 });
 
-const dispatchMessage = Effect.fn("EnvironmentCommands.dispatchMessage")(function* (
+export const dispatchMessage = Effect.fn("EnvironmentCommands.dispatchMessage")(function* (
   command: Extract<OrchestrationV2Command, { type: "message.dispatch" }>,
   resend: boolean,
 ) {

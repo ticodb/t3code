@@ -2,11 +2,12 @@ import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsi
 import { MessageId, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
-import { T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
+import { hasQuestionLine } from "@t3tools/shared/questionLines";
 import ChatMarkdown from "../ChatMarkdown";
-import { GitForkIcon, ReplyIcon } from "lucide-react";
+import { GitForkIcon, MessageCircleQuestionMarkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
@@ -78,6 +79,9 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             <AssistantStatusBadge status="interrupted" />
           </div>
         ) : null}
+        {ctx.onAskAsQuestions && ctx.questionChipMessageId === row.message.id ? (
+          <AskAsQuestionsChip key={row.message.id} text={text} onAsk={ctx.onAskAsQuestions} />
+        ) : null}
         {row.showAssistantMeta ? (
           <AssistantMessageMeta
             className="mt-1.5"
@@ -86,6 +90,10 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             showCopyButton={row.showAssistantCopyButton}
             copyStreaming={row.assistantCopyStreaming}
           />
+        ) : ctx.onAskAsQuestions ? (
+          <div className="mt-1.5 opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100">
+            <AssistantAskAsQuestionsButton onAsk={ctx.onAskAsQuestions} />
+          </div>
         ) : null}
       </div>
     </>
@@ -239,6 +247,9 @@ function AssistantMessageMeta({
       {!message.streaming && projectedItem ? (
         <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
       ) : null}
+      {!alwaysVisible && ctx.onAskAsQuestions ? (
+        <AssistantAskAsQuestionsButton onAsk={ctx.onAskAsQuestions} />
+      ) : null}
       {!message.streaming && (
         <SharedTooltipTrigger
           render={<p className="text-muted-foreground text-xs tabular-nums" />}
@@ -296,6 +307,46 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
       }
     >
       <ReplyIcon className="size-3" />
+    </SharedTooltipTrigger>
+  );
+}
+
+function AskAsQuestionsChip({ text, onAsk }: { text: string; onAsk: () => Promise<boolean> }) {
+  const m = useMessages();
+  const [hidden, setHidden] = useState(false);
+  if (!hasQuestionLine(text) || hidden) return null;
+
+  async function ask() {
+    setHidden(true);
+    if (!(await onAsk())) setHidden(false);
+  }
+
+  return (
+    <div className="mt-2">
+      <Button variant="outline" size="sm-pill" onClick={() => void ask()}>
+        <MessageCircleQuestionMarkIcon />
+        {m(msg("Ask as questions"))}
+      </Button>
+    </div>
+  );
+}
+
+function AssistantAskAsQuestionsButton({ onAsk }: { onAsk: () => Promise<boolean> }) {
+  const m = useMessages();
+  const label = m(msg("Ask as questions"));
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          onClick={() => void onAsk()}
+          aria-label={label}
+        />
+      }
+      label={label}
+    >
+      <MessageCircleQuestionMarkIcon className="size-3.5" />
     </SharedTooltipTrigger>
   );
 }

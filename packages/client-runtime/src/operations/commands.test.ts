@@ -52,6 +52,7 @@ import {
   revertThreadCheckpoint,
   resumeThreadQueue,
   startThreadTurn,
+  askAsQuestions,
 } from "./commands.ts";
 
 const layerTestRandom = Layer.succeed(
@@ -346,6 +347,38 @@ describe("V2 environment commands", () => {
         });
       }
       expect(projectionRequests).toEqual([]);
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
+  it.effect("sends a request for question cards as a normal queued message", () =>
+    Effect.gen(function* () {
+      const commands: OrchestrationV2Command[] = [];
+      const supervisor = yield* makeSupervisor({ commands, projects: [] });
+
+      yield* askAsQuestions((text, dispatchMode) =>
+        startThreadTurn({
+          threadId: v2ThreadId,
+          message: {
+            messageId: MessageId.make("ask-as-questions"),
+            role: "user",
+            text,
+            attachments: [],
+          },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          dispatchMode,
+        }),
+      ).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+
+      expect(commands).toEqual([
+        expect.objectContaining({
+          type: "message.dispatch",
+          threadId: v2ThreadId,
+          messageId: "ask-as-questions",
+          text: "Ask me every open question, decision and next step from your last reply, and from the files it names, as question cards.",
+          dispatchMode: { type: "queue_after_active" },
+        }),
+      ]);
     }).pipe(Effect.provide(layerTestRandom)),
   );
 

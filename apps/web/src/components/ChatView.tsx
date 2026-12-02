@@ -68,6 +68,7 @@ import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./cha
 import { cancelHeldComposerSend, useComposerSendHeld } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
+import { useAskAsQuestions } from "../hooks/useAskAsQuestions";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
@@ -3097,6 +3098,10 @@ export default function ChatView(props: ChatViewProps) {
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
+  const askAsQuestions = useAskAsQuestions(isServerThread ? (activeThreadShell ?? null) : null);
+  const hasAssistantMessage = serverProjection?.messages.some(
+    (message) => message.role === "assistant",
+  );
   useChatShortcuts({
     enabled: activeThreadId !== null && !backgroundThread,
     embedded,
@@ -3118,6 +3123,10 @@ export default function ChatView(props: ChatViewProps) {
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
+      },
+      "thread.askAsQuestions": ({ event }) => {
+        if (!askAsQuestions || !hasAssistantMessage) return false;
+        if (!event.repeat) void askAsQuestions();
       },
       "thread.copyReference": ({ event }) => {
         if (!event.repeat) copyActiveThreadReference();
@@ -3854,6 +3863,10 @@ export default function ChatView(props: ChatViewProps) {
                     ? { onRunShellCommand: parentPanel?.runShellCommand ?? runShellCommandStable }
                     : {})}
                   isWorking={isWorking}
+                  hasOpenQuestion={
+                    pendingUserInputs.length > 0 || activeThreadShell?.hasPendingUserInput === true
+                  }
+                  onAskAsQuestions={askAsQuestions}
                   runlessWorkActive={runlessWorkStartedAt !== null}
                   isCompacting={isCompacting}
                   awaitingUser={

@@ -1,3 +1,5 @@
+import { askAsQuestions } from "@t3tools/client-runtime/operations";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -322,7 +324,7 @@ export interface ThreadDetailScreenProps {
     onWillEnqueue?: () => void,
   ) => Promise<MessageId | null>;
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
-  readonly onSendCommand: (text: string) => Promise<MessageId | null>;
+  readonly onSendCommand: (text: string, dispatchMode?: "queue") => Promise<MessageId | null>;
   readonly onReconnectEnvironment: () => void;
   readonly canSwitchThreadProvider: boolean;
   readonly onRespondToApproval: ApprovalResponder;
@@ -609,6 +611,24 @@ function ThreadDetailBody(
   const canForceStop =
     useAtomValue(orchestrationEnvironment.forceStopThread.permissionAtom(props.environmentId)) &&
     props.serverConfig?.environment.capabilities.threadForceStop === true;
+  const canAskAsQuestions =
+    useAtomValue(threadEnvironment.sendMessage.permissionAtom(props.environmentId)) &&
+    props.serverConfig !== null &&
+    resolveProjectSettings(props.serverConfig.settings, props.selectedThread.projectId).settings
+      .agentQuestionCards === "on" &&
+    props.draftMode === undefined &&
+    !props.missingWorkspace;
+  const requestQuestionCards = async () => {
+    const result = await settlePromise(() => askAsQuestions(props.onSendCommand));
+    if (result._tag === "Failure") {
+      Dialog.alert(
+        gt`Could not send message`,
+        errorDisplayMessage(squashAtomCommandFailure(result), messages) ?? undefined,
+      );
+      return false;
+    }
+    return result.value !== null;
+  };
   const [forceStoppingKey, setForceStoppingKey] = useState<string | null>(null);
   // The run that ignored Stop, so a confirmation left open cannot hit a newer run.
   const forceStop = async (runId: RunId | undefined) => {
@@ -1577,6 +1597,13 @@ function ThreadDetailBody(
                   detailRef={props.selectedThreadDetailRef}
                   workspaceRoot={props.threadCwd}
                   feed={props.selectedThreadFeed}
+                  onAskAsQuestions={canAskAsQuestions ? requestQuestionCards : undefined}
+                  suppressAskAsQuestionsChip={
+                    activePendingUserInput !== null ||
+                    props.selectedThread.hasPendingUserInput ||
+                    props.isCompacting ||
+                    props.creationState?.kind === "preparing"
+                  }
                   pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
                   footer={

@@ -74,6 +74,7 @@ import {
   FolderIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
+  MessageCircleQuestionMarkIcon,
   LinkIcon,
   MessageSquareIcon,
   PaletteIcon,
@@ -107,6 +108,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
+import { useAskAsQuestions } from "../hooks/useAskAsQuestions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { copyThreadReference } from "../lib/copyThreadReference";
@@ -153,6 +155,7 @@ import {
   useHiddenThreadKeys,
   useEnvironmentThreadRefs,
   useProjects,
+  useQuietThreadProjection,
   useServerConfigs,
   useVisibleThreadShells,
   waitForProject,
@@ -868,6 +871,12 @@ function OpenCommandPaletteDialog(props: {
     currentProjectId,
   );
   const currentProjectCwd = currentProject?.workspaceRoot ?? null;
+  const askAsQuestions = useAskAsQuestions(activeThread);
+  const currentThreadProjection = useQuietThreadProjection(
+    askAsQuestions && activeThread
+      ? scopeThreadRef(activeThread.environmentId, activeThread.id)
+      : null,
+  );
   const currentThreadActionItems = useCommandPaletteThreadActions({
     threadRef: activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
     projectCwd: currentProjectCwd,
@@ -1709,6 +1718,22 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (askAsQuestions) {
+    actionItems.push({
+      kind: "action",
+      value: "action:ask-as-questions",
+      searchTerms: ["question cards"],
+      title: messages(msg("Ask as questions")),
+      icon: <MessageCircleQuestionMarkIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "thread.askAsQuestions",
+      disabled: !currentThreadProjection?.projection.messages.some(
+        (message) => message.role === "assistant",
+      ),
+      run: async () => {
+        await askAsQuestions();
+      },
+    });
+  }
   actionItems.push(...currentThreadActionItems);
 
   actionItems.push({

@@ -203,6 +203,10 @@
       "types": "./src/backgroundActivitySettings.ts",
       "import": "./src/backgroundActivitySettings.ts"
     },
+    "./questionLines": {
+      "types": "./src/questionLines.ts",
+      "import": "./src/questionLines.ts"
+    },
     "./String": {
       "types": "./src/String.ts",
       "import": "./src/String.ts"

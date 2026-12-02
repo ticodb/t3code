@@ -324,6 +324,8 @@ interface MessagesTimelineProps {
   availableRevertTurnCounts?: ReadonlySet<number> | undefined;
   onRevertToTurnCount: (targetTurnCount: number, messageId: MessageId) => void;
   onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
+  hasOpenQuestion?: boolean;
+  onAskAsQuestions?: (() => Promise<boolean>) | undefined;
   onSendAppMessage?: (text: string) => Promise<void>;
   onRunShellCommand?: (command: string) => void;
   isRevertingCheckpoint: boolean;
@@ -429,6 +431,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onRevertToTurnCount,
   onUseArtifactTemplate = NOOP_USE_ARTIFACT_TEMPLATE,
   onSendAppMessage,
+  hasOpenQuestion = false,
+  onAskAsQuestions,
   onRunShellCommand,
   isRevertingCheckpoint,
   onImageExpand,
@@ -1080,6 +1084,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .filter(isVisiblePendingApproval)
       .map((approval) => [approval.requestId, approval]),
   );
+  const lastConversationMessage =
+    onAskAsQuestions && !hasOpenQuestion && awaitingUser !== "input" && !isWorking && !isCompacting
+      ? timelineEntries.findLast(
+          (entry) => entry.kind === "message" && entry.message.role !== "system",
+        )
+      : undefined;
   const sharedState: TimelineRowSharedState = {
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
@@ -1104,6 +1114,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onFileOpen,
     onUseArtifactTemplate,
     onSendAppMessage,
+    onAskAsQuestions,
+    questionChipMessageId:
+      lastConversationMessage?.kind === "message" &&
+      lastConversationMessage.message.role === "assistant" &&
+      !lastConversationMessage.message.streaming
+        ? lastConversationMessage.message.id
+        : null,
     onAppFullscreenChange,
     onFileDownload,
     openPullRequest,

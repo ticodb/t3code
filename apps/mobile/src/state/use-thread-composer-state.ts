@@ -969,7 +969,7 @@ export function useThreadComposerState(input: {
   })();
 
   /** Queues a standalone text command such as `/goal clear` and leaves the composer draft alone. */
-  const onSendCommand = async (text: string) => {
+  const onSendCommand = async (text: string, dispatchMode?: "queue") => {
     if (
       input.workspaceMissing ||
       !selectedThreadShell ||
@@ -1005,6 +1005,7 @@ export function useThreadComposerState(input: {
       text,
       restoreToDraft: false,
       attachments: [],
+      ...(dispatchMode ? { dispatchMode } : {}),
       modelSelection,
       runtimeMode: thread.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

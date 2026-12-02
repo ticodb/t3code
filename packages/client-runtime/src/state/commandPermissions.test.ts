@@ -18,6 +18,7 @@ import {
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   CommandId,
+  MessageId,
   RuntimeRequestId,
   ThreadId,
   EnvironmentId,
@@ -80,7 +81,7 @@ const setup = Effect.gen(function* () {
 });
 
 describe("command permissions", () => {
-  it.effect("only offers question reopening on capable hosts with the operate grant", () =>
+  it.effect("checks permissions for sending and reopening questions", () =>
     Effect.gen(function* () {
       const registry = yield* setup;
       registry.mount(initialConfigs(env));
@@ -131,6 +132,20 @@ describe("command permissions", () => {
         requestId: RuntimeRequestId.make("question"),
       } as const;
       const reopen = () => commands.reopenUserInput.run(registry, { environmentId: env, input });
+      const message = {
+        type: "message.dispatch",
+        commandId: CommandId.make("send-queued-message"),
+        threadId: input.threadId,
+        messageId: MessageId.make("next-message"),
+        text: "Follow up",
+        createdBy: "user",
+        creationSource: "web",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+      } as const;
+      const canSend = commands.sendMessage.permissionAtom(env);
+      registry.mount(canSend);
+      const send = () => commands.sendMessage.run(registry, { environmentId: env, input: message });
       const setCapabilities = (capabilities: ServerConfig["environment"]["capabilities"]) =>
         registry.set(initialConfigs(env), { environment: { capabilities } } as ServerConfig);
 
@@ -144,12 +159,16 @@ describe("command permissions", () => {
       registry.set(sessions(env), AsyncResult.success(grant(false)));
       expect(registry.get(canReopen)).toBe(false);
       expect((yield* reopen().pipe(Effect.flip))._tag).toBe("EnvironmentAuthorizationError");
+      expect(registry.get(canSend)).toBe(false);
+      expect((yield* send().pipe(Effect.flip))._tag).toBe("EnvironmentAuthorizationError");
       expect(sent).toEqual([]);
 
       registry.set(sessions(env), AsyncResult.success(grant(true)));
       expect(registry.get(canReopen)).toBe(true);
       expect(yield* reopen()).toEqual({ sequence: 7 });
-      expect(sent).toEqual([input]);
+      expect(registry.get(canSend)).toBe(true);
+      expect(yield* send()).toEqual({ sequence: 7 });
+      expect(sent).toEqual([input, message]);
     }),
   );
 

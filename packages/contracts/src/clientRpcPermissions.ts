@@ -127,10 +127,12 @@ export function clientRpcRequiredScopes(
   input: unknown,
 ): readonly AuthEnvironmentScope[] {
   if (method === ORCHESTRATION_V2_WS_METHODS.dispatchCommand) {
-    return typeof input === "object" &&
-      input !== null &&
-      "type" in input &&
-      input.type === "thread.user-input.reopen"
+    // A payload-free permission lookup asks for the method's declared scope.
+    return input === undefined ||
+      (typeof input === "object" &&
+        input !== null &&
+        "type" in input &&
+        input.type === "thread.user-input.reopen")
       ? [CLIENT_GUARDED_RPC_SCOPES[method]]
       : [];
   }

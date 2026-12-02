@@ -7,6 +7,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type EnvironmentId,
+  type OrchestrationV2Command,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
@@ -27,12 +28,14 @@ import {
   createEnvironmentRpcCommand,
   environmentConnectionAtom,
 } from "./runtime.ts";
+import { createCommandPermissions } from "./commandPermissions.ts";
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
   type InterruptThreadTurnInput,
   type UpdateThreadMetadataInput,
   archiveThread,
   closeGuestShare,
+  dispatchMessage,
   resolveGuestMessage,
   cancelQueuedRun,
   createThread,
@@ -141,6 +144,10 @@ export function createThreadEnvironmentAtoms<R, E>(
   ) => Atom.Atom<EnvironmentShellState["commandHistory"]>,
 ) {
   const scheduler = createAtomCommandScheduler();
+  const dispatchPermissions = createCommandPermissions(
+    runtime,
+    ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+  );
   const concurrency = {
     mode: "serial" as const,
     key: ({ environmentId, input }: { environmentId: string; input: { threadId: string } }) =>
@@ -433,6 +440,26 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    sendMessage: {
+      ...createEnvironmentRpcCommand<
+        SecureRandom.SecureRandom | R,
+        E,
+        typeof ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+        Extract<OrchestrationV2Command, { type: "message.dispatch" }>
+      >(runtime, {
+        label: "environment-data:commands:thread:send-message",
+        tag: ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+        execute: (input, registry, environmentId) =>
+          dispatchPermissions
+            .authorize(registry, environmentId)
+            .pipe(Effect.andThen(dispatchMessage(input, true))),
+        scheduler,
+        concurrency,
+      }),
+      requiredScopes: () => dispatchPermissions.requiredScopes(),
+      permissionAtom: (environmentId: EnvironmentId | null) =>
+        dispatchPermissions.permissionAtom(environmentId),
+    },
     startTurn: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:start-turn",
       execute: startThreadTurn,
