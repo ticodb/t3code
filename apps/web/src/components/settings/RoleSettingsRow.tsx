@@ -229,7 +229,7 @@ export function RoleSettingsRow(props: {
     <SettingsRow
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <span className="w-full min-w-0 max-w-52">
+          <span className="w-64 min-w-0 max-w-full">
             <Input
               nativeInput
               size="compact"
