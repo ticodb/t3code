@@ -14,6 +14,12 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 
 In **Settings → Threads → New threads**, set a **Fallback model** to use for new threads when the default model’s provider is out of usage.
 
+## Roles
+
+Open **Settings → Threads → Roles** on desktop or web to configure up to eight named roles. Each role has a model, an effort level when the model supports it, a short description of when to use it, and an optional fallback reserved for when the role’s provider is out of usage. The **PM** row shows the model from **New threads**.
+
+To customize roles for a project, select the project before editing. The project overrides the whole list. Reset Roles in project scope to use the environment’s list again. On mobile, open **Settings → Threads → Roles** to view the list for the selected scope.
+
 ## Pin and archive projects
 
 - **Pin**: Pinned projects sort first in project pickers, the command palette, the sidebar filter, and mobile (`mod+shift+p` on a highlighted row, or **Settings → Projects**).

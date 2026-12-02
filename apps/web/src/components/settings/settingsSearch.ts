@@ -325,6 +325,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("new thread project provider reasoning effort")],
   },
   {
+    id: "roles",
+    title: msg("Roles"),
+    to: "/settings/threads",
+    scope: "project-defaults",
+    searchTerms: [msg("agent role delegation model effort fallback")],
+  },
+  {
     id: "fallback-model",
     title: msg("Fallback model"),
     to: "/settings/threads",

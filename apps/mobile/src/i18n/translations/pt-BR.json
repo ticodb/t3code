@@ -12809,5 +12809,21 @@
   "0ee67c40e79362f8": "Pasta de trabalho ausente",
   "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
   "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
-  "6837963e9a802a65": "Pasta atual"
+  "6837963e9a802a65": "Pasta atual",
+  "5fe9c8f3a4175a57": "Funções",
+  "254a0df29d26ca17": "Misto",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " função"],
+        "other": [["count"], " funções"]
+      }
+    ]
+  ],
+  "91f782c6268111ee": "PM",
+  "3ce0179b0a9e5c69": "Nenhum provedor disponível",
+  "cab169cc97af2bf8": "Edite as funções no aplicativo para computador ou na web.",
+  "c0eaf0b8b284c44e": "funções"
 }

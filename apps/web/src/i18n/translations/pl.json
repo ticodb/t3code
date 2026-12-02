@@ -23844,5 +23844,62 @@
   "9ed416604a3e6a5f": "Historia rozmowy zostanie w wątku. Pliki pozostaną w bieżącym folderze.",
   "6837963e9a802a65": "Bieżący folder",
   "cf13d3cec58613fb": "Brak projektu",
-  "dbdefddd97dbdbac": "Przenieś wątek"
+  "dbdefddd97dbdbac": "Przenieś wątek",
+  "dfb1b13e4505aaa6": ["Model zapasowy dla roli ", ["role"]],
+  "4e2e5345bc3c286b": ["Model dla roli ", ["role"]],
+  "37bc89a83353e2db": [
+    "Dostawca ",
+    ["provider"],
+    " nie oferuje już modelu ",
+    ["model"],
+    ". Wybierz inny model."
+  ],
+  "a8a35bc8e06fe56c": ["Dostawca ", ["provider"], " jest wyłączony w tym projekcie."],
+  "40d661a133c58387": ["Dostawca ", ["provider"], " jest niedostępny w tym środowisku."],
+  "73a322b6c2dee731": [
+    "Limit użycia modelu ",
+    ["model"],
+    " został wyczerpany do ",
+    ["resetTime"],
+    "."
+  ],
+  "9db718773d757942": ["Limit użycia modelu ", ["model"], " został wyczerpany."],
+  "6ce453c2fefd3d31": "Nadaj roli nazwę, aby ją zapisać.",
+  "403a8918516e3715": "Wpisz nazwę zawierającą co najmniej jedną literę od A do Z lub cyfrę.",
+  "dbfdaafa419928d7": ["Identyfikator ", ["id"], " jest już używany przez inną rolę."],
+  "101477b38f9755bf": [
+    "Po zmianie nazwy agenci, którzy wskażą ",
+    ["id"],
+    ", otrzymają listę aktualnych ról."
+  ],
+  "3d4ae859ce3672a3": "Nazwa roli, np. Recenzent",
+  "921e20943d567c76": "Nazwa roli",
+  "84a4366d3984ffea": ["Przenieś rolę ", ["role"], " w górę"],
+  "20296effae9c2ed5": ["Przenieś rolę ", ["role"], " w dół"],
+  "0d53d8a0fddeb4c4": "Odrzuć wersję roboczą roli",
+  "9ce30479b4f133ed": ["Usuń rolę ", ["role"]],
+  "f9769b7623b4ae47": "Kiedy używać",
+  "69273443997709c6": "Kiedy agent powinien użyć tej roli?",
+  "10a04d1f73f27ae7": "Model zapasowy",
+  "862e0c6b0859c513": [
+    "Usunąć rolę ",
+    ["role"],
+    "? Agenci, którzy ją wskażą, otrzymają listę aktualnych ról."
+  ],
+  "1c797af36a936e5b": "Zachowaj rolę",
+  "cfad7ea07c473b34": "Usuń rolę",
+  "fe30187e7fb96cf3": "Zapisano role projektu",
+  "694a07d282dc74e9": "Skopiowano role środowiska do tego projektu.",
+  "7622b40ab3320f91": "Zresetowano role",
+  "3d5e79e41c055823": "Ustaw model, poziom rozumowania i opcjonalny model zapasowy dla każdej roli.",
+  "f04c35cdca6470d1": "Role różnią się w wybranych zakresach. Wybierz jedno środowisko lub jedną kopię roboczą, aby edytować role.",
+  "4ca893e27293d2d5": "Przywróć domyślne role",
+  "4787ac087908ba5a": "Dodaj rolę",
+  "91f782c6268111ee": "PM",
+  "a4e0f6e4da9365ec": "główny wątek",
+  "1680c969d5bdd43f": "Model używany w głównym wątku.",
+  "e89cb2c807088134": "Zmień w sekcji Nowe wątki",
+  "56c0f5c428879692": "Nie ma jeszcze ról",
+  "5fe9c8f3a4175a57": "Role",
+  "39e3bd801b212014": "agent rola delegowanie model rozumowanie zapasowy"
 }

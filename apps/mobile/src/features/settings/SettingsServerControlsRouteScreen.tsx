@@ -1,5 +1,5 @@
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
-import { useNavigation } from "@react-navigation/native";
+import { msg, part, plural, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
@@ -292,6 +292,10 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       !PROJECT_SCOPED_SERVER_SETTING_KEYS.includes(
         key as (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number],
       ));
+  const count = reference?.settings.agentRoles.length ?? 0;
+  const mixedRoleCount = displayTargets.some(
+    ({ settings }) => settings.agentRoles.length !== count,
+  );
 
   return (
     <SettingsScreen title={m(PAGE_TITLES[props.page])} menus={[environmentMenu]}>
@@ -324,6 +328,19 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             ) : null}
             {props.page === "threads" ? (
               <>
+                <SettingsSection>
+                  <SettingsRow
+                    icon="person.2"
+                    label={gt`Roles`}
+                    valuePosition="trailing"
+                    value={
+                      mixedRoleCount
+                        ? gt({ context: "values differ across targets" })`Mixed`
+                        : gt`${plural({ count }, { one: part`${{ count }} role`, other: part`${{ count }} roles` })}`
+                    }
+                    onPress={() => navigation.dispatch(StackActions.push("SettingsRoles"))}
+                  />
+                </SettingsSection>
                 <SettingsSection
                   title={gt`Default workspace`}
                   footer={managed("defaultThreadEnvMode")}

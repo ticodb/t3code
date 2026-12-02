@@ -12609,5 +12609,21 @@
   "0ee67c40e79362f8": "Workspace folder missing",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
-  "6837963e9a802a65": "Current folder"
+  "6837963e9a802a65": "Current folder",
+  "5fe9c8f3a4175a57": "Roles",
+  "254a0df29d26ca17": "Mixed",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " role"],
+        "other": [["count"], " roles"]
+      }
+    ]
+  ],
+  "91f782c6268111ee": "PM",
+  "3ce0179b0a9e5c69": "No providers available",
+  "cab169cc97af2bf8": "Edit roles on desktop or web.",
+  "c0eaf0b8b284c44e": "roles"
 }

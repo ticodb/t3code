@@ -58,7 +58,7 @@ export function useScopedSettingSource(keys: readonly (keyof ServerSettings)[]) 
   return scopedSettingsSource(targets, keys);
 }
 
-function useRunScopedPlan() {
+export function useRunScopedSettingsPlan() {
   const persistServer = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   return (
     environments: Parameters<typeof writeScopedSettings>[0],
@@ -89,7 +89,7 @@ function useRunScopedPlan() {
       ...writes,
       ...plan.serverWrites.map(({ environmentId, patch }) => ({ save, environmentId, patch })),
     ]);
-    void writeScopedSettings(
+    return writeScopedSettings(
       environments,
       planner,
       async (request) => {
@@ -113,8 +113,9 @@ function useRunScopedPlan() {
         return result;
       },
       persistClientSettingsPatch,
-    ).then(({ failedEnvironments, savedEnvironments, savedEnvironmentCount }) => {
-      if (failedEnvironments.length === 0) return;
+    ).then((result) => {
+      const { failedEnvironments, savedEnvironments, savedEnvironmentCount } = result;
+      if (failedEnvironments.length === 0) return result;
       onFailed?.();
       toastManager.add({
         type: "error",
@@ -135,40 +136,51 @@ function useRunScopedPlan() {
             : []),
         ].join("\n"),
       });
+      return result;
     });
   };
 }
 
 export function useUpdateScopedSettings() {
   const { scope, environments, deviceOnly } = useSettingsScope();
-  const run = useRunScopedPlan();
+  const run = useRunScopedSettingsPlan();
   /** `onFailed` runs when any target rejects or drops the patch, so a draft can fall back. */
-  return (patch: ScopedSettingsPatch, options?: { readonly onFailed?: () => void }) =>
-    run(
+  return (
+    patch: ScopedSettingsPatch,
+    options?: {
+      readonly onFailed?: () => void;
+      readonly onSettled?: (result: Awaited<ReturnType<typeof writeScopedSettings>>) => void;
+    },
+  ) => {
+    const pending = run(
       environments,
       (current) => planScopedSettingsPatch(scope, current, patch, { deviceOnly }),
       options?.onFailed,
     );
+    if (options?.onSettled) void pending?.then(options.onSettled);
+  };
 }
 
 export function useClearScopedSettings() {
   const context = useOptionalSettingsScope();
-  const run = useRunScopedPlan();
+  const run = useRunScopedSettingsPlan();
   return (keys: readonly ProjectScopedServerSettingKey[]) => {
     if (context === null) return;
-    run(context.environments, (current) => planScopedSettingsClear(context.scope, current, keys));
+    void run(context.environments, (current) =>
+      planScopedSettingsClear(context.scope, current, keys),
+    );
   };
 }
 
 export function useClearProjectOverrides() {
   const context = useOptionalSettingsScope();
-  const run = useRunScopedPlan();
+  const run = useRunScopedSettingsPlan();
   return (
     entries: readonly ProjectOverrideEntry[],
     keys: readonly ProjectScopedServerSettingKey[],
   ) => {
     if (context === null) return;
-    run(context.environments, (current) => planProjectOverridesClear(current, entries, keys));
+    void run(context.environments, (current) => planProjectOverridesClear(current, entries, keys));
   };
 }
 

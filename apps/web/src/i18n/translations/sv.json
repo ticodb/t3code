@@ -22100,5 +22100,61 @@
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
   "6837963e9a802a65": "Nuvarande mapp",
   "cf13d3cec58613fb": "Inget projekt",
-  "dbdefddd97dbdbac": "Flytta tråd"
+  "dbdefddd97dbdbac": "Flytta tråd",
+  "dfb1b13e4505aaa6": ["Reservmodell för ", ["role"]],
+  "4e2e5345bc3c286b": ["Modell för ", ["role"]],
+  "37bc89a83353e2db": [
+    ["provider"],
+    " erbjuder inte längre ",
+    ["model"],
+    ". Välj en annan modell."
+  ],
+  "a8a35bc8e06fe56c": [["provider"], " är avstängt för det här projektet."],
+  "40d661a133c58387": [["provider"], " är inte tillgängligt i den här miljön."],
+  "73a322b6c2dee731": [
+    "Användningsgränsen för ",
+    ["model"],
+    " är nådd fram till ",
+    ["resetTime"],
+    "."
+  ],
+  "9db718773d757942": ["Användningsgränsen för ", ["model"], " är nådd."],
+  "6ce453c2fefd3d31": "Ge rollen ett namn för att spara den.",
+  "403a8918516e3715": "Ange ett namn med minst en bokstav A–Z eller en siffra.",
+  "dbfdaafa419928d7": ["En roll använder redan ID:t ", ["id"], "."],
+  "101477b38f9755bf": [
+    "Agenter som anger ",
+    ["id"],
+    " efter namnbytet får listan över aktuella roller."
+  ],
+  "3d4ae859ce3672a3": "Rollnamn, till exempel Granskare",
+  "921e20943d567c76": "Rollnamn",
+  "84a4366d3984ffea": ["Flytta upp ", ["role"]],
+  "20296effae9c2ed5": ["Flytta ned ", ["role"]],
+  "0d53d8a0fddeb4c4": "Kasta rollutkastet",
+  "9ce30479b4f133ed": ["Ta bort ", ["role"]],
+  "f9769b7623b4ae47": "När rollen används",
+  "69273443997709c6": "När ska en agent använda den här rollen?",
+  "10a04d1f73f27ae7": "Reservmodell",
+  "862e0c6b0859c513": [
+    "Ta bort ",
+    ["role"],
+    "? Agenter som anger rollen får listan över aktuella roller."
+  ],
+  "1c797af36a936e5b": "Behåll rollen",
+  "cfad7ea07c473b34": "Ta bort rollen",
+  "fe30187e7fb96cf3": "Projektets roller har sparats",
+  "694a07d282dc74e9": "Miljöns roller kopierades till det här projektet.",
+  "7622b40ab3320f91": "Rollerna har återställts",
+  "3d5e79e41c055823": "Ange modell, resonemangsnivå och eventuell reservmodell för varje roll.",
+  "f04c35cdca6470d1": "Rollerna skiljer sig mellan de valda områdena. Välj en miljö eller arbetskopia för att redigera dess roller.",
+  "4ca893e27293d2d5": "Återställ roller till standardvärden",
+  "4787ac087908ba5a": "Lägg till roll",
+  "91f782c6268111ee": "PM",
+  "a4e0f6e4da9365ec": "huvudtråd",
+  "1680c969d5bdd43f": "Modellen som huvudtråden använder.",
+  "e89cb2c807088134": "Ändra under Nya trådar",
+  "56c0f5c428879692": "Inga roller än",
+  "5fe9c8f3a4175a57": "Roller",
+  "39e3bd801b212014": "agent roll delegering modell resonemang reservmodell"
 }

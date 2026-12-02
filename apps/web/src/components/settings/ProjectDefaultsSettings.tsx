@@ -28,6 +28,7 @@ import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
+import { RolesSettings } from "./RolesSettings";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -348,7 +349,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     />
   ) : null;
 
-  return (
+  const defaultsSection = (
     <SettingsSection
       id={category === "source-control" ? "source-control-defaults" : "project-defaults"}
       title={category === "source-control" ? gt`Repositories` : gt`New threads`}
@@ -551,6 +552,25 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         </>
       )}
     </SettingsSection>
+  );
+  if (category !== "general") return defaultsSection;
+  return (
+    <>
+      {defaultsSection}
+      <RolesSettings
+        key={JSON.stringify([
+          scope.kind,
+          scope.environmentIds,
+          scope.members.map((member) => member.id),
+        ])}
+        primaryModel={selection}
+        mixedPrimaryModel={mixedModel}
+        primaryModelNote={presentation.providerNote}
+        settings={settings}
+        providers={providers}
+        entries={entries}
+      />
+    </>
   );
 }
 

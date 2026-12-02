@@ -22304,5 +22304,60 @@
   "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
   "6837963e9a802a65": "Aktueller Ordner",
   "cf13d3cec58613fb": "Kein Projekt",
-  "dbdefddd97dbdbac": "Thread verschieben"
+  "dbdefddd97dbdbac": "Thread verschieben",
+  "dfb1b13e4505aaa6": ["Ersatzmodell für ", ["role"]],
+  "4e2e5345bc3c286b": ["Modell für ", ["role"]],
+  "37bc89a83353e2db": [
+    ["provider"],
+    " bietet ",
+    ["model"],
+    " nicht mehr an. Wähle ein anderes Modell."
+  ],
+  "a8a35bc8e06fe56c": [["provider"], " ist für dieses Projekt deaktiviert."],
+  "40d661a133c58387": [["provider"], " ist in dieser Umgebung nicht verfügbar."],
+  "73a322b6c2dee731": [
+    "Das Nutzungslimit für ",
+    ["model"],
+    " ist bis ",
+    ["resetTime"],
+    " erreicht."
+  ],
+  "9db718773d757942": ["Das Nutzungslimit für ", ["model"], " ist erreicht."],
+  "6ce453c2fefd3d31": "Gib der Rolle einen Namen, um sie zu speichern.",
+  "403a8918516e3715": "Gib einen Namen mit mindestens einem Buchstaben von A bis Z oder einer Ziffer ein.",
+  "dbfdaafa419928d7": ["Die ID ", ["id"], " wird bereits von einer Rolle verwendet."],
+  "101477b38f9755bf": [
+    "Wenn Agenten nach dem Umbenennen ",
+    ["id"],
+    " angeben, erhalten sie die aktuelle Rollenliste."
+  ],
+  "3d4ae859ce3672a3": "Rollenname, z. B. Prüfer",
+  "921e20943d567c76": "Rollenname",
+  "84a4366d3984ffea": [["role"], " nach oben verschieben"],
+  "20296effae9c2ed5": [["role"], " nach unten verschieben"],
+  "0d53d8a0fddeb4c4": "Rollenentwurf verwerfen",
+  "9ce30479b4f133ed": [["role"], " entfernen"],
+  "f9769b7623b4ae47": "Wann verwenden",
+  "69273443997709c6": "Wann soll ein Agent diese Rolle verwenden?",
+  "10a04d1f73f27ae7": "Ersatzmodell",
+  "862e0c6b0859c513": [
+    ["role"],
+    " entfernen? Agenten, die diese Rolle angeben, erhalten die aktuelle Rollenliste."
+  ],
+  "1c797af36a936e5b": "Rolle behalten",
+  "cfad7ea07c473b34": "Rolle entfernen",
+  "fe30187e7fb96cf3": "Projektrollen gespeichert",
+  "694a07d282dc74e9": "Die Rollen der Umgebung wurden in dieses Projekt kopiert.",
+  "7622b40ab3320f91": "Rollen zurückgesetzt",
+  "3d5e79e41c055823": "Lege für jede Rolle ein Modell, eine Denkstufe und bei Bedarf ein Ersatzmodell fest.",
+  "f04c35cdca6470d1": "Die Rollen unterscheiden sich in den ausgewählten Bereichen. Wähle eine einzelne Umgebung oder Arbeitskopie, um deren Rollen zu bearbeiten.",
+  "4ca893e27293d2d5": "Rollen auf Standard zurücksetzen",
+  "4787ac087908ba5a": "Rolle hinzufügen",
+  "91f782c6268111ee": "PM",
+  "a4e0f6e4da9365ec": "Hauptthread",
+  "1680c969d5bdd43f": "Das Modell für den Hauptthread.",
+  "e89cb2c807088134": "Unter Neue Threads ändern",
+  "56c0f5c428879692": "Noch keine Rollen",
+  "5fe9c8f3a4175a57": "Rollen",
+  "39e3bd801b212014": "Agent Rolle Delegation Modell Denkstufe Ersatzmodell"
 }

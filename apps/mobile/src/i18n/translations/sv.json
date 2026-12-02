@@ -12682,5 +12682,21 @@
   "0ee67c40e79362f8": "Arbetsmappen saknas",
   "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
-  "6837963e9a802a65": "Nuvarande mapp"
+  "6837963e9a802a65": "Nuvarande mapp",
+  "5fe9c8f3a4175a57": "Roller",
+  "254a0df29d26ca17": "Blandat",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " roll"],
+        "other": [["count"], " roller"]
+      }
+    ]
+  ],
+  "91f782c6268111ee": "PM",
+  "3ce0179b0a9e5c69": "Inga leverantörer tillgängliga",
+  "cab169cc97af2bf8": "Redigera roller i datorappen eller på webben.",
+  "c0eaf0b8b284c44e": "roller"
 }

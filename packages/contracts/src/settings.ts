@@ -1226,9 +1226,41 @@ export const WorktreeCleanup = Schema.NullOr(
 );
 export type WorktreeCleanup = typeof WorktreeCleanup.Type;
 
+export function agentRoleId(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export const MAX_AGENT_ROLES = 8;
+
+export const AgentRole = Schema.Struct({
+  name: TrimmedNonEmptyString.check(
+    Schema.makeFilter((name) => agentRoleId(name).length > 0, {
+      expected: "a role name with a non-empty id",
+    }),
+  ),
+  description: TrimmedString.check(Schema.isPattern(/^[^\r\n\u2028\u2029]*$/)),
+  modelSelection: ModelSelection,
+  fallbackModelSelection: Schema.NullOr(ModelSelection),
+});
+export type AgentRole = typeof AgentRole.Type;
+
+const AgentRoles = Schema.Array(AgentRole).check(
+  Schema.isMaxLength(MAX_AGENT_ROLES),
+  Schema.makeFilter(
+    (roles) => new Set(roles.map((role) => agentRoleId(role.name))).size === roles.length,
+    {
+      expected: "roles with unique ids",
+    },
+  ),
+);
+
 export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "worktreeCleanup",
   "defaultModelSelection",
+  "agentRoles",
   "defaultRuntimeMode",
   "defaultThreadEnvMode",
   "newWorktreesStartFromOrigin",
@@ -1269,6 +1301,7 @@ export type ProjectProviderInstanceOverride = typeof ProjectProviderInstanceOver
 export const ProjectSettingsOverrides = Schema.Struct({
   worktreeCleanup: Schema.optionalKey(WorktreeCleanup),
   defaultModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  agentRoles: Schema.optionalKey(AgentRoles),
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvMode),
   newWorktreesStartFromOrigin: Schema.optionalKey(Schema.Boolean),
@@ -1503,6 +1536,7 @@ export const ServerSettings = Schema.Struct({
   fallbackModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  agentRoles: AgentRoles.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   defaultRuntimeMode: RuntimeMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_RUNTIME_MODE)),
   ),
@@ -1970,6 +2004,7 @@ export const ServerSettingsPatch = Schema.Struct({
   defaultModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),
   fallbackModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  agentRoles: Schema.optionalKey(AgentRoles),
   /** Replaces each project's override set; null removes it. Omitted providerInstances retains its stored value. */
   projectSettingsOverrides: Schema.optionalKey(
     Schema.Record(

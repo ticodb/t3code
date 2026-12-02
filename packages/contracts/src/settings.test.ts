@@ -8,6 +8,7 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
+  agentRoleId,
   ClientSettingsSchema,
   ClientSettingsPatch,
   ClientServerSettingsPatch,
@@ -42,6 +43,57 @@ const decodeClientServerSettingsPatch = Schema.decodeUnknownSync(ClientServerSet
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
+
+describe("agent role settings", () => {
+  const role = {
+    name: "Coder",
+    description: "Implement changes",
+    modelSelection: { instanceId: "codex", model: "gpt-6.2-sol" },
+    fallbackModelSelection: null,
+  };
+
+  it("defaults to no roles for existing settings", () => {
+    expect(decodeServerSettings({}).agentRoles).toEqual([]);
+  });
+
+  it.each([
+    [" Coder ", "coder"],
+    ["Code & Review__Helper!", "code-review-helper"],
+    ["Agent 42", "agent-42"],
+    ["---", ""],
+    ["日本語", ""],
+  ])("derives the id for %s", (name, expected) => {
+    expect(agentRoleId(name)).toBe(expected);
+  });
+
+  it("trims role text and accepts up to eight roles", () => {
+    const roles = Array.from({ length: 8 }, (_, index) => ({
+      ...role,
+      name: ` Coder ${index} `,
+      description: " Implement changes ",
+    }));
+    expect(decodeServerSettings({ agentRoles: roles }).agentRoles).toHaveLength(8);
+    expect(decodeServerSettingsPatch({ agentRoles: roles }).agentRoles?.[0]).toMatchObject({
+      name: "Coder 0",
+      description: "Implement changes",
+    });
+    expect(() => decodeServerSettings({ agentRoles: [...roles, role] })).toThrow();
+  });
+
+  it("rejects duplicate and empty role ids and multiline descriptions", () => {
+    const duplicates = [role, { ...role, name: " CODER! " }];
+    expect(() => decodeServerSettings({ agentRoles: duplicates })).toThrow();
+    expect(() =>
+      decodeClientServerSettingsPatch({
+        projectSettingsOverrides: { [ProjectId.make("project")]: { agentRoles: duplicates } },
+      }),
+    ).toThrow();
+    expect(() => decodeServerSettingsPatch({ agentRoles: [{ ...role, name: "!" }] })).toThrow();
+    expect(() =>
+      decodeServerSettingsPatch({ agentRoles: [{ ...role, description: "Write\ncode" }] }),
+    ).toThrow();
+  });
+});
 
 it("drops theme defaults from a client's settings patch", () => {
   expect(

@@ -37,6 +37,41 @@ describe("resolveSendEnvMode", () => {
 });
 
 describe("resolveProjectSettings", () => {
+  it("replaces the whole role list for a project and inherits again after reset", () => {
+    const modelSelection = createModelSelection(ProviderInstanceId.make("codex"), "gpt-6.2-sol");
+    const coder = {
+      name: "Coder",
+      description: "",
+      modelSelection,
+      fallbackModelSelection: null,
+    };
+    const worker = { ...coder, name: "Worker" };
+    const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      agentRoles: [coder, worker],
+    });
+    const overridden = applyServerSettingsPatch(settings, {
+      projectSettingsOverrides: { [projectId]: { agentRoles: [worker], defaultAutoPull: true } },
+    });
+    expect(resolveProjectSettings(overridden, projectId).settings.agentRoles).toEqual([worker]);
+    expect(resolveProjectSettings(overridden, projectId).sources.agentRoles).toBe("project");
+    expect(resolveProjectSettings(overridden, otherProjectId).settings.agentRoles).toEqual([
+      coder,
+      worker,
+    ]);
+    const empty = applyServerSettingsPatch(overridden, { agentRoles: [] });
+    expect(empty.agentRoles).toEqual([]);
+    expect(resolveProjectSettings(empty, projectId).settings.agentRoles).toEqual([worker]);
+    const reset = applyServerSettingsPatch(overridden, {
+      projectSettingsOverrides: {
+        [projectId]: clearProjectSettingsOverrides(overridden, projectId, ["agentRoles"]),
+      },
+    });
+    const resolved = resolveProjectSettings(reset, projectId);
+    expect(resolved.settings.agentRoles).toEqual([coder, worker]);
+    expect(resolved.sources.agentRoles).toBe("environment");
+    expect(resolved.settings.defaultAutoPull).toBe(true);
+  });
+
   it("ignores an override left undefined by a forward-compatible decode", () => {
     const resolved = resolveProjectSettings(
       {
