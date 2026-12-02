@@ -3,6 +3,7 @@ import type {
   OrchestrationV2TurnItemStatus,
   OrchestrationV2ThreadShell,
   OrchestrationProjectShell,
+  RoleUsageFallback,
   ServerProvider,
 } from "@t3tools/contracts";
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
@@ -11,6 +12,18 @@ import { resolveModelShortName } from "../providerClients.ts";
 import { isTerminalSubagentStatus } from "./subagentRuntime.ts";
 import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
+
+export function roleUsageFallbackLabel(
+  { model, provider }: RoleUsageFallback,
+  resetTime: string,
+  resolve: M,
+): string {
+  return resetTime
+    ? resolve(
+        msg`Using ${{ model }} because ${{ provider }} is out of usage until ${{ resetTime }}.`,
+      )
+    : resolve(msg`Using ${{ model }} because ${{ provider }} is out of usage.`);
+}
 
 export function subagentGroupSummary(
   members: ReadonlyArray<{ readonly status: OrchestrationV2TurnItemStatus }>,

@@ -3413,6 +3413,20 @@
   ],
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
+  "f74cc1499105f7a1": [
+    ["model"],
+    " wird verwendet, weil das Nutzungslimit von ",
+    ["provider"],
+    " bis ",
+    ["resetTime"],
+    " erreicht ist."
+  ],
+  "fdb91a3056a267cf": [
+    ["model"],
+    " wird verwendet, weil das Nutzungslimit von ",
+    ["provider"],
+    " erreicht ist."
+  ],
   "1f18ce565b54190e": [
     [
       "count",

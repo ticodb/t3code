@@ -843,11 +843,18 @@ describe("MessagesTimeline work rows", () => {
       Atom.make({
         projection: {
           subagents: [
-            makeSubagent("remote-connected", {
-              environmentId: remoteEnvId,
-              threadId: remoteThreadId,
-              label: "Remote host",
-            }),
+            {
+              ...makeSubagent("remote-connected", {
+                environmentId: remoteEnvId,
+                threadId: remoteThreadId,
+                label: "Remote host",
+              }),
+              roleFallback: {
+                model: "GPT-5.4",
+                provider: "Claude",
+                resetsAt: "2026-12-03T20:00:00.000Z",
+              },
+            },
             makeSubagent("remote-offline", {
               environmentId: offlineEnvId,
               threadId: ThreadId.make("offline-child"),
@@ -906,6 +913,10 @@ describe("MessagesTimeline work rows", () => {
       ...screen.container.querySelectorAll<HTMLElement>('[data-v2-item-type="subagent"]'),
     ];
     expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toMatch(
+      /Using GPT-5\.4 because Claude is out of usage until .+\./,
+    );
+    expect(rows[1]?.textContent).not.toContain("is out of usage");
     await userEvent.hover(rows[0]!);
     await vi.waitFor(() => {
       const text = openPopup()?.textContent ?? "";

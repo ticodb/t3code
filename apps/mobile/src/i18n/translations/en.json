@@ -3291,6 +3291,16 @@
   ],
   "bea831d808c58a30": "Server update failed:",
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
+  "f74cc1499105f7a1": [
+    "Using ",
+    ["model"],
+    " because ",
+    ["provider"],
+    " is out of usage until ",
+    ["resetTime"],
+    "."
+  ],
+  "fdb91a3056a267cf": ["Using ", ["model"], " because ", ["provider"], " is out of usage."],
   "1f18ce565b54190e": [
     [
       "count",

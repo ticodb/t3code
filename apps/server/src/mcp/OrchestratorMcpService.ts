@@ -59,6 +59,7 @@ import {
   type ProviderOptionSelection,
   ProviderRequestKind,
   type RuntimeMode,
+  type RoleUsageFallback,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   scheduledTaskThreadMode,
@@ -194,6 +195,7 @@ interface ResolvedTarget {
   readonly modelSelection: ModelSelection;
   readonly supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined;
   readonly fallbackNotice?: string;
+  readonly roleFallback?: RoleUsageFallback;
 }
 
 type TerminalTaskStatus = Extract<
@@ -549,10 +551,8 @@ function roleById(roles: ReadonlyArray<AgentRole>, id: string) {
   );
 }
 
-function outOfUsage(provider: ServerProvider, resetsAt: string | null | undefined) {
-  const name =
-    provider.displayName ?? PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.instanceId;
-  const reset = resetsAt === null || resetsAt === undefined ? NaN : Date.parse(resetsAt);
+function outOfUsage(name: string, resetsAt: string | undefined) {
+  const reset = resetsAt === undefined ? NaN : Date.parse(resetsAt);
   if (!Number.isFinite(reset)) return `${name} is out of usage`;
   const time = new Intl.DateTimeFormat("en", {
     month: "short",
@@ -604,7 +604,9 @@ const resolveRoleSelection = Effect.fnUntraced(function* (input: {
   const primary = yield* checkSelection(selection);
   const window = exhaustedUsageWindow(primary, now, selection.model);
   if (window === undefined) return { modelSelection: selection };
-  const reason = outOfUsage(primary, window.resetsAt);
+  const provider =
+    primary.displayName ?? PROVIDER_DISPLAY_NAMES[primary.driver] ?? primary.instanceId;
+  const reason = outOfUsage(provider, window.resetsAt);
   const id = agentRoleId(role.name);
   if (
     role.fallbackModelSelection === null ||
@@ -632,6 +634,11 @@ const resolveRoleSelection = Effect.fnUntraced(function* (input: {
   return {
     modelSelection: { ...fallback, options: target?.options ?? fallback.options ?? [] },
     fallbackNotice: `Role "${id}" is using ${model} because ${reason}.`,
+    roleFallback: {
+      model,
+      provider,
+      ...(window.resetsAt === undefined ? {} : { resetsAt: window.resetsAt }),
+    },
   };
 });
 
@@ -2117,7 +2124,10 @@ const make = Effect.gen(function* () {
       supportedRuntimeModes: provider.supportedRuntimeModes,
       ...(roleSelection?.fallbackNotice === undefined
         ? {}
-        : { fallbackNotice: roleSelection.fallbackNotice }),
+        : {
+            fallbackNotice: roleSelection.fallbackNotice,
+            roleFallback: roleSelection.roleFallback,
+          }),
     };
   });
 
@@ -3392,6 +3402,7 @@ const make = Effect.gen(function* () {
               task: taskPrompt(input),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
+              ...(target.roleFallback === undefined ? {} : { roleFallback: target.roleFallback }),
               runtimeMode,
               interactionMode,
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),

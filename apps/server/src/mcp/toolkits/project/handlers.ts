@@ -519,8 +519,17 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           createdBy: "agent",
           creationSource: "mcp",
           ...(linkOrigin === undefined ? {} : { linkOrigin }),
-          // Kept only alongside linkOrigin: thread.create drops it otherwise.
-          ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
+          // The receiver's choice must survive a retry between launching there and recording here.
+          ...(linkOrigin === undefined || input.delegatedFrom === undefined
+            ? {}
+            : {
+                delegatedFrom: {
+                  ...input.delegatedFrom,
+                  ...(roleSelection?.roleFallback === undefined
+                    ? {}
+                    : { roleFallback: roleSelection.roleFallback }),
+                },
+              }),
           // A link's word for it, like `delegatedFrom`: nothing else may name a run.
           ...(linkOrigin === undefined || input.workflowRun === undefined
             ? {}
@@ -551,6 +560,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         );
         const thread = result.projection.thread;
         const run = result.projection.runs.find((run) => run.userMessageId === messageId);
+        const roleFallback = thread.delegatedFrom?.roleFallback;
         return {
           threadId: thread.id,
           link: McpInvocationContext.threadLinkFor(scope, thread.id, thread.title),
@@ -559,6 +569,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           ...(roleSelection?.fallbackNotice === undefined
             ? {}
             : { fallbackNotice: roleSelection.fallbackNotice }),
+          ...(linkOrigin === undefined || roleFallback === undefined ? {} : { roleFallback }),
           runId: run?.id ?? null,
           status: run?.status ?? null,
         };

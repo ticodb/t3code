@@ -134,6 +134,7 @@ export function ThreadSubagentGroup(props: {
       progress: live?.progress ?? item.progress,
       model: live?.model ?? null,
       modelSelection: live?.modelSelection,
+      roleFallback: live?.roleFallback,
     };
   });
   const reach = useLinkedThreadReach(props.environmentId, agents);

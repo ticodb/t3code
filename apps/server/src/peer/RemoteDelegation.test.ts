@@ -623,6 +623,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
                   projectId: input.projectId,
                   title: input.title,
                   modelSelection: input.modelSelection,
+                  delegatedFrom: input.delegatedFrom,
                 },
                 runs:
                   input.initialMessage?.messageId && !runless
@@ -1348,6 +1349,10 @@ it.effect("resolves a remote delegation using the destination project's roles an
         model: "claude-haiku-4-5",
         fallbackNotice: 'Role "coder" is using Claude Haiku because Box Claude is out of usage.',
       });
+      const parent = yield* a.projections.getThreadRecords(parentThreadId, ["subagents"]);
+      expect(parent.subagents).toMatchObject([
+        { roleFallback: { model: "Claude Haiku", provider: "Box Claude" } },
+      ]);
       expect((yield* Ref.get(thread.launchedWith))?.modelSelection).toEqual({
         instanceId: boxClaude.instanceId,
         model: "claude-haiku-4-5",

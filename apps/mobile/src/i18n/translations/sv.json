@@ -3347,6 +3347,22 @@
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
+  "f74cc1499105f7a1": [
+    "Använder ",
+    ["model"],
+    " eftersom ",
+    ["provider"],
+    " har nått sin användningsgräns, som återställs ",
+    ["resetTime"],
+    "."
+  ],
+  "fdb91a3056a267cf": [
+    "Använder ",
+    ["model"],
+    " eftersom ",
+    ["provider"],
+    " har nått sin användningsgräns."
+  ],
   "1f18ce565b54190e": [
     [
       "count",

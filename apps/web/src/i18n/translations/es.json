@@ -3372,6 +3372,22 @@
   ],
   "bea831d808c58a30": "Falló la actualización del servidor:",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
+  "f74cc1499105f7a1": [
+    "Se está usando ",
+    ["model"],
+    " porque la cuota de uso de ",
+    ["provider"],
+    " se agotó y se restablece a partir de ",
+    ["resetTime"],
+    "."
+  ],
+  "fdb91a3056a267cf": [
+    "Se está usando ",
+    ["model"],
+    " porque ",
+    ["provider"],
+    " agotó su cuota de uso."
+  ],
   "1f18ce565b54190e": [
     [
       "count",

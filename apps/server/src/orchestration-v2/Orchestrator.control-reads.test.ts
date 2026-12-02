@@ -2240,6 +2240,11 @@ it.effect("starts, finishes and follows up a task without reading the parent's h
         return Effect.succeed(statement);
       },
     );
+    const roleFallback = {
+      model: "Claude Sonnet",
+      provider: "Codex",
+      resetsAt: "2026-12-03T20:00:00.000Z",
+    };
     yield* orchestrator
       .dispatch({
         type: "delegated_task.request",
@@ -2250,6 +2255,7 @@ it.effect("starts, finishes and follows up a task without reading the parent's h
         task: "Do the work",
         completionWake: "always",
         modelSelection,
+        roleFallback,
         runtimeMode: "full-access",
         interactionMode: "default",
         createdBy: "agent",
@@ -2258,6 +2264,7 @@ it.effect("starts, finishes and follows up a task without reading the parent's h
       .pipe(recordStatements);
     const started = yield* projections.getThreadRecords(parentThreadId, ["subagents", "turnItems"]);
     const task = started.subagents[0]!;
+    assert.deepEqual(task.roleFallback, roleFallback);
     const childThreadId = task.childThreadId!;
     assert.equal(
       started.turnItems.find((item) => item.type === "subagent")?.providerTurnId,
@@ -2291,6 +2298,7 @@ it.effect("starts, finishes and follows up a task without reading the parent's h
       "turnItems",
       "runs",
     ]);
+    assert.deepEqual(finished.subagents[0]?.roleFallback, roleFallback);
     assert.deepEqual(
       [
         finished.subagents[0]?.status,
@@ -2321,6 +2329,7 @@ it.effect("starts, finishes and follows up a task without reading the parent's h
       "turnItems",
     ]);
     const followUp = followedUp.subagents.find((candidate) => candidate.id !== task.id);
+    assert.isUndefined(followUp?.roleFallback);
     assert.deepEqual(
       [
         followUp?.runId,

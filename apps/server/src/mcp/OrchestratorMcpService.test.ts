@@ -29,6 +29,7 @@ import {
   type OrchestrationV2ServerCommand,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
+  type RoleUsageFallback,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
@@ -1725,6 +1726,7 @@ describe("OrchestratorMcpService provider resolution", () => {
   ) => {
     const providers = input.providers ?? [rolePrimaryProvider, roleFallbackProvider];
     const selections: Array<AgentRole["modelSelection"]> = [];
+    const roleFallbacks: Array<RoleUsageFallback | undefined> = [];
     const task = () => ({
       id: taskId,
       threadId: parentThreadId,
@@ -1753,6 +1755,7 @@ describe("OrchestratorMcpService provider resolution", () => {
               throw new Error(`Unexpected command ${command.type}`);
             }
             selections.push(command.modelSelection);
+            roleFallbacks.push(command.roleFallback);
             return {
               sequence: 1,
               storedEvents: [{ event: { type: "subagent.updated", payload: task() } }],
@@ -1783,13 +1786,14 @@ describe("OrchestratorMcpService provider resolution", () => {
         delegate,
         capabilities: service.capabilities(scope),
         selections,
+        roleFallbacks,
       });
     }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
   };
 
   it.effect("advertises and delegates a role with its model and options", () =>
     Effect.gen(function* () {
-      const { delegate, capabilities, selections } = yield* roleHarness();
+      const { delegate, capabilities, selections, roleFallbacks } = yield* roleHarness();
       const listing = (yield* capabilities).roles;
       assert.deepEqual(listing, [
         {
@@ -1803,6 +1807,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       ]);
       const result = yield* delegate();
       assert.deepEqual(selections, [primaryRoleSelection]);
+      assert.deepEqual(roleFallbacks, [undefined]);
       assert.isUndefined(result.fallbackNotice);
     }),
   );
@@ -1884,7 +1889,7 @@ describe("OrchestratorMcpService provider resolution", () => {
 
   it.effect("reports and uses the role fallback for a current usage limit", () =>
     Effect.gen(function* () {
-      const { delegate, capabilities, selections } = yield* roleHarness({
+      const { delegate, capabilities, selections, roleFallbacks } = yield* roleHarness({
         providers: [
           exhausted({ ...rolePrimaryProvider, displayName: "Codex" }),
           roleFallbackProvider,
@@ -1900,6 +1905,13 @@ describe("OrchestratorMcpService provider resolution", () => {
       });
       const result = yield* delegate();
       assert.deepEqual(selections, [fallbackRoleSelection]);
+      assert.deepEqual(roleFallbacks, [
+        {
+          model: "claude-sonnet-4-6",
+          provider: "Codex",
+          resetsAt: "2026-12-03T20:00:00.000Z",
+        },
+      ]);
       assert.include(
         result.fallbackNotice,
         'Role "feature-coder" is using claude-sonnet-4-6 because Codex is out of usage until',

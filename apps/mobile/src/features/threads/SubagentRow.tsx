@@ -6,10 +6,11 @@ import {
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   resolveSubagentMetadata,
+  roleUsageFallbackLabel,
   subagentCardDetail,
 } from "@t3tools/client-runtime/state/subagent-display";
 import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, OrchestrationV2Subagent } from "@t3tools/contracts";
+import type { EnvironmentId, OrchestrationV2Subagent, RoleUsageFallback } from "@t3tools/contracts";
 import { msg, T, useMessages, Var } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -21,6 +22,7 @@ import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
+import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 
 type SubagentRowSubagent = Pick<
   OrchestrationV2Subagent,
@@ -36,6 +38,7 @@ type SubagentRowSubagent = Pick<
   | "progress"
   | "result"
   | "remoteChild"
+  | "roleFallback"
 >;
 
 export function SubagentRow(props: {
@@ -95,6 +98,9 @@ export function SubagentRow(props: {
           ) : null}
         </View>
         <SubagentMetadata environmentId={props.environmentId} subagent={props.subagent} />
+        {props.subagent.roleFallback === undefined ? null : (
+          <SubagentRoleFallback fallback={props.subagent.roleFallback} />
+        )}
         {detail ? (
           <Text
             numberOfLines={3}
@@ -108,6 +114,17 @@ export function SubagentRow(props: {
         ) : null}
       </View>
     </View>
+  );
+}
+
+function SubagentRoleFallback({ fallback }: { readonly fallback: RoleUsageFallback }) {
+  const messages = useMessages();
+  const formatTime = useMessageTimeFormatter();
+  const resetTime = fallback.resetsAt === undefined ? "" : formatTime(fallback.resetsAt);
+  return (
+    <Text className="text-xs text-foreground-muted">
+      {roleUsageFallbackLabel(fallback, resetTime, messages)}
+    </Text>
   );
 }
 
@@ -180,9 +197,13 @@ function SubagentMetadata(props: {
         <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={12} />
       )}
       <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
-        {provider ? `${resolveProviderInstanceDisplayName(provider)} · ` : ""}
-        {modelLabel}
-        {effort ? ` · ${effort}` : ""}
+        {subagent.roleFallback?.model ?? (
+          <>
+            {provider ? `${resolveProviderInstanceDisplayName(provider)} · ` : ""}
+            {modelLabel}
+            {effort ? ` · ${effort}` : ""}
+          </>
+        )}
       </Text>
       {workspace.map(({ label, value }) => (
         // Preserve the label against flattening without making it a separate accessibility stop.

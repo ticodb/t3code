@@ -3,7 +3,7 @@ import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
-import { use, type ReactNode } from "react";
+import { use, useId, type ReactNode } from "react";
 import { useThreadShell, useProject } from "../../state/entities";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
@@ -24,6 +24,7 @@ import {
 } from "@t3tools/client-runtime/handoff";
 import {
   formatSubagentDisplayTitle,
+  roleUsageFallbackLabel,
   subagentCardDetail,
 } from "@t3tools/client-runtime/state/subagent-display";
 import {
@@ -40,6 +41,7 @@ import {
   type EnvironmentId,
   type NodeId,
   type ScopedThreadRef,
+  type RoleUsageFallback,
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
@@ -63,7 +65,8 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { formatShortTimestamp } from "../../timestampFormat";
+import { formatDateTimeTimestamp, formatShortTimestamp } from "../../timestampFormat";
+import { useClientSettings } from "../../hooks/useSettings";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
@@ -472,6 +475,7 @@ function SubagentTimelineLink(props: {
   const remote = props.remote ?? agent?.remoteChild;
   const gt = useGT();
   const m = useMessages();
+  const fallbackDescriptionId = useId();
   const threadId = props.threadId;
   // A task in a linked environment opens there, or read-only through this one.
   const remoteOpener = useLinkedThreadOpener(props.parentRef, remote, props.title);
@@ -487,6 +491,7 @@ function SubagentTimelineLink(props: {
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
   const statusLabel = props.event?.label ?? m(subagentStatusVisual(liveStatus).label);
+  const roleFallback = agent?.roleFallback;
   const result = (agent?.result ?? props.result)?.trim();
   const progress = (agent?.progress ?? props.progress)?.trim();
   const settled = SETTLED_SUBAGENT_STATUSES.has(status ?? liveStatus);
@@ -532,6 +537,13 @@ function SubagentTimelineLink(props: {
             <span className="block truncate">{detail}</span>
           )}
         </span>
+        {roleFallback === undefined ? null : (
+          <SubagentRoleFallback
+            fallback={roleFallback}
+            descriptionId={fallbackDescriptionId}
+            statusLabel={statusLabel}
+          />
+        )}
       </span>
       {detail !== null && (props.event !== undefined || status !== "completed") ? (
         <span
@@ -568,6 +580,7 @@ function SubagentTimelineLink(props: {
               data-v2-item-type="subagent"
               aria-label={gt`Open ${{ title: props.title }}`}
               aria-description={statusLabel}
+              aria-describedby={roleFallback === undefined ? undefined : fallbackDescriptionId}
               {...trigger(open, { panel })}
               className={cn(
                 className,
@@ -592,6 +605,34 @@ function SubagentTimelineLink(props: {
         />
       </ThreadHoverCardPopup>
     </Tooltip>
+  );
+}
+
+function SubagentRoleFallback({
+  fallback,
+  descriptionId,
+  statusLabel,
+}: {
+  readonly fallback: RoleUsageFallback;
+  readonly descriptionId: string;
+  readonly statusLabel: string;
+}) {
+  const messages = useMessages();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const resetTime =
+    fallback.resetsAt === undefined
+      ? ""
+      : formatDateTimeTimestamp(fallback.resetsAt, timestampFormat);
+  return (
+    <span className="mt-1 block text-2xs leading-relaxed wrap-anywhere">
+      <span className="inline-block rounded-sm bg-muted px-1 text-foreground">
+        {fallback.model}
+      </span>
+      <span id={descriptionId} className="block text-warning-foreground">
+        <span className="sr-only">{statusLabel}. </span>
+        {roleUsageFallbackLabel(fallback, resetTime, messages)}
+      </span>
+    </span>
   );
 }
 
