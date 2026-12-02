@@ -9,6 +9,7 @@ import {
   type ModelSelection,
   NodeId,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+  RuntimeRequestId,
   TurnItemId,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
@@ -16,7 +17,10 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2TurnItem,
+  OrchestrationV2UserInputQuestion,
   OrchestratorMcpFailure,
+  type OrchestratorMcpAskUserInput,
+  type OrchestratorMcpAskUserResult,
   type OrchestratorMcpCapabilitiesInput,
   type OrchestratorMcpCapabilitiesResult,
   type OrchestratorMcpModelOption,
@@ -245,6 +249,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpRequestSecretInput,
   ) => Effect.Effect<OrchestratorMcpRequestSecretResult, OrchestratorMcpFailure>;
+  readonly askUser: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpAskUserInput,
+  ) => Effect.Effect<OrchestratorMcpAskUserResult, OrchestratorMcpFailure>;
   readonly listThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpThreadListInput,
@@ -1042,6 +1050,10 @@ function canExposeTaskRunResult(run: OrchestrationV2Run | undefined): run is Orc
     run !== undefined && run.status !== "rolled_back" && isTerminalTaskStatus(taskStatusForRun(run))
   );
 }
+
+const encodeQuestions = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Array(OrchestrationV2UserInputQuestion)),
+);
 
 function stablePart(value: string): string {
   return encodeURIComponent(value);
@@ -2926,6 +2938,60 @@ const make = Effect.gen(function* () {
         return { scheduledTaskId: existing.id, deleted: true };
       },
     ),
+    askUser: Effect.fn("OrchestratorMcpService.askUser")(function* (scope, input) {
+      const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "ask_user");
+      const run = ThreadManagementService.latestActiveRun(parent);
+      if (
+        run === undefined ||
+        run.rootNodeId === null ||
+        run.providerInstanceId !== threadScope.thread.providerInstanceId
+      ) {
+        return yield* failure(
+          "parent_not_active",
+          "Asking a question requires an active run in this thread.",
+        );
+      }
+      const questions = input.questions.map((question, index) => ({
+        id: `question-${index + 1}`,
+        header: question.header,
+        question: question.question,
+        options: (question.options ?? []).map(({ label, description }) => ({
+          label,
+          description: description ?? label,
+        })),
+        multiSelect: question.multiSelect ?? false,
+        required: false,
+      }));
+      const encodedQuestions = yield* encodeQuestions(questions).pipe(
+        Effect.mapError(() => failure("invalid_request", "The questions could not be read.")),
+      );
+      const hash = yield* Effect.promise(() =>
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode(encodedQuestions)),
+      );
+      const key = `${run.id}:${Buffer.from(hash).toString("hex")}`;
+      const requestId = RuntimeRequestId.make(`request:ask-user:${stablePart(key)}`);
+      yield* threadManagement
+        .dispatch({
+          type: "user_input_request.record",
+          commandId: stableCommandId({ scope, requestKey: key, operation: "ask-user" }),
+          threadId: threadScope.thread.threadId,
+          runId: run.id,
+          rootNodeId: run.rootNodeId,
+          requestId,
+          questions,
+          ...(input.context === undefined ? {} : { context: input.context }),
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            failure("orchestration_error", `Could not show the questions: ${errorMessage(error)}`),
+          ),
+        );
+      return {
+        requestId,
+        message:
+          "Shown. The answers arrive as the user's next message. A question missing from it was skipped. Finish what does not depend on the answers, then end your turn without repeating the questions.",
+      };
+    }),
     requestSecret: Effect.fn("OrchestratorMcpService.requestSecret")(function* (scope, input) {
       const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "request_secret");
       const threadId = threadScope.thread.threadId;

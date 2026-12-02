@@ -33,7 +33,7 @@ import {
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   MessageId,
-  type NodeId,
+  NodeId,
   type ModelSelection,
   OrchestrationV2Command,
   type OrchestrationV2InternalCommand,
@@ -752,6 +752,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.created.record":
       return command.parentThreadId;
     case "secret_request.record":
+    case "user_input_request.record":
     case "link_request.record":
     case "feedback_request.record":
     case "handoff_request.record":
@@ -11773,6 +11774,107 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  const dispatchUserInputRequestRecord = Effect.fn(
+    "orchestrationV2.dispatch.userInputRequestRecord",
+  )(function* (
+    command: Extract<
+      OrchestrationV2InternalCommand,
+      { readonly type: "user_input_request.record" }
+    >,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const { threadId, runId, rootNodeId, requestId } = command;
+    const projection = yield* projectionStore
+      .getRunProviderRecords(threadId, runId, rootNodeId)
+      .pipe(mapDispatchError(command));
+    const run = projection.runs[0];
+    if (run === undefined || !isActiveRun(run) || run.rootNodeId !== rootNodeId) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Asking a question requires an active run.",
+      });
+    }
+    const existing = yield* projectionStore
+      .getRuntimeRequest(threadId, requestId)
+      .pipe(mapDispatchError(command));
+    if (existing !== undefined) return;
+    const nodeId = NodeId.make(`node:${requestId}`);
+    const now = yield* DateTime.now;
+    const ordinal = yield* nextTurnItemOrdinal(projection);
+    const base = {
+      threadId,
+      runId,
+      nodeId,
+      providerInstanceId: run.providerInstanceId,
+      occurredAt: now,
+    };
+    const provider = {
+      providerThreadId: run.providerThreadId,
+      providerTurnId: providerTurnForRun(projection, run)?.id ?? null,
+    };
+    const emitEvent = emit(events, command);
+    yield* emitEvent({
+      ...base,
+      type: "node.updated",
+      payload: {
+        ...provider,
+        id: nodeId,
+        threadId,
+        runId,
+        parentNodeId: rootNodeId,
+        rootNodeId,
+        kind: "user_input_request",
+        status: "waiting",
+        countsForRun: false,
+        nativeItemRef: null,
+        runtimeRequestId: requestId,
+        checkpointScopeId: null,
+        startedAt: now,
+        completedAt: null,
+      },
+    });
+    yield* emitEvent({
+      ...base,
+      type: "turn-item.updated",
+      payload: {
+        ...provider,
+        id: TurnItemId.make(`turn-item:${requestId}`),
+        threadId,
+        runId,
+        nodeId,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal,
+        status: "waiting",
+        title: null,
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+        type: "user_input_request",
+        requestId,
+        questions: command.questions,
+        ...(command.context === undefined ? {} : { context: command.context }),
+        responseMode: "message",
+      },
+    });
+    yield* emitEvent({
+      ...base,
+      type: "runtime-request.updated",
+      payload: {
+        id: requestId,
+        nodeId,
+        providerTurnId: provider.providerTurnId,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: now,
+        resolvedAt: null,
+      },
+    });
+  });
+
   /** Records or updates the card for a feedback report the user asked the agent to send. */
   const dispatchFeedbackRequestRecord = Effect.fn("orchestrationV2.dispatch.feedbackRequestRecord")(
     function* (
@@ -14079,7 +14181,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .filter((subagent) => subagent.origin === "app_owned")
         .map((subagent) => subagent.id),
     );
-    // Callers load only tool and message items; the request cards close with the requests below.
+    // Answers to these questions start a new turn, so Stop leaves all three records open.
+    const messageQuestionNodeIds = new Set(
+      input.projection.runtimeRequests
+        .filter(
+          (request) =>
+            request.status === "pending" &&
+            request.kind === "user_input" &&
+            request.responseCapability.type === "message",
+        )
+        .map((request) => request.nodeId),
+    );
     const requestCards = yield* projectionStore
       .getThreadRecords(run.threadId, ["turnItems"], {
         turnItemTypes: ["approval_request", "user_input_request"],
@@ -14104,7 +14216,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
         nodes: new Map(
           input.projection.nodes
-            .filter((node) => node.runId === run.id && !delegatedNodeIds.has(node.id))
+            .filter(
+              (node) =>
+                node.runId === run.id &&
+                !delegatedNodeIds.has(node.id) &&
+                !messageQuestionNodeIds.has(node.id),
+            )
             .map((node) => [node.id, node]),
         ),
         turnItems: new Map(),
@@ -14115,7 +14232,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 item.runId === run.id &&
                 (item.type === "assistant_message" || item.type === "reasoning"),
             ),
-            ...requestCards.turnItems,
+            ...requestCards.turnItems.filter(
+              (item) => item.nodeId === null || !messageQuestionNodeIds.has(item.nodeId),
+            ),
           ].map((item) => [item.id, item]),
         ),
         linkedChildThreadIds: new Set([run.threadId]),
@@ -14125,6 +14244,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     for (const request of input.projection.runtimeRequests) {
       if (
         request.status !== "pending" ||
+        messageQuestionNodeIds.has(request.nodeId) ||
         !input.projection.nodes.some((node) => node.id === request.nodeId && node.runId === run.id)
       )
         continue;
@@ -17220,6 +17340,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "secret_request.record":
         yield* dispatchSecretRequestRecord(command, events);
+        break;
+      case "user_input_request.record":
+        yield* dispatchUserInputRequestRecord(command, events);
         break;
       case "feedback_request.record":
         yield* dispatchFeedbackRequestRecord(command, events);

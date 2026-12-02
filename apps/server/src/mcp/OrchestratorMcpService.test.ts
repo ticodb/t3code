@@ -2368,6 +2368,80 @@ describe("OrchestratorMcpService provider resolution", () => {
     }),
   );
 
+  it.effect("requires an active caller run and reuses the question request on retries", () =>
+    Effect.gen(function* () {
+      const projection = parentProjection([]);
+      const runs = yield* Ref.make<OrchestrationV2ThreadProjection["runs"]>([]);
+      const records = yield* Ref.make<
+        ReadonlyArray<Extract<OrchestrationV2ServerCommand, { type: "user_input_request.record" }>>
+      >([]);
+      const dependencies = Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadRecords: () =>
+            Ref.get(runs).pipe(Effect.map((runs) => ({ ...projection, runs }))),
+          dispatch: (command) => {
+            if (command.type !== "user_input_request.record")
+              return Effect.die("Unexpected command");
+            return Ref.update(records, (commands) => [...commands, command]).pipe(
+              Effect.as({ sequence: 1, storedEvents: [] }),
+            );
+          },
+        }),
+        ServerSettings.layerTest(),
+        providerRegistryLayer([]),
+        adapterRegistryLayer([]),
+        Layer.mock(ProjectService.ProjectService)({}),
+        Layer.mock(SecretRequests.SecretRequests)({}),
+        Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+        Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+      );
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const input = {
+          questions: [
+            {
+              header: "Region",
+              question: "Where should we launch?",
+              options: [{ label: "Canada" }],
+            },
+            { header: "Timing", question: "When should we launch?" },
+          ],
+        };
+        const idle = yield* service.askUser(scope, input).pipe(Effect.flip);
+        assert.equal(idle.code, "parent_not_active");
+        assert.include(idle.message, "requires an active run");
+        yield* Ref.set(runs, projection.runs);
+        const otherProvider = yield* service
+          .askUser(
+            { ...scope, thread: { ...scope.thread!, providerInstanceId: antigravityInstanceId } },
+            input,
+          )
+          .pipe(Effect.flip);
+        assert.equal(otherProvider.code, "parent_not_active");
+        assert.deepEqual(yield* Ref.get(records), []);
+
+        const first = yield* service.askUser(scope, input);
+        const retry = yield* service.askUser(scope, input);
+        const later = yield* service.askUser(scope, {
+          questions: [{ header: "Pricing", question: "What should we charge?" }],
+        });
+        const [firstRecord, retryRecord] = yield* Ref.get(records);
+        assert.deepEqual(retry, first);
+        assert.equal(retryRecord?.commandId, firstRecord?.commandId);
+        assert.notEqual(later.requestId, first.requestId);
+        assert.deepEqual(
+          firstRecord?.questions.map((question) => question.required),
+          [false, false],
+        );
+        assert.deepEqual(firstRecord?.questions[0]?.options, [
+          { label: "Canada", description: "Canada" },
+        ]);
+      }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
+    }),
+  );
+
   it.effect.each([
     { name: "ten-minute default", timeoutMs: undefined, budgetMs: 600_000 },
     { name: "one-hour maximum", timeoutMs: 3_600_000, budgetMs: 3_600_000 },

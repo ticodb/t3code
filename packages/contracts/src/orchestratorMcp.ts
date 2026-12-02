@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { AuthMcpClientAccess } from "./auth.ts";
+import { OrchestrationV2UserInputContext } from "./orchestrationV2.ts";
 import {
   ContextTransferId,
   EnvironmentId,
@@ -1025,6 +1026,32 @@ export const OrchestratorMcpRequestSecretResult = Schema.Union([
   }),
 ]);
 export type OrchestratorMcpRequestSecretResult = typeof OrchestratorMcpRequestSecretResult.Type;
+
+export const OrchestratorMcpAskUserInput = Schema.Struct({
+  questions: Schema.Array(
+    Schema.Struct({
+      header: TrimmedNonEmptyString,
+      question: TrimmedNonEmptyString,
+      options: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            label: TrimmedNonEmptyString,
+            description: Schema.optional(TrimmedNonEmptyString),
+          }),
+        ).check(Schema.isMaxLength(6)),
+      ),
+      multiSelect: Schema.optional(Schema.Boolean),
+    }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(10)),
+  context: Schema.optional(OrchestrationV2UserInputContext),
+});
+export type OrchestratorMcpAskUserInput = typeof OrchestratorMcpAskUserInput.Type;
+
+export const OrchestratorMcpAskUserResult = Schema.Struct({
+  requestId: RuntimeRequestId,
+  message: Schema.String,
+});
+export type OrchestratorMcpAskUserResult = typeof OrchestratorMcpAskUserResult.Type;
 
 export const OrchestratorMcpEnvironmentLinkInput = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId).annotate({

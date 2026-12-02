@@ -1020,6 +1020,172 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect.each([
+  { name: "answers and dismisses recorded questions", stop: false },
+  { name: "answers recorded questions after Stop", stop: true },
+])("$name without a provider-native request", ({ stop }) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:recorded-questions");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-recorded-questions"),
+      threadId,
+      projectId: ProjectId.make("project:recorded-questions"),
+      title: "Recorded questions",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-recorded-questions"),
+      threadId,
+      messageId: MessageId.make("message:recorded-questions"),
+      text: "Review the rollout plan",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const { runs, attempts } = yield* projections.getThreadRecords(threadId, ["runs", "attempts"]);
+    const run = runs[0]!;
+    if (stop) {
+      const now = yield* DateTime.now;
+      const attempt = attempts[0]!;
+      const providerTurnId = ProviderTurnId.make("provider-turn:recorded-questions");
+      const base = { threadId, runId: run.id, occurredAt: now };
+      yield* projections.apply({
+        ...base,
+        id: EventId.make("recorded-questions:turn"),
+        type: "provider-turn.updated",
+        payload: {
+          id: providerTurnId,
+          providerThreadId: run.providerThreadId!,
+          nodeId: run.rootNodeId!,
+          runAttemptId: attempt.id,
+          nativeTurnRef: null,
+          ordinal: 1,
+          status: "running",
+          startedAt: now,
+          completedAt: null,
+        },
+      });
+      yield* projections.apply({
+        ...base,
+        id: EventId.make("recorded-questions:attempt"),
+        type: "run-attempt.updated",
+        payload: { ...attempt, providerTurnId, status: "running", startedAt: now },
+      });
+      yield* projections.apply({
+        ...base,
+        id: EventId.make("recorded-questions:run"),
+        type: "run.updated",
+        payload: { ...run, status: "running", startedAt: now },
+      });
+    }
+    const questions = [
+      {
+        id: "region",
+        header: "Region",
+        question: "Where should we launch first?",
+        options: [
+          { label: "Canada (Recommended)", description: "Start with a smaller market." },
+          { label: "US", description: "US" },
+        ],
+        required: false,
+      },
+      {
+        id: "timing",
+        header: "Timing",
+        question: "When should we launch?",
+        options: [],
+        required: false,
+      },
+    ];
+    const record = Effect.fnUntraced(function* (name: string) {
+      const requestId = RuntimeRequestId.make(`request:${name}`);
+      const command = {
+        type: "user_input_request.record",
+        commandId: CommandId.make(`record:${name}`),
+        threadId,
+        runId: run.id,
+        rootNodeId: run.rootNodeId!,
+        requestId,
+        questions,
+        context: "From [the plan](./rollout.md)",
+      } as const;
+      yield* orchestrator.dispatch(command);
+      const sequence = yield* orchestrator.getThreadEventSequence(threadId);
+      yield* orchestrator.dispatch(command);
+      assert.equal(yield* orchestrator.getThreadEventSequence(threadId), sequence);
+      const pending = yield* projections.getRuntimeResponseContext(threadId, requestId);
+      assert.equal(pending.request?.status, "pending");
+      assert.deepEqual(pending.request?.responseCapability, { type: "message" });
+      assert.isNull(pending.request?.nativeRequestRef);
+      assert.equal(pending.node?.parentNodeId, run.rootNodeId);
+      assert.include(pending.item, {
+        type: "user_input_request",
+        context: command.context,
+        responseMode: "message",
+      });
+      assert.isUndefined(pending.session);
+      return requestId;
+    });
+
+    const answered = yield* record("answer");
+    if (stop) {
+      yield* orchestrator.dispatch({
+        type: "thread.stop",
+        commandId: CommandId.make("stop-with-recorded-question"),
+        threadId,
+      });
+      const pending = yield* projections.getRuntimeResponseContext(threadId, answered);
+      assert.equal(pending.request?.status, "pending");
+      assert.equal(pending.node?.status, "waiting");
+      assert.equal(pending.item?.status, "waiting");
+    } else {
+      const dismissed = yield* record("dismiss");
+      yield* orchestrator.dispatch({
+        type: "thread.user-input.dismiss",
+        commandId: CommandId.make("dismiss-recorded-question"),
+        threadId,
+        requestId: dismissed,
+      });
+      const dismissal = yield* projections.getRuntimeResponseContext(threadId, dismissed);
+      assert.equal(dismissal.request?.decision, "cancel");
+      assert.equal(dismissal.item?.status, "cancelled");
+    }
+    yield* orchestrator.dispatch({
+      type: "runtime-request.respond",
+      commandId: CommandId.make("answer-recorded-question"),
+      threadId,
+      requestId: answered,
+      answers: { region: "Canada (Recommended)" },
+    });
+    const answer = yield* projections.getRuntimeResponseContext(threadId, answered);
+    assert.equal(answer.request?.status, "resolved");
+    assert.equal(answer.item?.status, "completed");
+    const after = yield* projections.getThreadRecords(threadId, ["messages", "runs"]);
+    assert.deepEqual(
+      after.messages.filter((message) => message.role === "user").map((message) => message.text),
+      ["Review the rollout plan", "Where should we launch first?\nCanada (Recommended)"],
+    );
+    if (stop) {
+      assert.equal(after.runs.find((candidate) => candidate.id === run.id)?.status, "interrupted");
+      const responseRun = after.runs.find(
+        (candidate) => candidate.userMessageId === MessageId.make(`async-answer:${answered}`),
+      );
+      assert.equal(responseRun?.status, "starting");
+    }
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("keeps the store's read failure as the cause when a command projection fails", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;

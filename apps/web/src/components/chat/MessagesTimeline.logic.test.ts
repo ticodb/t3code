@@ -328,7 +328,6 @@ describe("deriveMessagesTimelineRows", () => {
       const fixture = makeStreamingTimelineFixture();
       const source = fixture.visibleTurnItems[0]!;
       const common = {
-        ...source.item,
         threadId: fixture.threadId,
         runId: fixture.runId,
         nodeId: null,
@@ -336,7 +335,12 @@ describe("deriveMessagesTimelineRows", () => {
         providerTurnId: null,
         nativeItemRef: null,
         parentItemId: null,
+        ordinal: source.item.ordinal,
         status,
+        title: source.item.title,
+        startedAt: source.item.startedAt,
+        completedAt: source.item.completedAt,
+        updatedAt: source.item.updatedAt,
       };
       const items: OrchestrationV2ProjectedTurnItem["item"][] = [
         {

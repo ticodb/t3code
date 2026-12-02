@@ -112,17 +112,8 @@ const threadId = ThreadId.make("thread:find");
 const projectId = ProjectId.make("project:find");
 const runId = RunId.make("run:find");
 
-function item(
-  id: string,
-  ordinal: number,
-  text: string,
-  kind: "user_message" | "assistant_message" | "proposed_plan" = "assistant_message",
-  owner = threadId,
-): Extract<
-  OrchestrationV2TurnItem,
-  { type: "user_message" | "assistant_message" | "proposed_plan" }
-> {
-  const base = {
+function itemBase(id: string, ordinal: number, owner = threadId) {
+  return {
     id: TurnItemId.make(id),
     threadId: owner,
     runId,
@@ -138,6 +129,19 @@ function item(
     completedAt: at(100 - ordinal),
     updatedAt: at(1),
   };
+}
+
+function item(
+  id: string,
+  ordinal: number,
+  text: string,
+  kind: "user_message" | "assistant_message" | "proposed_plan" = "assistant_message",
+  owner = threadId,
+): Extract<
+  OrchestrationV2TurnItem,
+  { type: "user_message" | "assistant_message" | "proposed_plan" }
+> {
+  const base = itemBase(id, ordinal, owner);
   if (kind === "proposed_plan")
     return { ...base, type: kind, planId: PlanId.make(id), markdown: text, streaming: false };
   if (kind === "user_message")
@@ -661,7 +665,7 @@ describe("V2 thread find", () => {
         if (queued.type !== "user_message") return;
         const answer = item("async-answer:question", 2, "needle", "user_message");
         const question: OrchestrationV2TurnItem = {
-          ...item("question", 3, ""),
+          ...itemBase("question", 3),
           type: "user_input_request",
           requestId: RuntimeRequestId.make("question"),
           questions: [],
@@ -716,7 +720,7 @@ describe("V2 thread find", () => {
       ]);
       const requestId = RuntimeRequestId.make("late");
       const question: OrchestrationV2TurnItem = {
-        ...item("question", 1, ""),
+        ...itemBase("question", 1),
         type: "user_input_request",
         requestId,
         questions: [],
