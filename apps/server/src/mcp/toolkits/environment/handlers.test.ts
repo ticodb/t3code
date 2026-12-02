@@ -8,6 +8,7 @@ import {
   ProviderInstanceId,
   SecretRef,
   type ServerSettingsPatch,
+  type StorageCleanupReport,
   ThreadId,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
@@ -16,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as Environment from "../../../environment/ServerEnvironment.ts";
@@ -25,6 +27,7 @@ import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementSer
 import * as Projects from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
+import * as StorageCleanup from "../../../storageCleanup.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
@@ -41,6 +44,7 @@ const layerEnvironment = (overrides: {
   readonly updateProjectMcpServer?: Settings.ServerSettingsService["Service"]["updateProjectMcpServer"];
   readonly consumeSecret?: SecretRequests.SecretRequests["Service"]["consume"];
   readonly settings?: typeof DEFAULT_SERVER_SETTINGS;
+  readonly settingsLayer?: ReturnType<typeof Settings.layerTest>;
 }) =>
   Layer.mergeAll(
     ThreadCommandExecutor.layer,
@@ -68,15 +72,16 @@ const layerEnvironment = (overrides: {
         capabilities: { repositoryIdentity: false },
       }),
     }),
-    Layer.mock(Settings.ServerSettingsService)({
-      getSettings: Effect.succeed(overrides.settings ?? DEFAULT_SERVER_SETTINGS),
-      ...(overrides.updateSettings === undefined
-        ? {}
-        : { updateSettings: overrides.updateSettings }),
-      ...(overrides.updateProjectMcpServer === undefined
-        ? {}
-        : { updateProjectMcpServer: overrides.updateProjectMcpServer }),
-    }),
+    overrides.settingsLayer ??
+      Layer.mock(Settings.ServerSettingsService)({
+        getSettings: Effect.succeed(overrides.settings ?? DEFAULT_SERVER_SETTINGS),
+        ...(overrides.updateSettings === undefined
+          ? {}
+          : { updateSettings: overrides.updateSettings }),
+        ...(overrides.updateProjectMcpServer === undefined
+          ? {}
+          : { updateProjectMcpServer: overrides.updateProjectMcpServer }),
+      }),
     Layer.mock(Projects.ProjectService)({
       getById: (id) =>
         id === projectId
@@ -168,6 +173,104 @@ it.effect("t3_environment_read tells agents how loaded the machine is", () =>
       ),
     ),
   ),
+);
+
+it("decodes partial cleanup settings without supplying defaults", () => {
+  const schema = EnvironmentToolkit.tools.t3_environment_preferences_update.parametersSchema;
+  const decode = Schema.decodeUnknownSync(schema);
+  const patch = { storageCleanup: { worktreeSettledAfterDays: 0, logsAfterDays: null } };
+  expect(Schema.encodeSync(schema)(decode(patch))).toEqual(patch);
+  expect(() => decode({ storageCleanup: { logsAfterDays: 0 } })).toThrow();
+  expect(() => decode({ storageCleanup: { worktreeKeepWhen: "anything" } })).toThrow();
+});
+
+it.effect("updates only the supplied machine-wide cleanup settings", () => {
+  const initial = {
+    ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+    worktreeAfterDays: 30,
+    worktreeOnMerge: true,
+    browserArtifactsAfterDays: 7,
+    logsAfterDays: 90,
+  };
+  return Effect.gen(function* () {
+    const toolkit = yield* EnvironmentToolkit;
+    const result = yield* toolkit
+      .handle("t3_environment_preferences_update", { storageCleanup: { logsAfterDays: null } })
+      .pipe(Stream.unwrap, Stream.runCollect);
+    const expected = { ...initial, logsAfterDays: null };
+    expect(result.at(-1)?.result).toMatchObject({ storageCleanup: expected });
+
+    const read = yield* toolkit
+      .handle("t3_environment_read", {})
+      .pipe(Stream.unwrap, Stream.runCollect);
+    expect(read.at(-1)?.result).toMatchObject({ preferences: { storageCleanup: expected } });
+  }).pipe(
+    Effect.provide(
+      McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
+        Layer.provideMerge(
+          layerEnvironment({
+            getThreadShell: () => Effect.succeed(liveThreadShell(threadId)),
+            settingsLayer: Settings.layerTest({ storageCleanup: initial }),
+          }),
+        ),
+      ),
+    ),
+  );
+});
+
+it.effect("runs manual cleanup and returns its report only for a full-access caller", () =>
+  Effect.gen(function* () {
+    const caller = yield* Ref.make(liveThreadShell(threadId, { runtimeMode: "auto" }));
+    const runs = yield* Ref.make(0);
+    const report: StorageCleanupReport = {
+      trigger: "manual",
+      startedAt: "2026-01-01T00:00:00.000Z",
+      finishedAt: "2026-01-01T00:00:01.000Z",
+      entries: [
+        {
+          kind: "worktree",
+          outcome: "kept",
+          reason: "Orphaned worktree",
+          path: "/home/user/worktrees/orphaned",
+          projectPath: null,
+          threadId: null,
+          threadTitle: null,
+          bytes: 1024,
+          files: null,
+        },
+      ],
+      counts: { removed: 0, kept: 1, failed: 0 },
+      omittedCount: 0,
+      bytesFreed: 0,
+    };
+    yield* Effect.gen(function* () {
+      const toolkit = yield* EnvironmentToolkit;
+      const run = toolkit
+        .handle("t3_environment_storage_cleanup_run", {})
+        .pipe(Stream.unwrap, Stream.runCollect);
+      const denied = yield* run;
+      expect(denied.at(-1)?.result).toMatchObject({ code: "capability_denied" });
+      expect(yield* Ref.get(runs)).toBe(0);
+
+      yield* Ref.set(caller, liveThreadShell(threadId));
+      const completed = yield* run;
+      expect(completed.at(-1)?.result).toEqual(report);
+      expect(yield* Ref.get(runs)).toBe(1);
+    }).pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
+          Layer.provideMerge(
+            Layer.merge(
+              layerEnvironment({ getThreadShell: () => Ref.get(caller) }),
+              Layer.mock(StorageCleanup.StorageCleanup)({
+                runNow: Ref.update(runs, (count) => count + 1).pipe(Effect.as(report)),
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }),
 );
 
 it("keeps agent feedback out of the preferences agents read and write", () => {

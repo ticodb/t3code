@@ -16,6 +16,7 @@ import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandE
 import * as Project from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
+import * as StorageCleanup from "../../../storageCleanup.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { readCaller, unavailable } from "../../threadAccess.ts";
@@ -28,6 +29,7 @@ export function preferences(settings: ServerSettings) {
     enableProviderUpdateChecks,
     backgroundActivity,
     sourceControlWritingStyle,
+    storageCleanup,
   } = settings;
   const characters = Array.from(sourceControlWritingStyle.customInstructions);
   return {
@@ -35,6 +37,7 @@ export function preferences(settings: ServerSettings) {
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
     backgroundActivity: { profile: backgroundActivity.profile },
+    storageCleanup,
     sourceControlWritingStyle: {
       ...sourceControlWritingStyle,
       customInstructions: characters.slice(0, 4000).join(""),
@@ -312,6 +315,12 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
         ? update
         : executor.withLock(scope.thread.threadId, update);
     }),
+  ),
+  t3_environment_storage_cleanup_run: McpToolAccess.writesEnvironment(() =>
+    StorageCleanup.StorageCleanup.pipe(
+      Effect.flatMap((cleanup) => cleanup.runNow),
+      Effect.mapError(unavailable),
+    ),
   ),
   t3_mcp_servers_read: McpToolAccess.reads(({ projectId }) =>
     Effect.gen(function* () {

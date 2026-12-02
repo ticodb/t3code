@@ -10,6 +10,8 @@ import {
   ServerSettings,
   SecretRef,
   ServerSettingsPatch,
+  StorageCleanupReport,
+  StorageCleanupSettings,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -21,6 +23,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as Project from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
+import * as StorageCleanup from "../../../storageCleanup.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const PreferenceFields = {
@@ -28,6 +31,8 @@ const PreferenceFields = {
   newWorktreesStartFromOrigin: ServerSettings.fields.newWorktreesStartFromOrigin,
   enableProviderUpdateChecks: ServerSettings.fields.enableProviderUpdateChecks,
   backgroundActivity: Schema.Struct({ profile: BackgroundActivityProfileSelection }),
+  /** Older linked environments do not return cleanup settings. */
+  storageCleanup: Schema.optionalKey(StorageCleanupSettings),
   sourceControlWritingStyle: Schema.Struct({
     mode: Schema.String,
     followChangeRequestTemplates: Schema.Boolean,
@@ -83,16 +88,25 @@ const EnvironmentReadTool = Tool.make("t3_environment_read", {
 const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update", {
   ...shared,
   description:
-    "Update environment-wide preferences. Live full-access or default caller thread only. Omitted fields are unchanged; `customInstructions: ''` clears it.",
+    "Update machine-wide preferences, including worktree, browser capture and rotated log cleanup under `storageCleanup`. Omit fields to keep their current values. Set a retention period to `null` to turn that rule off. Set `customInstructions` to an empty string to clear it. Requires a live thread in Full access and Default mode, or a full-access MCP client.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     defaultThreadEnvMode: ServerSettingsPatch.fields.defaultThreadEnvMode,
     newWorktreesStartFromOrigin: ServerSettingsPatch.fields.newWorktreesStartFromOrigin,
     enableProviderUpdateChecks: ServerSettingsPatch.fields.enableProviderUpdateChecks,
     backgroundActivity: Schema.optionalKey(Schema.Struct({ profile: BackgroundActivityProfile })),
+    storageCleanup: ServerSettingsPatch.fields.storageCleanup,
     sourceControlWritingStyle: ServerSettingsPatch.fields.sourceControlWritingStyle,
   }),
   success: Schema.Struct(PreferenceFields),
+}).annotate(Tool.Destructive, true);
+const StorageCleanupRunTool = Tool.make("t3_environment_storage_cleanup_run", {
+  ...shared,
+  dependencies: [...shared.dependencies, StorageCleanup.StorageCleanup],
+  description:
+    "Run storage cleanup now using the target machine's saved rules, just like Delete now in Settings. Returns what was removed, kept or left orphaned, any failures, and space freed. Requires a live thread in Full access and Default mode, or a full-access MCP client.",
+  parameters: Schema.Struct({ environmentId: OrchestratorMcpEnvironmentTarget }),
+  success: StorageCleanupReport,
 }).annotate(Tool.Destructive, true);
 // A secret is never a plain value: settings.json holds plain values as written.
 const McpValueRead = Schema.Union([Schema.String, Schema.Struct({ stored: Schema.Boolean })]);
@@ -151,6 +165,7 @@ const McpServerUpdateTool = Tool.make("t3_mcp_server_update", {
 export const EnvironmentToolkit = Toolkit.make(
   EnvironmentReadTool,
   EnvironmentPreferencesTool,
+  StorageCleanupRunTool,
   McpServersReadTool,
   McpServerUpdateTool,
 );
