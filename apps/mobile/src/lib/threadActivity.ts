@@ -14,6 +14,11 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import {
+  dismissedQuestionCountMessage,
+  isDismissedQuestionCard,
+  isMessageQuestionCard,
+} from "@t3tools/client-runtime/work-log/user-input";
+import {
   turnItemDetailRevision,
   turnItemHasDetail,
   turnItemNeedsDetailFetch,
@@ -519,6 +524,7 @@ function itemIsToolLike(item: OrchestrationV2TurnItem): boolean {
 
 function itemIsProminent(item: OrchestrationV2TurnItem): boolean {
   return (
+    isDismissedQuestionCard(item) ||
     item.type === "fork" ||
     item.type === "thread_created" ||
     item.type === "system_notice" ||
@@ -678,6 +684,8 @@ function itemSummary(
   if (item.type === "notification") return item.summary;
   if (item.type === "system_notice") return item.message;
   if (item.type === "compaction") return contextCompactionLabel(item, resolve);
+  if (isDismissedQuestionCard(item))
+    return resolve(dismissedQuestionCountMessage(item.questions.length));
   const title =
     (item.type === "dynamic_tool"
       ? dynamicToolTitle(item.toolName, item.input, item.title, resolve)
@@ -2658,6 +2666,7 @@ export function buildThreadFeed(
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "todo_list" || item.type === "checkpoint") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
+    if (isMessageQuestionCard(item) && item.status === "waiting") continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&

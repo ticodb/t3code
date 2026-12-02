@@ -22405,5 +22405,17 @@
     ]
   ],
   "4da1c3182f0243aa": ["Sendet ", ["n"], " Nachrichten, eine pro Karte"],
-  "54675aea857ac955": [["card"], ": Beantworte alle Fragen, um die Karte zu senden"]
+  "54675aea857ac955": [["card"], ": Beantworte alle Fragen, um die Karte zu senden"],
+  "31a327baa2162c67": "Fragen können in dieser Umgebung nicht erneut geöffnet werden.",
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Frage verworfen"],
+        "other": [["count"], " Fragen verworfen"]
+      }
+    ]
+  ],
+  "185833e2b8d0dce2": "Frage konnte nicht erneut geöffnet werden."
 }

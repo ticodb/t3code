@@ -442,6 +442,33 @@ it("restores old text answers without mutating history or replacing unchanged ro
   expect(project({ ...answered, visibleTurnItems: [...rows] })[0]).toBe(result[0]);
 });
 
+it("recognizes previously dismissed questions recovered in message mode", () => {
+  const { responseMode: _responseMode, ...item } = projection.turnItems[0] as QuestionItem;
+  const row = {
+    item: { ...item, status: "cancelled" as const },
+    position: 0,
+    sourceItemId: item.id,
+    sourceThreadId: item.threadId,
+    visibility: "local" as const,
+  };
+  const request = {
+    ...projection.runtimeRequests[0]!,
+    status: "resolved" as const,
+    decision: "cancel" as const,
+  };
+  const project = createQuestionHistoryProjector();
+  const dismissed = { visibleTurnItems: [row], runtimeRequests: [request] };
+  expect(project(dismissed)[0]?.item).toMatchObject({ responseMode: "message" });
+  expect(
+    project({
+      ...dismissed,
+      runtimeRequests: [
+        { ...request, responseCapability: { type: "not_resumable", reason: "Expired" } },
+      ],
+    }),
+  ).toBe(dismissed.visibleTurnItems);
+});
+
 type QuestionItem = Extract<
   OrchestrationV2ThreadProjection["turnItems"][number],
   { readonly type: "user_input_request" }

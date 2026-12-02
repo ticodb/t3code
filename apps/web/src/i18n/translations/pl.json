@@ -23953,5 +23953,19 @@
     ]
   ],
   "4da1c3182f0243aa": ["Wyśle osobną wiadomość dla każdej z ", ["n"], " kart"],
-  "54675aea857ac955": [["card"], ": odpowiedz na wszystkie pytania, aby wysłać kartę"]
+  "54675aea857ac955": [["card"], ": odpowiedz na wszystkie pytania, aby wysłać kartę"],
+  "31a327baa2162c67": "W tym środowisku nie można ponownie otwierać pytań.",
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Odrzucono ", ["count"], " pytanie"],
+        "few": ["Odrzucono ", ["count"], " pytania"],
+        "many": ["Odrzucono ", ["count"], " pytań"],
+        "other": ["Odrzucono ", ["count"], " pytania"]
+      }
+    ]
+  ],
+  "185833e2b8d0dce2": "Nie udało się ponownie otworzyć pytania."
 }

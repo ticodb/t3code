@@ -567,25 +567,36 @@ export function createQuestionHistoryProjector<
     const item = row.item;
     if (item.type !== "user_input_request" || item.questionAnswer) return row;
     const request = byId.get(item.requestId);
-    if (request?.status !== "resolved" || request.answers === undefined) return row;
+    if (request?.status !== "resolved") return row;
     const cached = cache.get(row);
-    const next: Row =
-      cached?.request === request
-        ? cached.row
-        : {
-            ...row,
-            item: {
-              ...item,
-              questionAnswer: {
-                requestId: request.id,
-                answers: request.answers,
-                attachmentsByQuestionId: {},
-                questionTextById: Object.fromEntries(
-                  item.questions.map((question) => [question.id, question.question]),
-                ),
-              },
-            },
-          };
+    if (cached?.request === request) return cached.row;
+    let next: Row;
+    if (request.answers !== undefined) {
+      next = {
+        ...row,
+        item: {
+          ...item,
+          questionAnswer: {
+            requestId: request.id,
+            answers: request.answers,
+            attachmentsByQuestionId: {},
+            questionTextById: Object.fromEntries(
+              item.questions.map((question) => [question.id, question.question]),
+            ),
+          },
+        },
+      };
+    } else if (
+      item.responseMode === undefined &&
+      item.status === "cancelled" &&
+      request.responseCapability.type === "message" &&
+      (request.decision === "cancel" || request.decision === "decline")
+    ) {
+      // A question recovered after a disconnect could switch modes only on its runtime request.
+      next = { ...row, item: { ...item, responseMode: "message" } };
+    } else {
+      return row;
+    }
     cache.set(row, { request, row: next });
     return next;
   };

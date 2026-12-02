@@ -22204,5 +22204,17 @@
     ]
   ],
   "4da1c3182f0243aa": ["Skickar ", ["n"], " meddelanden, ett per kort"],
-  "54675aea857ac955": [["card"], ": svara på alla frågor för att skicka kortet"]
+  "54675aea857ac955": [["card"], ": svara på alla frågor för att skicka kortet"],
+  "31a327baa2162c67": "Det går inte att öppna frågor igen i den här miljön.",
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fråga avfärdades"],
+        "other": [["count"], " frågor avfärdades"]
+      }
+    ]
+  ],
+  "185833e2b8d0dce2": "Det gick inte att öppna frågan igen."
 }

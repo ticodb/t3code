@@ -22034,5 +22034,17 @@
     ]
   ],
   "4da1c3182f0243aa": ["Sends ", ["n"], " messages, one per card"],
-  "54675aea857ac955": [["card"], ": answer every question to send it"]
+  "54675aea857ac955": [["card"], ": answer every question to send it"],
+  "31a327baa2162c67": "Reopening questions is unavailable on this environment.",
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Dismissed ", ["count"], " question"],
+        "other": ["Dismissed ", ["count"], " questions"]
+      }
+    ]
+  ],
+  "185833e2b8d0dce2": "Could not reopen the question."
 }

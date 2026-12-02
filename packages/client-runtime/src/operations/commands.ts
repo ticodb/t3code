@@ -243,6 +243,11 @@ export interface DismissThreadUserInputInput extends ThreadCommandInput {
   readonly requestId: RuntimeRequestId;
 }
 
+type ReopenThreadUserInputInput = Extract<
+  OrchestrationV2Command,
+  { readonly type: "thread.user-input.reopen" }
+>;
+
 export interface RevertThreadCheckpointInput extends ThreadCommandInput {
   readonly restoreFiles?: boolean;
   readonly checkpointId?: string;
@@ -1084,6 +1089,20 @@ export const dismissThreadUserInput = Effect.fn("EnvironmentCommands.dismissThre
       threadId: input.threadId,
       requestId: input.requestId,
     });
+  },
+);
+
+export const reopenThreadUserInput = Effect.fn("EnvironmentCommands.reopenThreadUserInput")(
+  function* (input: ReopenThreadUserInputInput) {
+    const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+    const session = yield* currentSession();
+    const unavailable = new EnvironmentRpcUnavailableError({
+      environmentId: supervisor.target.environmentId,
+      ...translatableMessage(msg("Reopening questions is unavailable on this environment.")),
+    });
+    const config = yield* session.initialConfig.pipe(Effect.mapError(() => unavailable));
+    if (config.environment.capabilities.questionReopen !== true) return yield* unavailable;
+    return yield* requestInSession(session, ORCHESTRATION_V2_WS_METHODS.dispatchCommand, input);
   },
 );
 

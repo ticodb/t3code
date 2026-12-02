@@ -15,8 +15,12 @@ import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command
 import {
   getQuestionAnswerPreview,
   hasQuestionAnswer,
+  isDismissedQuestionCard,
   userInputRequestQuestions,
+  type UserInputRequestItem,
 } from "@t3tools/client-runtime/work-log/user-input";
+import { questionPlainText } from "@t3tools/client-runtime/state/pending-user-input";
+import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { Image } from "expo-image";
@@ -48,6 +52,7 @@ import {
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  CommandId,
   type EnvironmentId,
   type RunId,
   type ScopedThreadRef,
@@ -62,6 +67,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { uuidv4 } from "../../lib/uuid";
 import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
@@ -502,23 +508,33 @@ interface ThreadWorkLogProps {
 }
 
 export function ThreadWorkLog(props: ThreadWorkLogProps) {
-  const renderRow = (row: ThreadFeedActivity) => (
-    <ThreadWorkLogRow
-      key={row.id}
-      row={row}
-      anchorKey={props.anchorKey}
-      copied={props.copiedRowId === row.id}
-      expanded={props.expandedRows[row.id] ?? false}
-      environmentId={props.environmentId}
-      iconSubtleColor={props.iconSubtleColor}
-      onCopyRow={props.onCopyRow}
-      onToggleRow={props.onToggleRow}
-      renderImage={props.renderImage}
-      renderReasoning={props.renderReasoning}
-      onPressPreview={props.onPressPreview}
-      themeAppearance={props.themeAppearance}
-    />
-  );
+  const renderRow = (row: ThreadFeedActivity) =>
+    isDismissedQuestionCard(row.projectedItem.item) ? (
+      <DismissedQuestionRow
+        key={row.id}
+        item={row.projectedItem.item}
+        summary={row.summary}
+        environmentId={props.environmentId}
+        canOperate={row.projectedItem.visibility === "local"}
+        iconColor={props.iconSubtleColor}
+      />
+    ) : (
+      <ThreadWorkLogRow
+        key={row.id}
+        row={row}
+        anchorKey={props.anchorKey}
+        copied={props.copiedRowId === row.id}
+        expanded={props.expandedRows[row.id] ?? false}
+        environmentId={props.environmentId}
+        iconSubtleColor={props.iconSubtleColor}
+        onCopyRow={props.onCopyRow}
+        onToggleRow={props.onToggleRow}
+        renderImage={props.renderImage}
+        renderReasoning={props.renderReasoning}
+        onPressPreview={props.onPressPreview}
+        themeAppearance={props.themeAppearance}
+      />
+    );
 
   if (props.activities.length === 0) {
     return null;
@@ -535,7 +551,6 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
       />
     );
   }
-
   if (props.activities[0]?.projectedItem.item.type === "subagent") {
     return <ThreadSubagentGroup {...props} />;
   }
@@ -932,6 +947,77 @@ function ThreadReadWorkLogLink(props: {
     >
       <SymbolView name="arrow.up.right" size={12} tintColor={props.iconColor} type="monochrome" />
     </Pressable>
+  );
+}
+
+const CANNOT_REOPEN = Atom.make(false);
+
+function DismissedQuestionRow({
+  item,
+  summary,
+  environmentId,
+  canOperate,
+  iconColor,
+}: {
+  item: UserInputRequestItem;
+  summary: string;
+  environmentId: EnvironmentId;
+  canOperate: boolean;
+  iconColor: ColorValue;
+}) {
+  const gt = useGT();
+  const canReopen = useAtomValue(
+    canOperate ? threadEnvironment.canReopenUserInputAtom(environmentId) : CANNOT_REOPEN,
+  );
+  const reopen = useAtomCommand(threadEnvironment.reopenUserInput);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const label = item.context ? questionPlainText(item.context) : "";
+
+  async function reopenQuestion() {
+    setBusy(true);
+    setFailed(false);
+    const result = await reopen({
+      environmentId,
+      input: {
+        type: "thread.user-input.reopen",
+        commandId: CommandId.make(uuidv4()),
+        threadId: item.threadId,
+        requestId: item.requestId,
+      },
+    });
+    setBusy(false);
+    setFailed(result._tag === "Failure" && !isAtomCommandInterrupted(result));
+  }
+
+  return (
+    <View className="min-h-6 flex-row items-center gap-1.5 px-0.5">
+      <WorkLogIconSlot>
+        <WorkLogIcon icon={workRowSymbolName("message")} color={iconColor} />
+      </WorkLogIconSlot>
+      <View className="min-w-0 flex-1">
+        <Text className="text-sm text-foreground-muted">{summary}</Text>
+        {label ? (
+          <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+            {label}
+          </Text>
+        ) : null}
+        {failed ? (
+          <Text className="text-xs text-danger-foreground" accessibilityRole="alert">
+            <T>Could not reopen the question.</T>
+          </Text>
+        ) : null}
+      </View>
+      {canReopen ? (
+        <Button
+          label={gt`Reopen`}
+          onPress={() => void reopenQuestion()}
+          loading={busy}
+          size="compact"
+          tone="text"
+        />
+      ) : null}
+    </View>
   );
 }
 

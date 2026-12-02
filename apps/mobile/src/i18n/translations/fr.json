@@ -12928,5 +12928,18 @@
     ]
   ],
   "4da1c3182f0243aa": ["Envoie ", ["n"], " messages, un par carte"],
-  "54675aea857ac955": [["card"], " : répondez à toutes les questions pour envoyer la carte"]
+  "54675aea857ac955": [["card"], " : répondez à toutes les questions pour envoyer la carte"],
+  "31a327baa2162c67": "Impossible de rouvrir les questions dans cet environnement.",
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question ignorée"],
+        "other": [["count"], " questions ignorées"]
+      }
+    ]
+  ],
+  "9f25feb90583ab95": "Rouvrir",
+  "185833e2b8d0dce2": "Impossible de rouvrir la question."
 }

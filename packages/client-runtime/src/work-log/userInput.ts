@@ -4,6 +4,33 @@ import {
   type UserInputAttachmentAnswerPayload,
 } from "@t3tools/contracts";
 import { composerContextProviderTextForDisplay } from "@t3tools/shared/composerContextReferences";
+import { msg, part, plural } from "gt-i18n";
+
+export type UserInputRequestItem = Extract<OrchestrationV2TurnItem, { type: "user_input_request" }>;
+type MessageQuestionCard = UserInputRequestItem & { readonly responseMode: "message" };
+
+export function isMessageQuestionCard(item: OrchestrationV2TurnItem): item is MessageQuestionCard {
+  return item.type === "user_input_request" && item.responseMode === "message";
+}
+
+export function isDismissedQuestionCard(
+  item: OrchestrationV2TurnItem,
+): item is MessageQuestionCard & {
+  readonly status: "cancelled";
+  readonly questionAnswer?: undefined;
+} {
+  return isMessageQuestionCard(item) && item.status === "cancelled" && !item.questionAnswer;
+}
+
+export function dismissedQuestionCountMessage(count: number) {
+  return msg`${plural(
+    { count },
+    {
+      one: part`Dismissed ${{ count }} question`,
+      other: part`Dismissed ${{ count }} questions`,
+    },
+  )}`;
+}
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)

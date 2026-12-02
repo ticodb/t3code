@@ -1,7 +1,7 @@
 import { injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { AudioPreview } from "../files/AudioPreview";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { cdp, commands, page, userEvent } from "vite-plus/test/browser";
 import { RegistryContext } from "@effect/atom-react";
 import {
   ComposerContextId,
@@ -30,6 +30,7 @@ import {
   type ReactElement,
 } from "react";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
@@ -38,7 +39,11 @@ import "~/index.css";
 
 import { environmentProjects } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
-import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadEnvironment,
+} from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { MessagesTimeline } from "./MessagesTimeline";
 import { V2LifecycleRow } from "./V2LifecycleRow";
@@ -300,6 +305,94 @@ const TASK_ID = ScheduledTaskId.make("task-1");
 const AUTOMATION_PROMPT = "Triage the inbox\n\nLabel every new issue and close duplicates.";
 
 describe("MessagesTimeline work rows", () => {
+  it("reopens one dismissed card and keeps the other in the timeline", async () => {
+    await page.viewport(760, 640);
+    using _capability = vi
+      .spyOn(threadEnvironment, "canReopenUserInputAtom")
+      .mockReturnValue(Atom.make(true));
+    using reopen = vi
+      .spyOn(threadEnvironment.reopenUserInput, "run")
+      .mockReturnValue(Effect.succeed({ sequence: 1 }));
+    const props = { ...baseProps(), canOperateThread: true };
+    const question = {
+      id: "rollout",
+      header: "Rollout",
+      question: "Where should we start?",
+      options: [],
+    };
+    const card = (label: string, count: number, status: "cancelled" | "waiting" = "cancelled") =>
+      v2Item("user_input_request", {
+        id: label,
+        runId: null,
+        requestId: RuntimeRequestId.make(label),
+        status,
+        responseMode: "message",
+        context: `**${label}** from [the rollout plan](./rollout.md)`,
+        questions: Array.from({ length: count }, (_, index) => ({
+          ...question,
+          id: String(index),
+        })),
+        updatedAt: DateTime.makeUnsafe(CREATED_AT),
+      });
+    const renderTimelineWith = (reopened: boolean, theme: "light" | "dark" = "light") => (
+      <div
+        className="flex h-36 w-full max-w-2xl flex-col bg-background px-4 text-foreground"
+        data-testid="dismissed-question-timeline"
+      >
+        <MessagesTimeline
+          {...props}
+          resolvedTheme={theme}
+          timelineEntries={deriveTimelineEntriesFromVisibleTurnItems({
+            visibleTurnItems: [
+              card("Launch region", 1, reopened ? "waiting" : "cancelled"),
+              card("Release timing", 2),
+            ],
+            optimisticMessages: [],
+          })}
+        />
+      </div>
+    );
+    await using screen = await render(renderTimelineWith(false));
+    const first = screen.getByText("Dismissed 1 question", { exact: true });
+    const second = screen.getByText("Dismissed 2 questions", { exact: true });
+    await expect.element(first).toBeVisible();
+    await expect.element(second).toBeVisible();
+    await expect.element(screen.getByText("Launch region from the rollout plan")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Reopen", exact: true }).all()).toHaveLength(2);
+
+    if (import.meta.env.VITE_CAPTURE_DISMISSED_QUESTION === "1") {
+      const screenshot = (theme: "light" | "dark") =>
+        screen.getByTestId("dismissed-question-timeline").screenshot({
+          path: `../../../../../.t3/dismissed-question-${theme}.png`,
+          animations: "disabled",
+        });
+      await commands.resetPointer();
+      await screenshot("light");
+      document.documentElement.classList.add("dark");
+      try {
+        await screen.rerender(renderTimelineWith(false, "dark"));
+        await screenshot("dark");
+      } finally {
+        document.documentElement.classList.remove("dark");
+        await screen.rerender(renderTimelineWith(false));
+      }
+    }
+
+    await page.viewport(390, 640);
+    await screen.getByRole("button", { name: "Reopen", exact: true }).nth(0).click();
+    expect(reopen).toHaveBeenCalledWith(expect.anything(), {
+      environmentId: ENVIRONMENT_ID,
+      input: expect.objectContaining({
+        type: "thread.user-input.reopen",
+        requestId: RuntimeRequestId.make("Launch region"),
+      }),
+    });
+    await screen.rerender(renderTimelineWith(true));
+    await expect.element(first).not.toBeInTheDocument();
+    await expect.element(second).toBeVisible();
+    expect(screen.getByRole("button", { name: "Reopen", exact: true }).all()).toHaveLength(1);
+  });
+
   it.each([
     { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
     {

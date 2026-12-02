@@ -12869,5 +12869,18 @@
     ]
   ],
   "4da1c3182f0243aa": ["Envia ", ["n"], " mensagens, uma por cartão"],
-  "54675aea857ac955": [["card"], ": responda a todas as perguntas para enviar o cartão"]
+  "54675aea857ac955": [["card"], ": responda a todas as perguntas para enviar o cartão"],
+  "31a327baa2162c67": "Não é possível reabrir perguntas neste ambiente.",
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pergunta dispensada"],
+        "other": [["count"], " perguntas dispensadas"]
+      }
+    ]
+  ],
+  "9f25feb90583ab95": "Reabrir",
+  "185833e2b8d0dce2": "Não foi possível reabrir a pergunta."
 }

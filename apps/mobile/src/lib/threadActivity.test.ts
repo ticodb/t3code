@@ -560,6 +560,36 @@ describe("buildThreadFeed", () => {
     expect(buildThreadFeed([projected(reply, 0)])[0]?.type).toBe("message");
   });
 
+  it("keeps dismissed question cards separate in Zen until each is reopened", () => {
+    const card = (id: string, status: "cancelled" | "waiting") =>
+      ({
+        ...base(id, "2026-06-20T00:00:01.000Z", 0),
+        type: "user_input_request",
+        responseMode: "message",
+        requestId: RuntimeRequestId.make(id),
+        status,
+        questions: [{ id: "confirm", header: "Confirm", question: "Continue?", options: [] }],
+      }) satisfies OrchestrationV2TurnItem;
+    const second = card("second-question", "cancelled");
+    const rows = (status: "cancelled" | "waiting") =>
+      deriveThreadFeedPresentation(
+        buildThreadFeed([projected(card("first-question", status), 0), projected(second, 1)]),
+        null,
+        new Set(),
+        new Set(),
+        null,
+        false,
+        undefined,
+        { toolCallVisibility: "zen", revealedMessageId: null },
+      ).flatMap((row) =>
+        row.type === "activity-group"
+          ? [row.activities.map((activity) => activity.projectedItem.item.id)]
+          : [],
+      );
+    expect(rows("cancelled")).toEqual([["first-question"], ["second-question"]]);
+    expect(rows("waiting")).toEqual([["second-question"]]);
+  });
+
   it.each([false, true])(
     "shows an async answer that started a later run where that run begins (cache: %s)",
     (cached) => {

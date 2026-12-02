@@ -3908,6 +3908,12 @@ export const OrchestrationV2Command = Schema.Union([
     requestId: RuntimeRequestId,
   }),
   Schema.Struct({
+    type: Schema.Literal("thread.user-input.reopen"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    requestId: RuntimeRequestId,
+  }),
+  Schema.Struct({
     type: Schema.Literal("checkpoint.rollback"),
     restoreFiles: Schema.optional(Schema.Boolean),
     commandId: CommandId,

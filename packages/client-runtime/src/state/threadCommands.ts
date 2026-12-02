@@ -51,6 +51,7 @@ import {
   respondToThreadApproval,
   respondToThreadUserInput,
   dismissThreadUserInput,
+  reopenThreadUserInput,
   revertThreadCheckpoint,
   setThreadInteractionMode,
   setThreadRuntimeMode,
@@ -78,6 +79,7 @@ import { connectionProjectionPhase } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
+import { createEnvironmentSessionAtoms } from "./session.ts";
 
 export type LoadEarlierThreadHistoryInput = {
   readonly threadId: ThreadId;
@@ -461,6 +463,13 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    reopenUserInput: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:commands:thread:reopen-user-input",
+      tag: ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+      execute: reopenThreadUserInput,
+      scheduler,
+      concurrency,
+    }),
     revertCheckpoint: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:revert-checkpoint",
       execute: revertThreadCheckpoint,
@@ -577,6 +586,19 @@ export function createThreadEnvironmentAtoms<R, E>(
     pin: rowAction(sent.pin),
     unpin: rowAction(sent.unpin),
   };
+  const { initialConfigValueAtom } = createEnvironmentSessionAtoms(runtime);
+  const canReopenUserInputAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make(
+      (get) =>
+        get(initialConfigValueAtom(environmentId))?.environment.capabilities.questionReopen ===
+          true &&
+        get(
+          commands.reopenUserInput.permissionAtom(environmentId, {
+            type: "thread.user-input.reopen",
+          }),
+        ),
+    ),
+  );
   const triage = createThreadTriageOutbox({
     runtime,
     sourceSnapshotAtom: snapshotAtom,
@@ -640,6 +662,7 @@ export function createThreadEnvironmentAtoms<R, E>(
   };
   return {
     ...commands,
+    canReopenUserInputAtom,
     regenerateTitle,
     rowActionsAtom,
     mcpSignedInAtom,

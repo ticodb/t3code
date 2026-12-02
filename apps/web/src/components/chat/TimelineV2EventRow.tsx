@@ -18,6 +18,8 @@ import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { subagentGroupTiming } from "./TimelineV2EventRow.logic";
+import { isDismissedQuestionCard } from "@t3tools/client-runtime/work-log/user-input";
+import { DismissedQuestionRow } from "./DismissedQuestionRow";
 
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -31,6 +33,17 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       : null;
   if (item.type === "subagent" && (row.subagents?.length ?? 1) > 1) {
     return <V2SubagentGroup key={row.id} row={row} />;
+  }
+  if (isDismissedQuestionCard(item)) {
+    return (
+      <WorkLogBlock continues={row.continuesWorkLog}>
+        <DismissedQuestionRow
+          item={item}
+          environmentId={ctx.activeThreadEnvironmentId}
+          canOperate={visibility === "local" && ctx.canOperateThread}
+        />
+      </WorkLogBlock>
+    );
   }
   if (item.type === "secret_request") {
     return (

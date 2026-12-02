@@ -846,6 +846,18 @@ it.effect(
         if (mode === "live") {
           const pending = yield* projections.getRuntimeResponseContext(threadId, requestId);
           const sequence = yield* orchestrator.getThreadEventSequence(threadId);
+          const reopenFailure = yield* orchestrator
+            .dispatch({
+              type: "thread.user-input.reopen",
+              commandId: CommandId.make("reopen-live-question"),
+              threadId,
+              requestId,
+            })
+            .pipe(Effect.flip);
+          assert.include(reopenFailure, {
+            _tag: "OrchestratorQuestionReopenError",
+            reason: "not_message",
+          });
           for (const [index, value] of [
             null,
             42,
@@ -1022,7 +1034,7 @@ it.effect(
 
 it.effect.each([
   { name: "answers and dismisses recorded questions", stop: false },
-  { name: "answers recorded questions after Stop", stop: true },
+  { name: "reopens and answers recorded questions after Stop", stop: true },
 ])("$name without a provider-native request", ({ stop }) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -1146,9 +1158,58 @@ it.effect.each([
         threadId,
       });
       const pending = yield* projections.getRuntimeResponseContext(threadId, answered);
-      assert.equal(pending.request?.status, "pending");
+      assert.ok(pending.request);
+      assert.ok(pending.item);
+      assert.equal(pending.request.status, "pending");
       assert.equal(pending.node?.status, "waiting");
-      assert.equal(pending.item?.status, "waiting");
+      assert.equal(pending.item.status, "waiting");
+      yield* orchestrator.dispatch({
+        type: "thread.user-input.dismiss",
+        commandId: CommandId.make("dismiss-stopped-question"),
+        threadId,
+        requestId: answered,
+      });
+      assert.isNull((yield* projections.getThreadShell(threadId))?.pendingRuntimeRequest);
+      yield* TestClock.adjust("1 second");
+      yield* orchestrator.dispatch({
+        type: "thread.snooze",
+        commandId: CommandId.make("snooze-after-dismiss"),
+        threadId,
+        snoozedUntil: "2099-07-25T09:00:00.000Z",
+      });
+      const snoozed = (yield* projections.getThreadShell(threadId))!;
+      const reopen = {
+        type: "thread.user-input.reopen",
+        commandId: CommandId.make("reopen-stopped-question"),
+        threadId,
+        requestId: answered,
+      } as const;
+      yield* orchestrator.dispatch(reopen);
+      const reopened = yield* projections.getRuntimeResponseContext(threadId, answered);
+      assert.deepEqual(reopened.request, pending.request);
+      assert.deepEqual(reopened.node, pending.node);
+      assert.include(reopened.item, {
+        id: pending.item.id,
+        ordinal: pending.item.ordinal,
+        status: "waiting",
+        completedAt: null,
+      });
+      assert.deepInclude(yield* projections.getThreadShell(threadId), {
+        pendingRuntimeRequest: {
+          id: answered,
+          kind: "user_input",
+          createdAt: pending.request.createdAt,
+          blocking: false,
+        },
+        snoozedAt: snoozed.snoozedAt,
+        snoozedUntil: snoozed.snoozedUntil,
+      });
+      const sequence = yield* orchestrator.getThreadEventSequence(threadId);
+      yield* orchestrator.dispatch({
+        ...reopen,
+        commandId: CommandId.make("reopen-already-pending-question"),
+      });
+      assert.equal(yield* orchestrator.getThreadEventSequence(threadId), sequence);
     } else {
       const dismissed = yield* record("dismiss");
       yield* orchestrator.dispatch({
@@ -1171,6 +1232,20 @@ it.effect.each([
     const answer = yield* projections.getRuntimeResponseContext(threadId, answered);
     assert.equal(answer.request?.status, "resolved");
     assert.equal(answer.item?.status, "completed");
+    for (const [requestId, reason] of [
+      [answered, "answered"],
+      [RuntimeRequestId.make("unknown-question"), "not_found"],
+    ] as const) {
+      const failure = yield* orchestrator
+        .dispatch({
+          type: "thread.user-input.reopen",
+          commandId: CommandId.make(`reopen:${reason}`),
+          threadId,
+          requestId,
+        })
+        .pipe(Effect.flip);
+      assert.include(failure, { _tag: "OrchestratorQuestionReopenError", reason });
+    }
     const after = yield* projections.getThreadRecords(threadId, ["messages", "runs"]);
     assert.deepEqual(
       after.messages.filter((message) => message.role === "user").map((message) => message.text),

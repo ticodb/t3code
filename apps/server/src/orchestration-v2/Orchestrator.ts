@@ -82,6 +82,7 @@ import {
   RunId,
   RUN_STOPPED_BY_USER_REASON,
   RuntimeMode,
+  RuntimeRequestId,
   ThreadLinkedPullRequest,
   ThreadId,
   TurnItemId,
@@ -253,6 +254,27 @@ export class OrchestratorDispatchError extends Schema.TaggedError<OrchestratorDi
   }
 }
 
+class OrchestratorQuestionReopenError extends Schema.TaggedError<OrchestratorQuestionReopenError>()(
+  "OrchestratorQuestionReopenError",
+  {
+    requestId: RuntimeRequestId,
+    reason: Schema.Literals(["not_found", "not_message", "answered", "not_dismissed"]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "not_found":
+        return "Question not found.";
+      case "not_message":
+        return "This type of question cannot be reopened.";
+      case "answered":
+        return "This question has already been answered.";
+      case "not_dismissed":
+        return "Only dismissed questions can be reopened.";
+    }
+  }
+}
+
 export class OrchestratorThreadAlreadyExistsError extends Schema.TaggedError<OrchestratorThreadAlreadyExistsError>()(
   "OrchestratorThreadAlreadyExistsError",
   { commandId: CommandId, threadId: ThreadId },
@@ -414,6 +436,7 @@ export class OrchestratorCommandIdConflictError extends Schema.TaggedError<Orche
 
 export const OrchestratorV2Error = Schema.Union([
   OrchestratorDispatchError,
+  OrchestratorQuestionReopenError,
   OrchestratorThreadAlreadyExistsError,
   OrchestratorCommandRejectedError,
   OrchestratorProjectionError,
@@ -733,6 +756,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "runtime-request.respond":
     case "runtime-request.delivery.fail":
     case "thread.user-input.dismiss":
+    case "thread.user-input.reopen":
     case "checkpoint.rollback":
     case "checkpoint.rollback.fail":
     case "thread.background-work.settle":
@@ -12600,6 +12624,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           occurredAt: now,
           payload: {
             ...approvalTurnItem,
+            ...(approvalTurnItem.type === "user_input_request" &&
+            runtimeRequest.responseCapability.type === "message"
+              ? { responseMode: "message" as const }
+              : {}),
             ...(approvalTurnItem.type === "user_input_request" && answers !== undefined
               ? {
                   questionAnswer: {
@@ -12801,6 +12829,72 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         events,
         effects,
       );
+    },
+  );
+
+  const dispatchThreadUserInputReopen = Effect.fn("Orchestrator.dispatchThreadUserInputReopen")(
+    function* (
+      command: Extract<OrchestrationV2Command, { readonly type: "thread.user-input.reopen" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const { threadId, requestId } = command;
+      const { request, node, item } = yield* projectionStore
+        .getRuntimeResponseContext(threadId, requestId)
+        .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+      if (request === undefined) {
+        return yield* new OrchestratorQuestionReopenError({ requestId, reason: "not_found" });
+      }
+      if (request.kind !== "user_input" || request.responseCapability.type !== "message") {
+        return yield* new OrchestratorQuestionReopenError({ requestId, reason: "not_message" });
+      }
+      if (
+        request.answers !== undefined ||
+        (item?.type === "user_input_request" && item.questionAnswer !== undefined)
+      ) {
+        return yield* new OrchestratorQuestionReopenError({ requestId, reason: "answered" });
+      }
+      if (request.status === "pending") return;
+      if (
+        request.status !== "resolved" ||
+        (request.decision !== "cancel" && request.decision !== "decline") ||
+        node?.status !== "cancelled" ||
+        item?.type !== "user_input_request" ||
+        item.status !== "cancelled"
+      ) {
+        return yield* new OrchestratorQuestionReopenError({ requestId, reason: "not_dismissed" });
+      }
+
+      const now = yield* DateTime.now;
+      const base = {
+        threadId,
+        ...(node.runId === null ? {} : { runId: node.runId }),
+        nodeId: node.id,
+        occurredAt: now,
+      };
+      const emitEvent = emit(events, command);
+      yield* emitEvent({
+        ...base,
+        type: "node.updated",
+        payload: { ...node, status: "waiting", completedAt: null },
+      });
+      yield* emitEvent({
+        ...base,
+        type: "turn-item.updated",
+        payload: {
+          ...item,
+          responseMode: "message",
+          status: "waiting",
+          completedAt: null,
+          updatedAt: now,
+        },
+      });
+      const { decision: _decision, ...dismissed } = request;
+      // Keep the original creation time so reopening does not make the question newer than a snooze.
+      yield* emitEvent({
+        ...base,
+        type: "runtime-request.updated",
+        payload: { ...dismissed, status: "pending", resolvedAt: null },
+      });
     },
   );
 
@@ -17125,6 +17219,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.user-input.dismiss":
         yield* dispatchThreadUserInputDismiss(command, events, effects);
         break;
+      case "thread.user-input.reopen":
+        yield* dispatchThreadUserInputReopen(command, events);
+        break;
       case "subagent.stop":
         yield* dispatchSubagentStop(command, events, effects);
         break;
@@ -17488,6 +17585,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.
           command.type === "thread.pull-request-watch.checks-reopen" ||
+          command.type === "thread.user-input.reopen" ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
           command.type === "subagent.stop" ||

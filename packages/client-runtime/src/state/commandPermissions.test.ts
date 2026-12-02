@@ -17,32 +17,42 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
+  CommandId,
+  RuntimeRequestId,
   ThreadId,
   EnvironmentId,
   ORCHESTRATION_V2_WS_METHODS,
   ScheduledTaskId,
   WS_METHODS,
   type AuthSessionState,
+  type OrchestrationV2Command,
   type PeerLinkSummary,
+  type ServerConfig,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { createEnvironmentRpcCommand, runAtomCommand } from "./runtime.ts";
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
 import { createPeerLinkEnvironmentAtoms } from "./peerLinks.ts";
+import { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 
 vi.mock("./session.ts", () => ({
-  createEnvironmentSessionAtoms: () => ({ sessionStateAtom: sessions }),
+  createEnvironmentSessionAtoms: () => ({
+    sessionStateAtom: sessions,
+    initialConfigValueAtom: initialConfigs,
+  }),
 }));
 const sessions = Atom.family((_id: EnvironmentId) =>
   Atom.make<AsyncResult.AsyncResult<AuthSessionState, string>>(AsyncResult.initial()),
 );
+const initialConfigs = Atom.family((_id: EnvironmentId) => Atom.make<ServerConfig | null>(null));
 const env = EnvironmentId.make("target");
 const other = EnvironmentId.make("other");
 const grant = (allowed: boolean): AuthSessionState => ({
@@ -70,6 +80,79 @@ const setup = Effect.gen(function* () {
 });
 
 describe("command permissions", () => {
+  it.effect("only offers question reopening on capable hosts with the operate grant", () =>
+    Effect.gen(function* () {
+      const registry = yield* setup;
+      registry.mount(initialConfigs(env));
+      const sent: OrchestrationV2Command[] = [];
+      const session = yield* SubscriptionRef.make(
+        Option.some({
+          initialConfig: Effect.sync(() => registry.get(initialConfigs(env))!),
+          client: {
+            [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
+              Effect.sync(() => {
+                sent.push(command);
+                return { sequence: 7 };
+              }),
+          },
+        } as unknown as RpcSession),
+      );
+      const supervisor = EnvironmentSupervisor.of({
+        target: new BearerConnectionTarget({
+          environmentId: env,
+          label: "Test",
+          connectionId: "test",
+        }),
+        session,
+      } as EnvironmentSupervisor["Service"]);
+      const threadRuntime = Atom.runtime(
+        Layer.merge(
+          Layer.succeed(EnvironmentRegistry, {
+            run: (_id, effect) => Effect.provideService(effect, EnvironmentSupervisor, supervisor),
+          } as EnvironmentRegistry["Service"]),
+          Layer.succeed(
+            SecureRandom.SecureRandom,
+            SecureRandom.make((size) => new Uint8Array(size)),
+          ),
+        ),
+      );
+      const commands = createThreadEnvironmentAtoms(
+        threadRuntime,
+        () => Atom.make(null),
+        () => Atom.make("live" as const),
+        () => Atom.make(undefined),
+      );
+      const canReopen = commands.canReopenUserInputAtom(env);
+      registry.mount(canReopen);
+      const input = {
+        type: "thread.user-input.reopen",
+        commandId: CommandId.make("reopen-question"),
+        threadId: ThreadId.make("thread"),
+        requestId: RuntimeRequestId.make("question"),
+      } as const;
+      const reopen = () => commands.reopenUserInput.run(registry, { environmentId: env, input });
+      const setCapabilities = (capabilities: ServerConfig["environment"]["capabilities"]) =>
+        registry.set(initialConfigs(env), { environment: { capabilities } } as ServerConfig);
+
+      setCapabilities({ repositoryIdentity: true });
+      registry.set(sessions(env), AsyncResult.success(grant(true)));
+      expect(registry.get(canReopen)).toBe(false);
+      expect((yield* reopen().pipe(Effect.flip))._tag).toBe("EnvironmentRpcUnavailableError");
+      expect(sent).toEqual([]);
+
+      setCapabilities({ repositoryIdentity: true, questionReopen: true });
+      registry.set(sessions(env), AsyncResult.success(grant(false)));
+      expect(registry.get(canReopen)).toBe(false);
+      expect((yield* reopen().pipe(Effect.flip))._tag).toBe("EnvironmentAuthorizationError");
+      expect(sent).toEqual([]);
+
+      registry.set(sessions(env), AsyncResult.success(grant(true)));
+      expect(registry.get(canReopen)).toBe(true);
+      expect(yield* reopen()).toEqual({ sequence: 7 });
+      expect(sent).toEqual([input]);
+    }),
+  );
+
   it.effect("requires the destination read grant to refresh providers", () =>
     Effect.gen(function* () {
       const registry = yield* setup;
