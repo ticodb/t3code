@@ -18,6 +18,8 @@ In **Settings → Threads → New threads**, set a **Fallback model** to use for
 
 Open **Settings → Threads → Roles** on desktop or web to configure up to eight named roles. Each role has a model, an effort level when the model supports it, a short description of when to use it, and an optional fallback reserved for when the role’s provider is out of usage. The **PM** row shows the model from **New threads**.
 
+Agents can delegate by role. T3 Code uses that role’s fallback only when the role’s provider is out of usage and the fallback can run.
+
 To customize roles for a project, select the project before editing. The project overrides the whole list. Reset Roles in project scope to use the environment’s list again. On mobile, open **Settings → Threads → Roles** to view the list for the selected scope.
 
 ## Pin and archive projects

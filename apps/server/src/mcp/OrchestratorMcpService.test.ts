@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  type AgentRole,
   CommandId,
   ContextTransferId,
   EnvironmentId,
@@ -1676,6 +1677,299 @@ describe("OrchestratorMcpService provider resolution", () => {
     runtimeRequests: [],
     turnItems: [],
   } as unknown as OrchestrationV2ThreadProjection;
+
+  const roleFallbackInstanceId = ProviderInstanceId.make("claudeAgent");
+  const primaryRoleSelection = {
+    instanceId: codexInstanceId,
+    model: "gpt-5.4",
+    options: [{ id: "effort", value: "high" }],
+  };
+  const fallbackRoleSelection = {
+    instanceId: roleFallbackInstanceId,
+    model: "claude-sonnet-4-6",
+    options: [{ id: "effort", value: "low" }],
+  };
+  const coderRole: AgentRole = {
+    name: "Feature Coder",
+    description: "Implement the planned change.",
+    modelSelection: primaryRoleSelection,
+    fallbackModelSelection: fallbackRoleSelection,
+  };
+  const rolePrimaryProvider = providerSnapshot({
+    instanceId: codexInstanceId,
+    driver: ProviderDriverKind.make("codex"),
+    model: primaryRoleSelection.model,
+  });
+  const roleFallbackProvider = providerSnapshot({
+    instanceId: roleFallbackInstanceId,
+    driver: ProviderDriverKind.make("claudeAgent"),
+    model: fallbackRoleSelection.model,
+  });
+
+  const exhausted = (provider: ServerProvider, resetsAt = "2026-12-03T20:00:00.000Z") => ({
+    ...provider,
+    usageLimits: {
+      checkedAt: provider.checkedAt,
+      windows: [
+        { id: "primary", kind: "session" as const, label: "Session", usedPercent: 100, resetsAt },
+      ],
+    },
+  });
+
+  const roleHarness = (
+    input: {
+      readonly providers?: ReadonlyArray<ServerProvider>;
+      readonly roles?: ReadonlyArray<AgentRole>;
+      readonly projectRoles?: ReadonlyArray<AgentRole>;
+    } = {},
+  ) => {
+    const providers = input.providers ?? [rolePrimaryProvider, roleFallbackProvider];
+    const selections: Array<AgentRole["modelSelection"]> = [];
+    const task = () => ({
+      id: taskId,
+      threadId: parentThreadId,
+      origin: "app_owned",
+      childThreadId,
+      providerInstanceId: selections[0]?.instanceId,
+      model: selections[0]?.model ?? null,
+      modelSelection: selections[0],
+      status: "running",
+      result: null,
+    });
+    const dependencies = Layer.mergeAll(
+      NodeServices.layer,
+      NodeCrypto.layer,
+      Layer.mock(ThreadManagementService.ThreadManagementService)({
+        hasReceipt: () => Effect.succeed(false),
+        getThreadRecords: (threadId) =>
+          Effect.succeed(
+            threadId === parentThreadId
+              ? parentProjection(selections.length > 0 ? [task()] : [])
+              : childProjection,
+          ),
+        dispatch: (command) =>
+          Effect.sync(() => {
+            if (command.type !== "delegated_task.request") {
+              throw new Error(`Unexpected command ${command.type}`);
+            }
+            selections.push(command.modelSelection);
+            return {
+              sequence: 1,
+              storedEvents: [{ event: { type: "subagent.updated", payload: task() } }],
+            } as never;
+          }),
+      }),
+      ServerSettings.layerTest({
+        agentRoles: input.roles ?? [coderRole],
+        fallbackModelSelection: fallbackRoleSelection,
+        ...(input.projectRoles === undefined
+          ? {}
+          : {
+              projectSettingsOverrides: { [projectId]: { agentRoles: input.projectRoles } },
+            }),
+      }),
+      providerRegistryLayer(providers),
+      adapterRegistryLayer(providers.map((provider) => provider.instanceId)),
+      Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+      Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+      Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+    );
+    return Effect.gen(function* () {
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const delegate = (target: OrchestratorMcpTarget = { role: "feature-coder" }) =>
+        service.delegateTask(scope, { task: "Implement the change.", target });
+      return yield* Effect.succeed({
+        delegate,
+        capabilities: service.capabilities(scope),
+        selections,
+      });
+    }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
+  };
+
+  it.effect("advertises and delegates a role with its model and options", () =>
+    Effect.gen(function* () {
+      const { delegate, capabilities, selections } = yield* roleHarness();
+      const listing = (yield* capabilities).roles;
+      assert.deepEqual(listing, [
+        {
+          id: "feature-coder",
+          description: coderRole.description,
+          providerInstanceId: codexInstanceId,
+          model: primaryRoleSelection.model,
+          options: primaryRoleSelection.options,
+          usingFallback: false,
+        },
+      ]);
+      const result = yield* delegate();
+      assert.deepEqual(selections, [primaryRoleSelection]);
+      assert.isUndefined(result.fallbackNotice);
+    }),
+  );
+
+  it.effect("uses explicit provider, model and options ahead of a role", () =>
+    Effect.gen(function* () {
+      const providers = [exhausted(rolePrimaryProvider), roleFallbackProvider];
+      const { delegate, selections } = yield* roleHarness({ providers });
+      const explicit = {
+        instanceId: roleFallbackInstanceId,
+        model: fallbackRoleSelection.model,
+        options: [{ id: "effort", value: "medium" }],
+      };
+      const result = yield* delegate({
+        role: "feature-coder",
+        providerInstanceId: explicit.instanceId,
+        model: explicit.model,
+        options: explicit.options,
+      });
+      assert.deepEqual(selections, [explicit]);
+      assert.isUndefined(result.fallbackNotice);
+    }),
+  );
+
+  it.effect("uses an explicit model with the configured provider and options", () =>
+    Effect.gen(function* () {
+      const model = "gpt-5.5";
+      const primary = {
+        ...rolePrimaryProvider,
+        models: [
+          ...rolePrimaryProvider.models,
+          { slug: model, name: model, isCustom: false, capabilities: null },
+        ],
+      };
+      const { delegate, selections } = yield* roleHarness({
+        providers: [primary, roleFallbackProvider],
+      });
+      yield* delegate({ role: "feature-coder", model });
+      assert.deepEqual(selections, [{ ...primaryRoleSelection, model }]);
+    }),
+  );
+
+  it.effect("reports and uses the role fallback for a current usage limit", () =>
+    Effect.gen(function* () {
+      const { delegate, capabilities, selections } = yield* roleHarness({
+        providers: [
+          exhausted({ ...rolePrimaryProvider, displayName: "Codex" }),
+          roleFallbackProvider,
+        ],
+      });
+      assert.deepEqual((yield* capabilities).roles[0], {
+        id: "feature-coder",
+        description: coderRole.description,
+        providerInstanceId: roleFallbackInstanceId,
+        model: fallbackRoleSelection.model,
+        options: fallbackRoleSelection.options,
+        usingFallback: true,
+      });
+      const result = yield* delegate();
+      assert.deepEqual(selections, [fallbackRoleSelection]);
+      assert.include(
+        result.fallbackNotice,
+        'Role "feature-coder" is using claude-sonnet-4-6 because Codex is out of usage until',
+      );
+    }),
+  );
+
+  it.effect("ignores a usage limit that has reset", () =>
+    Effect.gen(function* () {
+      const { delegate, selections } = yield* roleHarness({
+        providers: [
+          exhausted(rolePrimaryProvider, "1970-01-01T00:00:00.000Z"),
+          roleFallbackProvider,
+        ],
+      });
+      yield* delegate();
+      assert.deepEqual(selections, [primaryRoleSelection]);
+    }),
+  );
+
+  it.effect.each([
+    {
+      label: "no role fallback",
+      providers: [exhausted(rolePrimaryProvider), roleFallbackProvider],
+      roles: [{ ...coderRole, fallbackModelSelection: null }],
+      code: "provider_unavailable",
+      message: "out of usage",
+    },
+    {
+      label: "fallback out of usage",
+      providers: [exhausted(rolePrimaryProvider), exhausted(roleFallbackProvider)],
+      code: "provider_unavailable",
+      message: "Its fallback is out of usage too.",
+    },
+    {
+      label: "primary provider missing",
+      providers: [roleFallbackProvider],
+      code: "provider_unavailable",
+      message: "not registered",
+    },
+    {
+      label: "primary provider off",
+      providers: [{ ...exhausted(rolePrimaryProvider), enabled: false }, roleFallbackProvider],
+      code: "provider_unavailable",
+      message: "disabled",
+    },
+    {
+      label: "primary model missing",
+      providers: [
+        { ...exhausted(rolePrimaryProvider), models: roleFallbackProvider.models },
+        roleFallbackProvider,
+      ],
+      code: "model_unavailable",
+      message: "not advertised",
+    },
+    {
+      label: "fallback provider off",
+      providers: [exhausted(rolePrimaryProvider), { ...roleFallbackProvider, enabled: false }],
+      code: "provider_unavailable",
+      message: "disabled",
+    },
+    {
+      label: "fallback model missing",
+      providers: [
+        exhausted(rolePrimaryProvider),
+        { ...roleFallbackProvider, models: rolePrimaryProvider.models },
+      ],
+      code: "model_unavailable",
+      message: "not advertised",
+    },
+    {
+      label: "explicit model out of usage",
+      providers: [exhausted(rolePrimaryProvider), roleFallbackProvider],
+      target: { role: "feature-coder", model: primaryRoleSelection.model },
+      code: "provider_unavailable",
+      message: "out of usage",
+    },
+  ])("rejects a role when $label", (scenario) =>
+    Effect.gen(function* () {
+      const { delegate, selections } = yield* roleHarness(scenario);
+      const error = yield* delegate(scenario.target).pipe(Effect.flip);
+      assert.equal(error.code, scenario.code);
+      assert.include(error.message, scenario.message);
+      assert.deepEqual(selections, []);
+    }),
+  );
+
+  it.effect("lists only project roles for both discovery and unknown role errors", () =>
+    Effect.gen(function* () {
+      const checker = { ...coderRole, name: "Release Check", description: "Review release risks." };
+      const { delegate, capabilities, selections } = yield* roleHarness({
+        projectRoles: [checker],
+      });
+      assert.deepEqual(
+        (yield* capabilities).roles.map(({ id }) => id),
+        ["release-check"],
+      );
+      const error = yield* delegate().pipe(Effect.flip);
+      assert.equal(error.code, "invalid_request");
+      assert.equal(
+        error.message,
+        'Unknown role "feature-coder". Current roles:\nrelease-check: Review release risks.',
+      );
+      yield* delegate({ role: "release-check" });
+      assert.deepEqual(selections, [primaryRoleSelection]);
+    }),
+  );
 
   it.effect.each([
     "parent completion",

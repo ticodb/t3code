@@ -1,4 +1,6 @@
 import {
+  agentRoleId,
+  type AgentRole,
   CommandId,
   type RunId,
   idleCompactionOf,
@@ -32,6 +34,7 @@ import {
   type OrchestratorMcpScheduleTaskInput,
   type OrchestratorMcpScheduleTaskResult,
   type OrchestratorMcpTarget,
+  type OrchestratorMcpRoleTarget,
   type OrchestratorMcpTaskCancelInput,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpUpdateScheduledTaskInput,
@@ -61,6 +64,8 @@ import {
   scheduledTaskThreadMode,
   type ServerProvider,
   type ServerProviderModel,
+  type ServerSettings as ServerSettingsSnapshot,
+  PROVIDER_DISPLAY_NAMES,
   ThreadId,
   isOrchestrationV2WorkActive,
   latestProviderTurnForAttempt,
@@ -73,6 +78,8 @@ import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
+import { exhaustedUsageWindow, resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import { derive } from "@t3tools/provider-core/server/IdAllocator";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -186,6 +193,7 @@ function promptTitle(prompt: string): string {
 interface ResolvedTarget {
   readonly modelSelection: ModelSelection;
   readonly supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined;
+  readonly fallbackNotice?: string;
 }
 
 type TerminalTaskStatus = Extract<
@@ -499,6 +507,189 @@ function providerConstraints(
   }
   return constraints;
 }
+
+const requireChildProvider = Effect.fnUntraced(function* (
+  instanceId: ModelSelection["instanceId"],
+  providers: ReadonlyArray<ServerProvider>,
+  orchestrationCapableInstanceIds: ReadonlySet<ModelSelection["instanceId"]>,
+  requestedDriver?: OrchestratorMcpTarget["driverKind"],
+) {
+  const provider = providers.find((candidate) => candidate.instanceId === instanceId);
+  if (provider === undefined)
+    return yield* failure(
+      "provider_unavailable",
+      `Provider instance ${instanceId} is not registered.`,
+    );
+  if (requestedDriver !== undefined && provider.driver !== requestedDriver)
+    return yield* failure(
+      "invalid_request",
+      `Provider instance ${instanceId} uses driver ${provider.driver}, not ${requestedDriver}.`,
+    );
+  const constraints = providerConstraints(
+    provider,
+    orchestrationCapableInstanceIds.has(instanceId),
+  );
+  if (constraints.length > 0)
+    return yield* failure(
+      "provider_unavailable",
+      `Provider ${instanceId} cannot run a child task: ${constraints.join(" ")}`,
+    );
+  return provider;
+});
+
+function roleById(roles: ReadonlyArray<AgentRole>, id: string) {
+  const role = roles.find((candidate) => agentRoleId(candidate.name) === id);
+  if (role !== undefined) return Effect.succeed(role);
+  const listed = roles.map(({ name, description }) => `${agentRoleId(name)}: ${description}`);
+  return Effect.fail(
+    failure(
+      "invalid_request",
+      `Unknown role "${id}". ${listed.length === 0 ? "No roles are configured." : `Current roles:\n${listed.join("\n")}`}`,
+    ),
+  );
+}
+
+function outOfUsage(provider: ServerProvider, resetsAt: string | null | undefined) {
+  const name =
+    provider.displayName ?? PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.instanceId;
+  const reset = resetsAt === null || resetsAt === undefined ? NaN : Date.parse(resetsAt);
+  if (!Number.isFinite(reset)) return `${name} is out of usage`;
+  const time = new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(reset);
+  return `${name} is out of usage until ${time}`;
+}
+
+const resolveRoleSelection = Effect.fnUntraced(function* (input: {
+  readonly role: AgentRole;
+  readonly target?: OrchestratorMcpTarget | undefined;
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly orchestrationCapableInstanceIds: ReadonlySet<ModelSelection["instanceId"]>;
+  readonly settings: ServerSettingsSnapshot;
+  readonly projectId: ProjectId | null;
+  readonly now: number;
+}) {
+  const { role, target, providers, settings, projectId, now } = input;
+  const selection = {
+    instanceId: target?.providerInstanceId ?? role.modelSelection.instanceId,
+    model: target?.model ?? role.modelSelection.model,
+    options: target?.options ?? role.modelSelection.options ?? [],
+  };
+  const checkSelection = Effect.fnUntraced(function* (selection: ModelSelection) {
+    const { instanceId, model } = selection;
+    const provider = yield* requireChildProvider(
+      instanceId,
+      providers,
+      input.orchestrationCapableInstanceIds,
+      target?.driverKind,
+    );
+    if (!resolveProjectProviderInstanceEnabled(settings, projectId, instanceId))
+      return yield* failure(
+        "provider_unavailable",
+        `Provider ${instanceId} is disabled for this project.`,
+      );
+    yield* requireAdvertisedModel(
+      provider,
+      antigravitySuffixedModel(provider, model)?.model ?? model,
+    );
+    return provider;
+  });
+  const primary = yield* checkSelection(selection);
+  const window = exhaustedUsageWindow(primary, now, selection.model);
+  if (window === undefined) return { modelSelection: selection };
+  const reason = outOfUsage(primary, window.resetsAt);
+  const id = agentRoleId(role.name);
+  if (
+    role.fallbackModelSelection === null ||
+    target?.providerInstanceId !== undefined ||
+    target?.model !== undefined
+  )
+    return yield* failure("provider_unavailable", `Role "${id}" cannot run because ${reason}.`);
+
+  const fallback = role.fallbackModelSelection;
+  const fallbackProvider = yield* checkSelection(fallback);
+  const resolved = resolveNewThreadModelSelection({
+    defaultSelection: selection,
+    fallbackSelection: fallback,
+    providers,
+    now,
+    settings,
+    projectId,
+  });
+  if (resolved.fallback === null)
+    return yield* failure(
+      "provider_unavailable",
+      `Role "${id}" cannot run because ${reason}. Its fallback is out of usage too.`,
+    );
+  const model = advertisedModel(fallbackProvider, fallback.model)?.name ?? fallback.model;
+  return {
+    modelSelection: { ...fallback, options: target?.options ?? fallback.options ?? [] },
+    fallbackNotice: `Role "${id}" is using ${model} because ${reason}.`,
+  };
+});
+
+const isUnavailableTarget = (error: OrchestratorMcpFailure) =>
+  error.code === "provider_unavailable" || error.code === "model_unavailable";
+
+export const resolveProjectRoleSelection = Effect.fn(
+  "OrchestratorMcpService.resolveProjectRoleSelection",
+)(function* (
+  input: {
+    readonly target: OrchestratorMcpRoleTarget;
+    readonly projectId: ProjectId;
+    readonly cwd: string | undefined;
+    readonly settings: ServerSettingsSnapshot;
+    readonly providers: ReadonlyArray<ServerProvider>;
+  },
+  registry: ProviderRegistry.ProviderRegistry["Service"],
+  projects: ProjectService.ProjectService["Service"],
+  adapters: ProviderAdapterRegistry.ProviderAdapterRegistryV2["Service"],
+) {
+  const { target, projectId, cwd, settings } = input;
+  const role = yield* roleById(
+    resolveProjectSettings(settings, projectId).settings.agentRoles,
+    target.role,
+  );
+  const resolve = Effect.fnUntraced(function* (snapshots: ReadonlyArray<ServerProvider>) {
+    const providers = withWorkspaceModels(snapshots, cwd);
+    const orchestrationCapableInstanceIds = new Set(yield* adapters.list());
+    const selection = yield* resolveRoleSelection({
+      target,
+      role,
+      projectId,
+      settings,
+      providers,
+      orchestrationCapableInstanceIds,
+      now: yield* Clock.currentTimeMillis,
+    });
+    return { ...selection, providers, orchestrationCapableInstanceIds };
+  });
+  return yield* resolve(input.providers).pipe(
+    Effect.catchIf(isUnavailableTarget, () =>
+      Effect.gen(function* () {
+        const instances = new Set([target.providerInstanceId ?? role.modelSelection.instanceId]);
+        if (
+          target.model === undefined &&
+          target.providerInstanceId === undefined &&
+          role.fallbackModelSelection !== null
+        )
+          instances.add(role.fallbackModelSelection.instanceId);
+        for (const instanceId of instances) {
+          yield* registry.refreshInstance(instanceId);
+          if (cwd !== undefined) {
+            const scanCwd = yield* projects.workspaceScanDirectory(cwd);
+            yield* registry.refreshWorkspaceSnapshot({ instanceId, cwd, scanCwd });
+          }
+        }
+        return yield* resolve(yield* registry.getProviders);
+      }),
+    ),
+  );
+});
 
 /** Older persisted selections or providers without descriptors can still hold options a model does not declare. */
 function knownOptions(
@@ -1718,6 +1909,9 @@ const make = Effect.gen(function* () {
 
   const loadOrchestrationCapableInstanceIds = () =>
     providerAdapters.list().pipe(Effect.map((instanceIds) => new Set(instanceIds)));
+  const loadSettings = serverSettings.getSettings.pipe(
+    Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+  );
 
   /** Background agents miss foreground-only health probes; re-probe once before refusing. */
   const assertTargetEnabledForProject = (
@@ -1733,49 +1927,72 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.mapError(threadManagementFailure));
 
-  const resolveTargetRechecking = (
-    input: Parameters<typeof resolveTarget>[0] & { readonly cwd: string | undefined },
-  ) => {
+  const resolveTargetRechecking = Effect.fnUntraced(function* (
+    input: Omit<
+      Parameters<typeof resolveTarget>[0],
+      "roleSelection" | "orchestrationCapableInstanceIds"
+    > & {
+      readonly cwd: string | undefined;
+    },
+  ) {
+    if (input.target?.role !== undefined) {
+      const roleSelection = yield* resolveProjectRoleSelection(
+        {
+          target: { ...input.target, role: input.target.role },
+          projectId: input.parent.thread.projectId,
+          cwd: input.cwd,
+          providers: input.providers,
+          settings: yield* loadSettings,
+        },
+        providerRegistry,
+        projects,
+        providerAdapters,
+      );
+      return yield* resolveTarget({ ...input, ...roleSelection, roleSelection });
+    }
+
     const instanceId =
       input.target?.providerInstanceId ??
       (input.target?.driverKind === undefined
         ? input.parent.thread.modelSelection.instanceId
         : undefined);
-    const resolved = resolveTarget({
-      ...input,
-      providers: withWorkspaceModels(input.providers, input.cwd),
+    const resolve = Effect.fnUntraced(function* (providers: ReadonlyArray<ServerProvider>) {
+      return yield* resolveTarget({
+        ...input,
+        providers: withWorkspaceModels(providers, input.cwd),
+        orchestrationCapableInstanceIds: yield* loadOrchestrationCapableInstanceIds(),
+      });
     });
-    if (instanceId === undefined) return resolved;
-    return resolved.pipe(
-      Effect.catchIf(
-        (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
-        () =>
-          (input.cwd === undefined
-            ? providerRegistry.refreshInstance(instanceId)
-            : providerRegistry
-                .refreshInstance(instanceId)
-                .pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
-          ).pipe(
-            Effect.flatMap((providers) =>
-              resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
-            ),
-          ),
+    const resolved = resolve(input.providers);
+    if (instanceId === undefined) return yield* resolved;
+    return yield* resolved.pipe(
+      Effect.catchIf(isUnavailableTarget, () =>
+        (input.cwd === undefined
+          ? providerRegistry.refreshInstance(instanceId)
+          : providerRegistry
+              .refreshInstance(instanceId)
+              .pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
+        ).pipe(Effect.flatMap(resolve)),
       ),
     );
-  };
+  });
 
   const resolveTarget = Effect.fn("OrchestratorMcpService.resolveTarget")(function* (input: {
     readonly parent: Pick<OrchestrationV2ThreadProjection, "thread">;
     readonly target: OrchestratorMcpTarget | undefined;
     readonly providers: ReadonlyArray<ServerProvider>;
+    readonly orchestrationCapableInstanceIds: ReadonlySet<ModelSelection["instanceId"]>;
+    readonly roleSelection?: Effect.Success<ReturnType<typeof resolveRoleSelection>>;
     /** Receipt replays bypass current settings because they start no work. Dispatch must reuse the checked command ID. */
     readonly skipProjectEnablementFilter?: boolean;
     /** A retry replays its accepted command; refusing it here would lose that replay. */
     readonly skipAgentModeRefusal?: boolean;
   }): Effect.fn.Return<ResolvedTarget, OrchestratorMcpFailure> {
-    const requestedInstanceId = input.target?.providerInstanceId;
+    const { roleSelection } = input;
+    const requestedInstanceId =
+      roleSelection?.modelSelection.instanceId ?? input.target?.providerInstanceId;
     const requestedDriver = input.target?.driverKind;
-    const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
+    const { orchestrationCapableInstanceIds } = input;
     let instanceId = requestedInstanceId;
 
     if (instanceId === undefined && requestedDriver !== undefined) {
@@ -1823,32 +2040,15 @@ const make = Effect.gen(function* () {
     }
     instanceId ??= input.parent.thread.modelSelection.instanceId;
 
-    const provider = input.providers.find((candidate) => candidate.instanceId === instanceId);
-    if (provider === undefined) {
-      return yield* failure(
-        "provider_unavailable",
-        `Provider instance ${instanceId} is not registered.`,
-      );
-    }
-    if (requestedDriver !== undefined && provider.driver !== requestedDriver) {
-      return yield* failure(
-        "invalid_request",
-        `Provider instance ${instanceId} uses driver ${provider.driver}, not ${requestedDriver}.`,
-      );
-    }
-    const constraints = providerConstraints(
-      provider,
-      orchestrationCapableInstanceIds.has(provider.instanceId),
+    const provider = yield* requireChildProvider(
+      instanceId,
+      input.providers,
+      orchestrationCapableInstanceIds,
+      requestedDriver,
     );
-    if (constraints.length > 0) {
-      return yield* failure(
-        "provider_unavailable",
-        `Provider ${instanceId} cannot run a child task: ${constraints.join(" ")}`,
-      );
-    }
 
     const inheritedSelection = input.parent.thread.modelSelection;
-    const requestedModel = input.target?.model;
+    const requestedModel = roleSelection?.modelSelection.model ?? input.target?.model;
     const antigravityTarget =
       requestedModel === undefined ? undefined : antigravitySuffixedModel(provider, requestedModel);
     const model =
@@ -1866,7 +2066,11 @@ const make = Effect.gen(function* () {
     if (requestedModel !== undefined) yield* requireAdvertisedModel(provider, model);
     const advertised = advertisedModel(provider, model);
     const descriptors = advertised?.capabilities?.optionDescriptors;
-    const requestedOptions = yield* validateModelOptions(provider, model, input.target?.options);
+    const requestedOptions = yield* validateModelOptions(
+      provider,
+      model,
+      roleSelection?.modelSelection.options ?? input.target?.options,
+    );
     if (input.skipAgentModeRefusal !== true) {
       yield* refuseAgentModePick({
         callerRuntimeMode: input.parent.thread.runtimeMode,
@@ -1880,6 +2084,7 @@ const make = Effect.gen(function* () {
     }
 
     const inheritsOptions =
+      roleSelection === undefined &&
       instanceId === inheritedSelection.instanceId &&
       (advertised?.slug ?? model) ===
         (advertisedModel(provider, inheritedSelection.model)?.slug ?? inheritedSelection.model);
@@ -1907,6 +2112,9 @@ const make = Effect.gen(function* () {
     return {
       modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
       supportedRuntimeModes: provider.supportedRuntimeModes,
+      ...(roleSelection?.fallbackNotice === undefined
+        ? {}
+        : { fallbackNotice: roleSelection.fallbackNotice }),
     };
   });
 
@@ -2882,7 +3090,13 @@ const make = Effect.gen(function* () {
 
     capabilities: Effect.fn("OrchestratorMcpService.capabilities")(function* (scope, input = {}) {
       const { parent, limits } = yield* loadCaller(scope, []);
-      const cwd = parent === undefined ? undefined : yield* parentWorkspaceCwd(parent);
+      const projectId = input.projectId ?? parent?.thread.projectId ?? null;
+      const cwd =
+        input.projectId !== undefined && input.projectId !== parent?.thread.projectId
+          ? (yield* requireProject(input.projectId)).workspaceRoot
+          : parent === undefined
+            ? undefined
+            : yield* parentWorkspaceCwd(parent);
       const machineProviders = yield* loadProviders;
       const unscanned =
         cwd === undefined
@@ -2903,8 +3117,34 @@ const make = Effect.gen(function* () {
         cwd,
       );
       const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
-      const settings = yield* serverSettings.getSettings.pipe(
-        Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+      const settings = yield* loadSettings;
+      const now = yield* Clock.currentTimeMillis;
+      const roles = yield* Effect.forEach(
+        resolveProjectSettings(settings, projectId).settings.agentRoles,
+        (role) =>
+          resolveRoleSelection({
+            role,
+            providers,
+            orchestrationCapableInstanceIds,
+            settings,
+            projectId,
+            now,
+          }).pipe(
+            Effect.option,
+            Effect.map((resolved) => {
+              const selection = Option.getOrUndefined(resolved);
+              const { instanceId, model, options } =
+                selection?.modelSelection ?? role.modelSelection;
+              return {
+                id: agentRoleId(role.name),
+                description: role.description,
+                providerInstanceId: instanceId,
+                model,
+                options: options ?? [],
+                usingFallback: selection?.fallbackNotice !== undefined,
+              };
+            }),
+          ),
       );
       const inherited = parent?.thread.modelSelection;
       const searchTerms = input.search?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
@@ -2922,15 +3162,12 @@ const make = Effect.gen(function* () {
           ) ?? [],
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
+        roles,
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
           const enabledForCaller =
-            parent === undefined ||
-            resolveProjectProviderInstanceEnabled(
-              settings,
-              parent.thread.projectId,
-              provider.instanceId,
-            );
+            projectId === null ||
+            resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId);
           const constraints = providerConstraints(
             enabledForCaller ? provider : { ...provider, enabled: false },
             orchestrationCapableInstanceIds.has(provider.instanceId),
@@ -2996,14 +3233,15 @@ const make = Effect.gen(function* () {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* remoteDelegation.delegate(scope, {
+        const { taskId, fallbackNotice } = yield* remoteDelegation.delegate(scope, {
           ...input,
           ...(title === undefined ? {} : { title }),
           target: { ...input.target, environmentId },
         });
-        return yield* input.mode === "wait"
+        const result = yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
+        return fallbackNotice === undefined ? result : { ...result, fallbackNotice };
       }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
       if (
@@ -3036,14 +3274,22 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
-      const target = yield* resolveTargetRechecking({
-        parent,
-        target: input.target,
-        providers,
-        cwd: yield* parentWorkspaceCwd(parent),
-        skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
-        skipAgentModeRefusal: isRetryOfAcceptedDelegation,
-      });
+      const replayedModel =
+        isRetryOfAcceptedDelegation && input.target?.role !== undefined
+          ? (yield* loadTasks(scope.thread.threadId, [derive.delegatedTaskNode({ commandId })]))[0]
+              ?.modelSelection
+          : undefined;
+      const target: ResolvedTarget =
+        replayedModel === undefined
+          ? yield* resolveTargetRechecking({
+              parent,
+              target: input.target,
+              providers,
+              cwd: yield* parentWorkspaceCwd(parent),
+              skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
+              skipAgentModeRefusal: isRetryOfAcceptedDelegation,
+            })
+          : { modelSelection: replayedModel, supportedRuntimeModes: undefined };
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,
@@ -3154,7 +3400,9 @@ const make = Effect.gen(function* () {
             .pipe(
               Effect.mapError((error) =>
                 error._tag === "ThreadManagementProviderInstanceDisabledError"
-                  ? threadManagementFailure(error)
+                  ? input.target?.role === undefined
+                    ? threadManagementFailure(error)
+                    : failure("provider_unavailable", error.message)
                   : failure(
                       "orchestration_error",
                       `Unable to create delegated task: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
@@ -3189,9 +3437,12 @@ const make = Effect.gen(function* () {
               runId: childRunEvent.event.payload.id,
             });
           }
-          return yield* input.mode === "wait"
+          const taskResult = yield* input.mode === "wait"
             ? awaitTask(scope, taskId, key, input.timeoutMs, restore)
             : restore(readTask(scope, taskId, false, true));
+          return target.fallbackNotice === undefined
+            ? taskResult
+            : { ...taskResult, fallbackNotice: target.fallbackNotice };
         }),
       );
     }),
@@ -3465,6 +3716,7 @@ const make = Effect.gen(function* () {
                     ? request.target
                     : {
                         ...request.target,
+                        role: undefined,
                         providerInstanceId: committedThread.modelSelection.instanceId,
                       },
                 providers,

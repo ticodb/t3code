@@ -3,6 +3,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  type AgentRole,
   CommandId,
   EventId,
   MessageId,
@@ -731,9 +732,30 @@ const boxClaude: ServerProvider = {
   checkedAt: "2026-09-13T00:00:00.000Z",
   models: [
     { slug: "claude-sonnet-4-6", name: "Claude Sonnet", isCustom: false, capabilities: null },
+    { slug: "claude-haiku-4-5", name: "Claude Haiku", isCustom: false, capabilities: null },
   ],
+  displayName: "Box Claude",
+  usageLimits: {
+    checkedAt: "2026-01-01T00:00:00Z",
+    windows: [
+      {
+        id: "sonnet",
+        kind: "session",
+        label: "Sonnet",
+        modelIds: ["claude-sonnet-4-6"],
+        usedPercent: 100,
+      },
+    ],
+  },
   slashCommands: [],
   skills: [],
+};
+
+const boxCoderRole: AgentRole = {
+  name: "Coder",
+  description: "Implement changes on the box.",
+  modelSelection: { instanceId: boxClaude.instanceId, model: "claude-sonnet-4-6" },
+  fallbackModelSelection: { instanceId: boxClaude.instanceId, model: "claude-haiku-4-5" },
 };
 
 const adapter = {
@@ -1258,6 +1280,78 @@ it.effect("a task delegated to the box wakes the laptop's parent when it ends th
       expect(acknowledged.subagents[0]?.completionDelivery).toEqual({
         state: "acknowledged",
         observedByRunId: parentRunId,
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("resolves a remote delegation using the destination project's roles and usage", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      yield* b.settings.updateSettings({
+        providerInstances: {
+          [boxClaude.instanceId]: { driver: boxClaude.driver, enabled: true },
+        },
+        agentRoles: [{ ...boxCoderRole, name: "Box Default", fallbackModelSelection: null }],
+        projectSettingsOverrides: { [boxProject]: { agentRoles: [boxCoderRole] } },
+      });
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* a.settings.updateSettings({
+        agentRoles: [
+          {
+            name: "Coder",
+            description: "Implement on the laptop.",
+            modelSelection,
+            fallbackModelSelection: null,
+          },
+          {
+            name: "Laptop Only",
+            description: "Run on the laptop.",
+            modelSelection,
+            fallbackModelSelection: null,
+          },
+        ],
+      });
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+      const delegate = (role: string) =>
+        a.call("delegate_task", {
+          task: "Implement the change on the box.",
+          target: { environmentId: box.environmentId, projectId: boxProject, role },
+        });
+
+      const refused = yield* delegate("laptop-only");
+      expect(refused.isError).toBe(true);
+      expect(refused.content).toEqual([
+        {
+          type: "text",
+          text: JSON.stringify({
+            _tag: "OrchestratorMcpFailure",
+            code: "invalid_request",
+            message:
+              'Unknown role "laptop-only". Current roles:\ncoder: Implement changes on the box.',
+          }),
+        },
+      ]);
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+
+      const started = yield* delegate("coder");
+      expect(started.isError, JSON.stringify(started.content)).toBe(false);
+      expect(started.structuredContent).toMatchObject({
+        providerInstanceId: boxClaude.instanceId,
+        model: "claude-haiku-4-5",
+        fallbackNotice: 'Role "coder" is using Claude Haiku because Box Claude is out of usage.',
+      });
+      expect((yield* Ref.get(thread.launchedWith))?.modelSelection).toEqual({
+        instanceId: boxClaude.instanceId,
+        model: "claude-haiku-4-5",
+        options: [],
       });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),

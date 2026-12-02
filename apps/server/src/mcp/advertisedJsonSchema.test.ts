@@ -94,13 +94,19 @@ it("advertises target.options and modelSelection.options as an object map, not a
   });
   expect(delegate).not.toHaveProperty("anyOf");
 
-  for (const tool of [
-    ProjectToolkit.tools.t3_thread_launch,
-    ThreadToolkit.tools.t3_thread_configure,
-  ]) {
-    const options = advertisedOptions(tool, ["modelSelection", "options"]);
-    expect(options, tool.name).toMatchObject({ type: "object" });
-    expect(options, tool.name).not.toHaveProperty("anyOf");
-    expect(options, tool.name).not.toHaveProperty("items");
-  }
+  const configured = advertisedOptions(ThreadToolkit.tools.t3_thread_configure, [
+    "modelSelection",
+    "options",
+  ]);
+  expect(configured).toMatchObject({ type: "object" });
+  expect(configured).not.toHaveProperty("anyOf");
+  expect(configured).not.toHaveProperty("items");
+
+  const launch = advertisedOptions(ProjectToolkit.tools.t3_thread_launch, ["modelSelection"]);
+  expect(launch).toMatchObject({
+    anyOf: [
+      { properties: { options: { type: "object" } }, required: ["model"] },
+      { properties: { options: optionObjectMap }, required: ["role"] },
+    ],
+  });
 });

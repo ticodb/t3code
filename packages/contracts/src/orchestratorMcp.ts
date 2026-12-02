@@ -98,6 +98,9 @@ export const OrchestratorMcpTargetOptions = Schema.Union([
 export type OrchestratorMcpTargetOptions = typeof OrchestratorMcpTargetOptions.Type;
 
 export const OrchestratorMcpTarget = Schema.Struct({
+  role: Schema.optional(
+    TrimmedNonEmptyString.annotate({ description: "Role id from `orchestrator_capabilities`." }),
+  ),
   providerInstanceId: Schema.optional(
     ProviderInstanceId.annotate({
       description: "Provider instance id from `orchestrator_capabilities`.",
@@ -129,6 +132,15 @@ export const OrchestratorMcpTarget = Schema.Struct({
   ),
 });
 export type OrchestratorMcpTarget = typeof OrchestratorMcpTarget.Type;
+
+export const OrchestratorMcpRoleTarget = Schema.Struct({
+  role: TrimmedNonEmptyString,
+  providerInstanceId: OrchestratorMcpTarget.fields.providerInstanceId,
+  driverKind: OrchestratorMcpTarget.fields.driverKind,
+  model: OrchestratorMcpTarget.fields.model,
+  options: OrchestratorMcpTarget.fields.options,
+});
+export type OrchestratorMcpRoleTarget = typeof OrchestratorMcpRoleTarget.Type;
 
 export const OrchestratorMcpRuntimeMode = Schema.Union([Schema.Literal("inherit"), RuntimeMode]);
 export type OrchestratorMcpRuntimeMode = typeof OrchestratorMcpRuntimeMode.Type;
@@ -241,6 +253,7 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   model: Schema.NullOr(Schema.String),
   executedModel: Schema.optional(OrchestratorMcpExecutedModel),
   options: Schema.optional(Schema.Array(ProviderOptionSelection)),
+  fallbackNotice: Schema.optional(Schema.String),
   summary: Schema.NullOr(Schema.String),
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
@@ -647,6 +660,9 @@ export type OrchestratorMcpThreadInterruptResult = typeof OrchestratorMcpThreadI
 
 export const OrchestratorMcpCapabilitiesInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
+  projectId: Schema.optional(
+    ProjectId.annotate({ description: "List roles and providers for this project." }),
+  ),
   search: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(200)).annotate({
       description: "Match model ids and labels. Replaces the short list.",
@@ -807,6 +823,16 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   providers: Schema.Array(OrchestratorMcpProviderCapability),
+  roles: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      description: Schema.String,
+      providerInstanceId: ProviderInstanceId,
+      model: Schema.String,
+      options: Schema.Array(ProviderOptionSelection),
+      usingFallback: Schema.Boolean,
+    }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   features: Schema.Struct({
     appOwnedSubagents: Schema.Boolean,
     asyncPolling: Schema.Boolean,

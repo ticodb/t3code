@@ -32,6 +32,7 @@ import * as Repositories from "../../../sourceControl/SourceControlRepositorySer
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as DateTime from "effect/DateTime";
 import {
   resolveProjectFileBackedSetting,
@@ -329,16 +330,46 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                 ),
               }
             : input.workspaceStrategy;
-        let validatedModelSelection = input.modelSelection;
-        if (!replaying && input.modelSelection !== undefined) {
-          const requestedSelection = input.modelSelection;
+        const settings =
+          replaying || project === undefined
+            ? undefined
+            : yield* ServerSettings.ServerSettingsService.pipe(
+                Effect.flatMap((service) => service.getSettings),
+                Effect.mapError(unavailable),
+              );
+        // The thread runs in this folder, whose own provider config can add models.
+        const cwd =
+          workspaceStrategy?.type === "existing_worktree"
+            ? workspaceStrategy.worktreePath
+            : project?.workspaceRoot;
+        const roleTarget =
+          input.modelSelection !== undefined && "role" in input.modelSelection
+            ? input.modelSelection
+            : undefined;
+        const registry = yield* ProviderRegistry.ProviderRegistry;
+        const roleSelection =
+          roleTarget === undefined || settings === undefined
+            ? undefined
+            : yield* OrchestrationMcp.resolveProjectRoleSelection(
+                {
+                  target: roleTarget,
+                  projectId,
+                  cwd,
+                  settings,
+                  providers: yield* registry.getProviders,
+                },
+                registry,
+                yield* Project.ProjectService,
+                yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2,
+              );
+        const requestedSelection =
+          roleSelection?.modelSelection ??
+          (input.modelSelection !== undefined && "instanceId" in input.modelSelection
+            ? input.modelSelection
+            : undefined);
+        let validatedModelSelection = requestedSelection;
+        if (!replaying && requestedSelection !== undefined) {
           const { instanceId, model } = requestedSelection;
-          const registry = yield* ProviderRegistry.ProviderRegistry;
-          // The thread runs in this folder, whose own provider config can add models.
-          const cwd =
-            workspaceStrategy?.type === "existing_worktree"
-              ? workspaceStrategy.worktreePath
-              : project?.workspaceRoot;
           const validateSelection = Effect.fn("mcp.validateLaunchModelSelection")(function* (
             providers: ReadonlyArray<ServerProvider>,
           ): Effect.fn.Return<ModelSelection, OrchestratorMcpFailure> {
@@ -366,7 +397,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               ? requestedSelection
               : { ...requestedSelection, options };
           });
-          const checked = validateSelection(yield* registry.getProviders);
+          const checked = validateSelection(
+            roleSelection?.providers ?? (yield* registry.getProviders),
+          );
           validatedModelSelection = yield* cwd === undefined
             ? checked
             : checked.pipe(
@@ -384,15 +417,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               );
         }
         const projectSettings =
-          replaying || project === undefined
+          settings === undefined
             ? undefined
-            : yield* ServerSettings.ServerSettingsService.pipe(
-                Effect.flatMap((settings) => settings.getSettings),
-                Effect.mapError(unavailable),
-                Effect.map(
-                  (settings) => resolveProjectSettings(settings, projectId, project).settings,
-                ),
-              );
+            : resolveProjectSettings(settings, projectId, project).settings;
         // An outside caller that names no workspace follows the new-threads-in-a-worktree
         // default, as the composer does.
         const requestedStrategy =
@@ -456,7 +483,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               )
             : runtimeMode;
         if (!replaying) {
-          const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
+          const providers = yield* registry.getProviders;
           startedRuntimeMode = yield* resolveRuntimeMode(startedRuntimeMode, input.runtimeMode, {
             modelSelection,
             supportedRuntimeModes: providers.find(
@@ -508,7 +535,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             }
             if (error._tag === "ThreadManagementProviderInstanceDisabledError") {
               return new OrchestratorMcpFailure({
-                code: "invalid_request",
+                code: roleTarget === undefined ? "invalid_request" : "provider_unavailable",
                 message: error.message,
               });
             }
@@ -529,6 +556,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           link: McpInvocationContext.threadLinkFor(scope, thread.id, thread.title),
           projectId: thread.projectId,
           modelSelection: thread.modelSelection,
+          ...(roleSelection?.fallbackNotice === undefined
+            ? {}
+            : { fallbackNotice: roleSelection.fallbackNotice }),
           runId: run?.id ?? null,
           status: run?.status ?? null,
         };
