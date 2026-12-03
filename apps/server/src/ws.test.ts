@@ -1182,6 +1182,7 @@ it.effect.each([
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          isScratchFolder: () => Effect.succeed(false),
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -1577,6 +1578,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
+        isScratchFolder: () => Effect.succeed(false),
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -1968,6 +1970,7 @@ it.effect("a missing thread worktree gets its project's skills in the cwd snapsh
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
+        isScratchFolder: () => Effect.succeed(false),
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),

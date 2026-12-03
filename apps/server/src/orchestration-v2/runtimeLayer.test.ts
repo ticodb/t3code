@@ -13532,6 +13532,11 @@ const layerScratchPromotionTest = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       scratchRoot: Effect.succeedSome(SCRATCH_ROOT),
+      isScratchFolder: (folder) =>
+        Effect.succeed(
+          folder.startsWith(SCRATCH_ROOT + "/") &&
+            !folder.slice(SCRATCH_ROOT.length + 1).includes("/"),
+        ),
       isScratchProject: (projectId) => Effect.succeed(projectId === SCRATCH_PROJECT_ID),
       namedProjectsRoot: "/projects",
     }),

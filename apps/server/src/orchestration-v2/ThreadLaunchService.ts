@@ -34,6 +34,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as StorageLocations from "../storageLocations.ts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -918,6 +919,8 @@ const make = Effect.gen(function* () {
               ok ? undefined : (detail ?? "submodule checkout failed"),
             ),
         };
+        const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+        if (Option.isSome(storage)) yield* storage.value.resolve("worktrees", threadId);
         const worktree =
           taskPlan === null
             ? (yield* git
@@ -1656,6 +1659,10 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(mapError(input, "resolve-project", threadId)));
         if (committedThread?.projectId !== input.projectId) {
           return yield* mapError(input, "resolve-project", threadId)("Project identity changed.");
+        }
+        if (initialWorktreePath !== null && input.workspaceStrategy.type === "root") {
+          const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+          if (Option.isSome(storage)) yield* storage.value.resolve("scratch", threadId);
         }
         let runId: RunId | null = null;
         let messageSequence: number | undefined;

@@ -3,6 +3,7 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as StorageLocations from "../storageLocations.ts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -717,7 +718,13 @@ export const layerExecutor: Layer.Layer<
             );
           }
           case "thread-content.purge":
-            return projectionMaintenance.purgeDeletedThread(effect.threadId).pipe(
+            return Effect.serviceOption(StorageLocations.StorageLocations).pipe(
+              Effect.flatMap((storage) =>
+                Option.isSome(storage)
+                  ? storage.value.removeThreadTemp(effect.threadId)
+                  : Effect.void,
+              ),
+              Effect.andThen(projectionMaintenance.purgeDeletedThread(effect.threadId)),
               Effect.asVoid,
               Effect.mapError(
                 (cause) =>

@@ -284,8 +284,8 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "storage-worktrees-location",
-    title: msg("Worktree location"),
-    to: "/settings/worktrees",
+    title: msg("Locations"),
+    to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [msg("worktree location folder directory path drive external disk")],
   },

@@ -458,6 +458,14 @@
   "a5d0450a81e31cfa": "Pega el secreto",
   "5b9acf8a434c232e": "Guardado de forma segura y privada",
   "383ec0d25615ca90": ["Usa una referencia de 1Password como ", ["example"], "."],
+  "a778f85dcb63f9cc": "Disco interno",
+  "e1a5395e0745691e": [["name"], " · ", ["free"], " libres"],
+  "17939d8e49407076": [["name"], " · ", ["free"], " libres de ", ["total"]],
+  "b82ec43baf55cf6d": "Red",
+  "cf2d7c3f86e94596": "USB",
+  "46824ac0fe6e55c1": [["summary"], " · ", ["tag"]],
+  "d8de3a9a124f445b": "La carpeta no está disponible. Se usa la carpeta predeterminada.",
+  "92141e7c1ebe5717": "Sin conexión. Se está usando el disco interno.",
   "449bdf8b5897d197": [
     [
       "count",
@@ -2842,6 +2850,10 @@
   "65dacd78e64ee408": "Este navegador no puede decodificar la transmisión de este dispositivo (WebCodecs no disponible).",
   "d3136d981487784d": "Puede que tu DNS o tu firewall estén bloqueando T3 Connect. Prueba con otra red, como otra Wi-Fi o datos móviles.",
   "6fe2a1d2cdd2b639": "Puede que esté sobrecargado, en reposo o fuera de la red.",
+  "0c4eea90bdd4e319": "Usa una ruta completa, como /Volumes/Archive/t3.",
+  "1c0a7f7f3a7aa7b8": "Elige una carpeta en lugar de una unidad completa.",
+  "cfc6a65da0ade749": "Elige una carpeta que esté fuera de tus proyectos y árboles de trabajo.",
+  "ab3daa492d285d46": "Elige una carpeta que esté fuera del directorio de datos de T3 Code.",
   "94bf1f38fc8b649e": [["host"], " no confirmó el mensaje en 60 segundos."],
   "31a327baa2162c67": "No se pueden reabrir preguntas en este entorno.",
   "43f8b64a91308514": "URL de Git",
@@ -3807,6 +3819,41 @@
   "83d4b58f3b272668": "Las grabaciones de voz están limitadas a cinco minutos.",
   "e5dd1bc7e06d05c5": "No se pudo enviar el audio del micrófono.",
   "2aa7bc5b038bc9b2": "No se pudo terminar la transcripción en directo.",
+  "ab68e32e5e14c6ec": "La carpeta de árboles de trabajo no está disponible. Los archivos se guardan en la carpeta predeterminada.",
+  "1f6e695875c0e3f1": "La carpeta de trabajo temporal no está disponible. Los archivos se guardan en la carpeta predeterminada.",
+  "5df097427fe70987": "La carpeta temporal del agente no está disponible. Los archivos se guardan en la carpeta predeterminada.",
+  "48db23f068a504be": "La carpeta de capturas no está disponible. Los archivos se guardan en la carpeta predeterminada.",
+  "168342ab2b3d14f5": "La carpeta de registros no está disponible. Los archivos se guardan en la carpeta predeterminada.",
+  "27842c2af30afa1f": "La carpeta de caché no está disponible. Los archivos se guardan en la carpeta predeterminada.",
+  "c7e69d607e2bba10": "La carpeta de emuladores no está disponible. Los archivos se guardan en la carpeta predeterminada.",
+  "04b0ef34f26c9d3c": [
+    ["volume"],
+    " no está conectado. Los archivos de los árboles de trabajo se guardarán en el disco interno."
+  ],
+  "11d2998d8c930242": [
+    ["volume"],
+    " no está conectado. Los archivos del espacio temporal se guardarán en el disco interno."
+  ],
+  "832f58f67a68a73f": [
+    ["volume"],
+    " no está conectado. Los archivos temporales de agentes se guardarán en el disco interno."
+  ],
+  "5ada79e084eb4e94": [
+    ["volume"],
+    " no está conectado. Las capturas se guardarán en el disco interno."
+  ],
+  "7fe1ee9786e480e0": [
+    ["volume"],
+    " no está conectado. Los registros se guardarán en el disco interno."
+  ],
+  "3ea4f2fa29a3921b": [
+    ["volume"],
+    " no está conectado. Los archivos de caché se guardarán en el disco interno."
+  ],
+  "52385e5272a8350b": [
+    ["volume"],
+    " no está conectado. Los archivos de emuladores se guardarán en el disco interno."
+  ],
   "35bce3e0c031e2f9": "Falló la compactación del contexto",
   "e6f8df86f9a695b1": "Se detuvo la compactación del contexto",
   "9993eae2878cea04": "Compactando el contexto",
@@ -6821,6 +6868,18 @@
   "950eea5fcee22343": "Recargar página",
   "1198db7616284396": "Maximizar página",
   "f85063dff043ecce": ["Dirección ", ["url"], ". Mostrar los controles del navegador"],
+  "7361c287db0ea369": "Rellenar inicio de sesión",
+  "2c5ad3233c3687d6": "Sesión iniciada",
+  "12d22cb6a68978f9": "Campos rellenados",
+  "e3bd60cfe65996af": ["Estas credenciales son para ", ["origin"]],
+  "a9a38d85fb97402e": "No se encontró un formulario de inicio de sesión en esta página",
+  "3995d98f1310e19e": "Detén la grabación antes de rellenar las credenciales.",
+  "448c47282924b87a": "No se pudieron rellenar las credenciales. Inténtalo de nuevo.",
+  "bff2fb48f265a488": [
+    "No hay credenciales guardadas para ",
+    ["host"],
+    ". Añade credenciales en la aplicación de escritorio o en la web."
+  ],
   "f2c28d57ce1b0bae": "Imagen en imagen no está disponible",
   "3e2baa73d40b4fe6": "No se pudo abrir esta dirección",
   "c51251c6922d0597": "Introduce una URL http o https.",
@@ -9333,7 +9392,6 @@
   "dc729a93802e996c": "Esta conexión no puede leer diffs locales.",
   "14e2cedff2cdec36": ["No se pudo guardar la cuenta de ", ["provider"], "."],
   "2b2a670d42a82cb0": "Desactivado",
-  "2c5ad3233c3687d6": "Sesión iniciada",
   "2da10feda785e931": "Sin sesión iniciada",
   "0ff2465b58b32b0c": "No instalado",
   "be53fcb88a74fd09": "Editar",
@@ -10136,6 +10194,26 @@
   "de8c535b20542f32": "Olvidar",
   "c067130b3f0daf9d": ["Olvidar ", ["title"]],
   "a71ffae963a09dca": "Selecciona un ajuste",
+  "83c413a3a04567bf": ["Restablecer ", ["location"]],
+  "bfe26ebd9eb97d4f": "Predeterminado",
+  "ffb22d3006fef405": "Se aplica al reiniciar el servidor.",
+  "384166fd798b3699": "Los agentes en la nube de Cursor y OpenCode 2 usan sus propias carpetas temporales.",
+  "b9114ba0c6450488": "El acceso a archivos por la red es más lento.",
+  "e3085fd6ae2e4b9a": "Elegir volumen",
+  "c9e4e64ab402a949": ["Elegir volumen para ", ["location"]],
+  "666dfd2a12184f6c": "Selecciona un volumen para usar una carpeta en esa unidad.",
+  "5e3011ca2604afae": "Cargando volúmenes",
+  "5b050627cc436a62": "No se pudieron leer los volúmenes.",
+  "2766377be360c044": "No se pudieron guardar los ajustes",
+  "c99c18f5a812b8ef": "Espacio temporal",
+  "d442ffb4bc8bd812": "Archivos temporales de agentes",
+  "943b535565e35160": "Capturas",
+  "594c5908a935e365": "Registros",
+  "e4e7c77a17ee9503": "Cachés",
+  "ce92e8d68e4d3eb5": "Emuladores y simuladores",
+  "a6ad4bd4a7fdbbef": "Ubicaciones",
+  "ce37e9ad8bda58be": "Al cambiar una ubicación, los archivos que ya están allí no se mueven.",
+  "99711acef8fe1650": [["name"], " tiene más espacio libre que el disco interno."],
   "75ade74292559f5e": "Arriba",
   "0406a08168fb1f93": "Centro",
   "a115c2a37255cde3": "Abajo",
@@ -10477,7 +10555,6 @@
   "d6707b91ee1c9dbe": "términos",
   "580025218a9dbc7d": "licencias de código abierto",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
-  "2766377be360c044": "No se pudieron guardar los ajustes",
   "ccebb91c05069165": "No se pudo importar el contenido compartido.",
   "e35396ecf826c594": "No se pudo importar el contenido compartido",
   "e1b165f1d98ec781": "Se omitió parte del contenido compartido",
@@ -12901,16 +12978,5 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "7361c287db0ea369": "Rellenar inicio de sesión",
-  "12d22cb6a68978f9": "Campos rellenados",
-  "e3bd60cfe65996af": ["Estas credenciales son para ", ["origin"]],
-  "a9a38d85fb97402e": "No se encontró un formulario de inicio de sesión en esta página",
-  "448c47282924b87a": "No se pudieron rellenar las credenciales. Inténtalo de nuevo.",
-  "bff2fb48f265a488": [
-    "No hay credenciales guardadas para ",
-    ["host"],
-    ". Añade credenciales en la aplicación de escritorio o en la web."
-  ],
-  "3995d98f1310e19e": "Detén la grabación antes de rellenar las credenciales."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

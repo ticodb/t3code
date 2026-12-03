@@ -3,6 +3,8 @@ import {
   type RelayClientInstallProgressEvent,
   type ServerConfig,
   type ServerLifecycleStreamEvent,
+  type HostStorageVolume,
+  type StorageLocationsStatus,
   WS_METHODS,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -29,7 +31,13 @@ import {
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { runStream, subscribe, subscribeDynamicWithSession, refreshVcsBranch } from "./client.ts";
+import {
+  requestGuarded,
+  runStream,
+  subscribe,
+  subscribeDynamicWithSession,
+  refreshVcsBranch,
+} from "./client.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -86,6 +94,36 @@ const makeHarness = Effect.fn("TestEnvironmentRpc.makeHarness")(function* () {
 });
 
 describe("environment RPC", () => {
+  it.effect("loads storage locations and volumes without a client command permission guard", () =>
+    Effect.gen(function* () {
+      const { activeSession, supervisor } = yield* makeHarness();
+      const status: StorageLocationsStatus = { locations: [], suggestion: null };
+      const volumes: HostStorageVolume[] = [
+        {
+          path: "/",
+          name: "Internal disk",
+          freeBytes: 100,
+          totalBytes: 200,
+          network: false,
+          removable: false,
+        },
+      ];
+      const client = {
+        [WS_METHODS.serverGetStorageLocations]: () => Effect.succeed(status),
+        [WS_METHODS.serverListVolumes]: () => Effect.succeed(volumes),
+      } as unknown as WsRpcProtocolClient;
+      yield* SubscriptionRef.set(activeSession, Option.some(session(client)));
+
+      const reads = Effect.gen(function* () {
+        expect(yield* requestGuarded(WS_METHODS.serverGetStorageLocations, {})).toEqual(status);
+        expect(yield* requestGuarded(WS_METHODS.serverListVolumes, {})).toEqual(volumes);
+      });
+      yield* reads.pipe(
+        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      );
+    }),
+  );
+
   it.effect("binds finite streaming commands to one active session", () =>
     Effect.gen(function* () {
       const firstEvents = yield* Queue.unbounded<RelayClientInstallProgressEvent>();

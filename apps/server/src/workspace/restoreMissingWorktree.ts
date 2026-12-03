@@ -1,3 +1,6 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as ServerSettings from "../serverSettings.ts";
+import { managedScratchDirectories, mountPresent } from "../storageLocationPath.ts";
 import {
   ThreadId,
   type OrchestrationV2LinkOrigin,
@@ -75,11 +78,29 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
     function* (thread: WorktreeThread, folder: string) {
       if (path.resolve(folder) !== folder || (yield* fileSystem.exists(folder))) return;
       const project = Option.getOrUndefined(yield* projects.getById(thread.projectId));
-      if (project === undefined || path.dirname(folder) !== path.resolve(project.workspaceRoot))
-        return;
       const root = scratchFolderRoot(serverConfig.baseDir, path);
       const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
-      if (path.dirname(folder) !== root && path.dirname(folder) !== realRoot) return;
+      if (project === undefined || ![root, realRoot].includes(path.resolve(project.workspaceRoot)))
+        return;
+      const storage = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+      const current = Option.isSome(storage)
+        ? yield* storage.value.getSettings.pipe(Effect.option)
+        : Option.none();
+      const parent = path.dirname(folder);
+      const roots = Option.isSome(current)
+        ? managedScratchDirectories(current.value, realRoot, path, yield* HostProcess.HomeDirectory)
+        : new Set([root, realRoot]);
+      if (!roots.has(parent)) return;
+      if (parent !== root && parent !== realRoot && !(yield* fileSystem.exists(parent))) return;
+      const mount = Option.isSome(current)
+        ? current.value.storageLocationMounts.scratch
+        : undefined;
+      if (
+        mount !== undefined &&
+        parent.startsWith(mount + path.sep) &&
+        !(yield* mountPresent(mount, fileSystem, path))
+      )
+        return;
       yield* Effect.logWarning("recreating missing scratch folder", {
         threadId: thread.id,
         folder,

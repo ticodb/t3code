@@ -441,6 +441,8 @@ import {
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
   StorageCleanupReport,
+  StorageLocationsStatus,
+  HostStorageVolume,
   DatabaseReclaimError,
   DatabaseStorageStatus,
   ServerSettings,
@@ -633,6 +635,8 @@ export const WS_METHODS = {
   serverCommitDesktopUpdate: "server.commitDesktopUpdate",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverRemoveKeybinding: "server.removeKeybinding",
+  serverGetStorageLocations: "server.getStorageLocations",
+  serverListVolumes: "server.listVolumes",
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
@@ -998,6 +1002,16 @@ const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
   error: Schema.Union([AgentToolsListError, ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
+const WsServerGetStorageLocationsRpc = Rpc.make(WS_METHODS.serverGetStorageLocations, {
+  payload: Schema.Struct({}),
+  success: StorageLocationsStatus,
+  error: EnvironmentAuthorizationError,
+});
+const WsServerListVolumesRpc = Rpc.make(WS_METHODS.serverListVolumes, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(HostStorageVolume),
+  error: EnvironmentAuthorizationError,
+});
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
   payload: Schema.Struct({}),
   success: StorageCleanupReport,
@@ -2700,6 +2714,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCommitDesktopUpdateRpc,
   WsServerUpsertKeybindingRpc,
   WsServerRemoveKeybindingRpc,
+  WsServerGetStorageLocationsRpc,
+  WsServerListVolumesRpc,
   WsServerRunStorageCleanupRpc,
   WsServerGetStorageCleanupReportRpc,
   WsServerGetDatabaseStorageRpc,

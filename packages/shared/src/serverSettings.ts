@@ -384,6 +384,20 @@ function patchedIdleCompaction(
   return globalIdleCompaction(current) === "off" ? "off" : "onReturn";
 }
 
+function storageDirectoryHistory(
+  next: string | undefined,
+  previous: string,
+  history: readonly string[],
+) {
+  if (next === undefined || next === previous) return history;
+  return [
+    ...new Set([
+      ...history.filter((directory) => directory !== next),
+      ...(previous ? [previous] : []),
+    ]),
+  ];
+}
+
 export function applyServerSettingsPatch(
   current: ServerSettings,
   rawPatch: ServerSettingsPatch,
@@ -546,6 +560,16 @@ export function applyServerSettingsPatch(
     ...(patch.providerInstances !== undefined
       ? { providerInstances: patch.providerInstances }
       : {}),
+    previousAgentTempDirectories: storageDirectoryHistory(
+      patch.storageLocations?.temp,
+      current.storageLocations.temp,
+      current.previousAgentTempDirectories,
+    ),
+    previousScratchDirectories: storageDirectoryHistory(
+      patch.storageLocations?.scratch,
+      current.storageLocations.scratch,
+      current.previousScratchDirectories,
+    ),
     ...(patch.worktreesDirectory !== undefined &&
     patch.worktreesDirectory !== current.worktreesDirectory
       ? {

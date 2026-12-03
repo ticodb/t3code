@@ -1,3 +1,6 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as ServerSettings from "../serverSettings.ts";
+import { managedScratchDirectories, isFilesystemRoot } from "../storageLocationPath.ts";
 import {
   CommandId,
   GitCommandError,
@@ -23,6 +26,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
+import * as StorageLocations from "../storageLocations.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -113,6 +117,7 @@ export class ManagedProjectFolders extends Context.Service<
   ManagedProjectFolders,
   {
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
+    readonly isScratchFolder: (folder: string) => Effect.Effect<boolean>;
     readonly ensureScratchProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
     readonly isScratchProject: (projectId: ProjectId) => Effect.Effect<boolean>;
     readonly folderForThread: (input: {
@@ -367,18 +372,49 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const isScratchFolder = Effect.fn("ManagedProjectFolders.isScratchFolder")(function* (
+    folder: string,
+  ) {
+    const root = yield* scratchRoot;
+    if (Option.isNone(root)) return false;
+    const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+    const current = Option.isSome(settings)
+      ? yield* settings.value.getSettings.pipe(Effect.option)
+      : Option.none();
+    const roots = Option.isSome(current)
+      ? managedScratchDirectories(current.value, root.value, path, yield* HostProcess.HomeDirectory)
+      : new Set([root.value]);
+    const parent = path.dirname(path.resolve(folder));
+    const realParent = yield* fileSystem.realPath(parent).pipe(Effect.orElseSucceed(() => parent));
+    if (isFilesystemRoot(realParent, path)) return false;
+    for (const candidate of roots) {
+      if (
+        candidate === parent ||
+        (yield* fileSystem.realPath(candidate).pipe(Effect.orElseSucceed(() => candidate))) ===
+          realParent
+      )
+        return true;
+    }
+    return false;
+  });
+
   const folderForThread: ManagedProjectFolders["Service"]["folderForThread"] = Effect.fn(
     "ManagedProjectFolders.folderForThread",
   )(function* (input) {
     const root = yield* scratchRoot;
     if (Option.isNone(root)) return Option.none();
     if (!(yield* isScratchRoot(input.projectId, root.value))) return Option.none();
+    const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+    const configured = Option.isSome(storage)
+      ? (yield* storage.value.resolve("scratch")).directory
+      : null;
+    const folderRoot = configured ?? root.value;
     const date = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
     const words = folderWords(input.text);
     const id = input.threadId.toLowerCase().replace(/[^a-z0-9]/g, "");
     const folderFor = (idPart: string) =>
-      path.join(root.value, [date, words, idPart].filter(Boolean).join("-"));
-    yield* makeScratchFolder(root.value);
+      path.join(folderRoot, [date, words, idPart].filter(Boolean).join("-"));
+    yield* makeScratchFolder(folderRoot);
     const fullFolder = folderFor(id);
     return yield* claimFreeFolder(
       (attempt) =>
@@ -515,6 +551,7 @@ const make = Effect.gen(function* () {
 
   return ManagedProjectFolders.of({
     scratchRoot,
+    isScratchFolder,
     ensureScratchProject,
     isScratchProject,
     folderForThread,

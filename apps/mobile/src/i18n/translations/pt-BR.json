@@ -458,6 +458,14 @@
   "a5d0450a81e31cfa": "Cole o segredo",
   "5b9acf8a434c232e": "Salvo com segurança e mantido privado",
   "383ec0d25615ca90": ["Use uma referência do 1Password como ", ["example"], "."],
+  "a778f85dcb63f9cc": "Disco interno",
+  "e1a5395e0745691e": [["name"], " · ", ["free"], " livres"],
+  "17939d8e49407076": [["name"], " · ", ["free"], " livres de ", ["total"]],
+  "b82ec43baf55cf6d": "Rede",
+  "cf2d7c3f86e94596": "USB",
+  "46824ac0fe6e55c1": [["summary"], " · ", ["tag"]],
+  "d8de3a9a124f445b": "Pasta indisponível. A pasta padrão está sendo usada.",
+  "92141e7c1ebe5717": "Sem conexão. Usando o disco interno.",
   "449bdf8b5897d197": [
     [
       "count",
@@ -2832,6 +2840,10 @@
   "65dacd78e64ee408": "Este navegador não consegue decodificar o stream deste dispositivo (WebCodecs indisponível).",
   "d3136d981487784d": "Seu DNS ou firewall pode estar bloqueando o T3 Connect. Tente outra rede, como outro Wi-Fi ou dados móveis.",
   "6fe2a1d2cdd2b639": "Ele pode estar sobrecarregado, em repouso ou fora da rede.",
+  "0c4eea90bdd4e319": "Use um caminho completo, como /Volumes/Archive/t3.",
+  "1c0a7f7f3a7aa7b8": "Escolha uma pasta em vez de uma unidade inteira.",
+  "cfc6a65da0ade749": "Escolha uma pasta fora dos seus projetos e árvores de trabalho.",
+  "ab3daa492d285d46": "Escolha uma pasta fora da pasta de dados do T3 Code.",
   "94bf1f38fc8b649e": [["host"], " não confirmou a mensagem em 60 segundos."],
   "31a327baa2162c67": "Não é possível reabrir perguntas neste ambiente.",
   "43f8b64a91308514": "URL do Git",
@@ -3807,6 +3819,41 @@
   "83d4b58f3b272668": "As gravações de voz são limitadas a cinco minutos.",
   "e5dd1bc7e06d05c5": "Não foi possível enviar o áudio do microfone.",
   "2aa7bc5b038bc9b2": "Não foi possível concluir a transcrição ao vivo.",
+  "ab68e32e5e14c6ec": "A pasta das árvores de trabalho está indisponível. Os arquivos estão sendo salvos na pasta padrão.",
+  "1f6e695875c0e3f1": "A pasta de trabalho temporário está indisponível. Os arquivos estão sendo salvos na pasta padrão.",
+  "5df097427fe70987": "A pasta de arquivos temporários do agente está indisponível. Os arquivos estão sendo salvos na pasta padrão.",
+  "48db23f068a504be": "A pasta de capturas está indisponível. Os arquivos estão sendo salvos na pasta padrão.",
+  "168342ab2b3d14f5": "A pasta de logs está indisponível. Os arquivos estão sendo salvos na pasta padrão.",
+  "27842c2af30afa1f": "A pasta de cache está indisponível. Os arquivos estão sendo salvos na pasta padrão.",
+  "c7e69d607e2bba10": "A pasta de emuladores está indisponível. Os arquivos estão sendo salvos na pasta padrão.",
+  "04b0ef34f26c9d3c": [
+    ["volume"],
+    " está desconectado. Os arquivos das árvores de trabalho serão gravados no disco interno."
+  ],
+  "11d2998d8c930242": [
+    ["volume"],
+    " está desconectado. Os arquivos da área temporária serão gravados no disco interno."
+  ],
+  "832f58f67a68a73f": [
+    ["volume"],
+    " está desconectado. Os arquivos temporários dos agentes serão gravados no disco interno."
+  ],
+  "5ada79e084eb4e94": [
+    ["volume"],
+    " está desconectado. Os arquivos de captura serão gravados no disco interno."
+  ],
+  "7fe1ee9786e480e0": [
+    ["volume"],
+    " está desconectado. Os arquivos de registro serão gravados no disco interno."
+  ],
+  "3ea4f2fa29a3921b": [
+    ["volume"],
+    " está desconectado. Os arquivos de cache serão gravados no disco interno."
+  ],
+  "52385e5272a8350b": [
+    ["volume"],
+    " está desconectado. Os arquivos dos emuladores serão gravados no disco interno."
+  ],
   "35bce3e0c031e2f9": "Falha ao compactar o contexto",
   "e6f8df86f9a695b1": "Compactação do contexto interrompida",
   "9993eae2878cea04": "Compactando o contexto",
@@ -6809,6 +6856,18 @@
   "950eea5fcee22343": "Recarregar página",
   "1198db7616284396": "Maximizar página",
   "f85063dff043ecce": ["Endereço ", ["url"], ". Mostrar os controles do navegador"],
+  "7361c287db0ea369": "Preencher dados de login",
+  "2c5ad3233c3687d6": "Conectado",
+  "12d22cb6a68978f9": "Campos preenchidos",
+  "e3bd60cfe65996af": ["Estes dados de login são para ", ["origin"]],
+  "a9a38d85fb97402e": "Nenhum formulário de login foi encontrado nesta página",
+  "3995d98f1310e19e": "Pare a gravação antes de preencher os dados de login.",
+  "448c47282924b87a": "Não foi possível preencher os dados de login. Tente novamente.",
+  "bff2fb48f265a488": [
+    "Não há dados de login salvos para ",
+    ["host"],
+    ". Adicione logins no app para computador ou na versão web."
+  ],
   "f2c28d57ce1b0bae": "Picture-in-picture não está disponível",
   "3e2baa73d40b4fe6": "Não foi possível abrir este endereço",
   "c51251c6922d0597": "Digite uma URL http ou https.",
@@ -9324,7 +9383,6 @@
   "dc729a93802e996c": "Esta conexão não pode ler diffs locais.",
   "14e2cedff2cdec36": ["Não foi possível salvar a conta do ", ["provider"], "."],
   "2b2a670d42a82cb0": "Desativado",
-  "2c5ad3233c3687d6": "Conectado",
   "2da10feda785e931": "Não conectado",
   "0ff2465b58b32b0c": "Não instalado",
   "be53fcb88a74fd09": "Editar",
@@ -10121,6 +10179,26 @@
   "de8c535b20542f32": "Esquecer",
   "c067130b3f0daf9d": ["Esquecer ", ["title"]],
   "a71ffae963a09dca": "Selecione uma configuração",
+  "83c413a3a04567bf": ["Redefinir ", ["location"]],
+  "bfe26ebd9eb97d4f": "Padrão",
+  "ffb22d3006fef405": "Entra em vigor depois que o servidor reiniciar.",
+  "384166fd798b3699": "Os agentes na nuvem do Cursor e o OpenCode 2 usam suas próprias pastas temporárias.",
+  "b9114ba0c6450488": "O acesso a arquivos pela rede é mais lento.",
+  "e3085fd6ae2e4b9a": "Escolher volume",
+  "c9e4e64ab402a949": ["Escolher volume para ", ["location"]],
+  "666dfd2a12184f6c": "Selecione um volume para usar uma pasta nessa unidade.",
+  "5e3011ca2604afae": "Carregando volumes",
+  "5b050627cc436a62": "Não foi possível ler os volumes.",
+  "2766377be360c044": "Não foi possível salvar as configurações",
+  "c99c18f5a812b8ef": "Área de trabalho temporária",
+  "d442ffb4bc8bd812": "Arquivos temporários dos agentes",
+  "943b535565e35160": "Capturas",
+  "594c5908a935e365": "Registros",
+  "e4e7c77a17ee9503": "Caches",
+  "ce92e8d68e4d3eb5": "Emuladores e simuladores",
+  "a6ad4bd4a7fdbbef": "Locais de armazenamento",
+  "ce37e9ad8bda58be": "Alterar um local não move os arquivos que já estão lá.",
+  "99711acef8fe1650": [["name"], " tem mais espaço livre que o disco interno."],
   "75ade74292559f5e": "Topo",
   "0406a08168fb1f93": "Meio",
   "a115c2a37255cde3": "Base",
@@ -10462,7 +10540,6 @@
   "d6707b91ee1c9dbe": "termos",
   "580025218a9dbc7d": "licenças de código aberto",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
-  "2766377be360c044": "Não foi possível salvar as configurações",
   "ccebb91c05069165": "Não foi possível importar o conteúdo compartilhado.",
   "e35396ecf826c594": "Não foi possível importar o conteúdo compartilhado",
   "e1b165f1d98ec781": "Parte do conteúdo compartilhado foi ignorada",
@@ -12887,16 +12964,5 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "7361c287db0ea369": "Preencher dados de login",
-  "12d22cb6a68978f9": "Campos preenchidos",
-  "e3bd60cfe65996af": ["Estes dados de login são para ", ["origin"]],
-  "a9a38d85fb97402e": "Nenhum formulário de login foi encontrado nesta página",
-  "448c47282924b87a": "Não foi possível preencher os dados de login. Tente novamente.",
-  "bff2fb48f265a488": [
-    "Não há dados de login salvos para ",
-    ["host"],
-    ". Adicione logins no app para computador ou na versão web."
-  ],
-  "3995d98f1310e19e": "Pare a gravação antes de preencher os dados de login."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
 }

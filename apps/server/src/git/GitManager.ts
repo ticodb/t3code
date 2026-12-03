@@ -7,6 +7,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ByteSize from "effect/ByteSize";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as StorageLocations from "../storageLocations.ts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -1085,6 +1086,7 @@ export const make = Effect.gen(function* () {
       .pipe(Effect.orElseSucceed(() => null));
     return target?.viaPushRemote === true;
   });
+  const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
   const readWorktreeCreationSettings = serverSettingsService.getSettings.pipe(
     Effect.map((settings) => ({
       worktreesDirectory: settings.worktreesDirectory,
@@ -1092,6 +1094,12 @@ export const make = Effect.gen(function* () {
     })),
     Effect.orElseSucceed(() => ({ worktreesDirectory: "" })),
   );
+  const readEffectiveWorktreeSettings = Effect.gen(function* () {
+    const settings = yield* readWorktreeCreationSettings;
+    if (Option.isNone(storage)) return settings;
+    const location = yield* storage.value.resolve("worktrees");
+    return { ...settings, worktreesDirectory: location.directory ?? "" };
+  });
   // Turning fast checkout off deletes its cache right away, not at the next worktree.
   yield* serverSettingsService.streamChanges.pipe(
     Stream.map((settings) => settings.fastWorktreeCheckout),
@@ -1111,7 +1119,7 @@ export const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => null),
           );
     const result = yield* gitCore.createWorktree(input, {
-      ...(yield* readWorktreeCreationSettings),
+      ...(yield* readEffectiveWorktreeSettings),
       ...options,
       submodules,
     });
@@ -4307,7 +4315,7 @@ export const make = Effect.gen(function* () {
           },
           {
             ...(onWorktreeClaimed ? { progress: { onWorktreeClaimed } } : {}),
-            ...(yield* readWorktreeCreationSettings),
+            ...(yield* readEffectiveWorktreeSettings),
             submodules: yield* projectSettingsFor(input).pipe(
               Effect.map(({ settings }) => settings.worktreeSubmodules),
               Effect.orElseSucceed(() => null),

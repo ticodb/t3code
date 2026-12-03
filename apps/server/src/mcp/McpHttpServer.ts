@@ -34,6 +34,7 @@ import {
 import packageJson from "../../package.json" with { type: "json" };
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import * as StorageLocations from "../storageLocations.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "../device/DeviceService.ts";
@@ -616,6 +617,7 @@ const screenshotSiteSlug = (rawUrl: string): string => {
 const saveScreenshot = Effect.fn("McpHttpServer.saveScreenshot")(function* (
   pageUrl: string,
   data: Uint8Array,
+  threadId?: ThreadId,
 ) {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -624,12 +626,34 @@ const saveScreenshot = Effect.fn("McpHttpServer.saveScreenshot")(function* (
   const random = yield* SecureRandom.SecureRandom;
   const unique = (yield* random.uuidV4()).slice(0, 8);
   const fileName = `browser-screenshot-${screenshotSiteSlug(pageUrl)}-${millis.toString(36)}-${unique}.png`;
-  const screenshotPath = path.join(config.browserArtifactsDir, fileName);
-  yield* fileSystem.makeDirectory(config.browserArtifactsDir, { recursive: true }).pipe(
-    Effect.andThen(fileSystem.writeFile(screenshotPath, data)),
-    Effect.mapError((cause) => new PreviewScreenshotSaveError({ screenshotPath, cause })),
+  const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+  const resolved = Option.isSome(storage)
+    ? yield* storage.value.resolve("captures", threadId)
+    : null;
+  const directory = resolved?.directory ?? config.browserArtifactsDir;
+  const writeCapture = Effect.fn("McpHttpServer.writeCapture")(function* (root: string) {
+    const screenshotPath = path.join(root, fileName);
+    return yield* (
+      root === config.browserArtifactsDir
+        ? fileSystem.makeDirectory(root, { recursive: true })
+        : Effect.void
+    ).pipe(
+      Effect.andThen(fileSystem.writeFile(screenshotPath, data)),
+      Effect.as(screenshotPath),
+      Effect.mapError((cause) => new PreviewScreenshotSaveError({ screenshotPath, cause })),
+    );
+  });
+  return yield* writeCapture(directory).pipe(
+    Effect.catch((error) =>
+      Effect.gen(function* () {
+        if (Option.isNone(storage) || directory === config.browserArtifactsDir) return yield* error;
+        const next = yield* storage.value.retryAfterUnavailable("captures", threadId);
+        return next.directory === null || next.directory === directory
+          ? yield* error
+          : yield* writeCapture(next.directory);
+      }),
+    ),
   );
-  return screenshotPath;
 });
 
 const MAX_NAMED_ARGUMENTS = 5;
@@ -792,6 +816,7 @@ const registerPreviewSnapshot = Effect.fn("McpHttpServer.registerPreviewSnapshot
                       fullScreenshot
                         ? new Uint8Array(Buffer.from(fullScreenshot.data, "base64"))
                         : png,
+                      invocation.thread?.threadId,
                     )
                   : undefined;
               // Providers replay images on later requests, and some reject them; include images only when requested.

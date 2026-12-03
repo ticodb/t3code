@@ -7,9 +7,11 @@ import {
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { mFallback } from "gt-i18n";
 
 import {
   isJsonToolText,
+  storageFallbackNotice,
   threadReadTarget,
   toolArgumentLanguage,
   toolCallLines,
@@ -375,4 +377,22 @@ describe("file search output text", () => {
       ),
     ).toBe("src/a.ts\n3: needle");
   });
+});
+
+it("describes the storage fallback reason and still renders older notices", () => {
+  expect(
+    storageFallbackNotice(
+      { kind: "temp", volume: "Internal disk", reason: "folder-unavailable" },
+      mFallback,
+    ),
+  ).toBe("The agent temp folder isn't available. Files are going to the default folder.");
+  expect(
+    storageFallbackNotice(
+      { kind: "temp", volume: "Archive", reason: "volume-unmounted" },
+      mFallback,
+    ),
+  ).toBe("Archive isn't connected. Agent temp files are going to the internal disk.");
+  expect(storageFallbackNotice({ kind: "temp", volume: "Archive" }, mFallback)).toBe(
+    "Archive isn't connected. Agent temp files are going to the internal disk.",
+  );
 });

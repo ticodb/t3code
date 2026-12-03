@@ -1,4 +1,4 @@
-import { isMsg, mFallback, type M, type Msg } from "gt-i18n";
+import { isMsg, msg, mFallback, type M, type Msg } from "gt-i18n";
 import * as Schema from "effect/Schema";
 
 /** What `msg()` returns: plain text, or an object that carries the text's values or context. */
@@ -52,6 +52,18 @@ export function errorDisplayMessage(error: unknown, resolve: M = mFallback): str
   const text = errorI18nMessage(error);
   if (text !== undefined) return resolveMarkedText(text, resolve);
   if (typeof error !== "object" || error === null || !("message" in error)) return null;
+  if ("storageLocationIssue" in error) {
+    switch (error.storageLocationIssue) {
+      case "absolute":
+        return resolve(msg("Use a full path, like /Volumes/Archive/t3."));
+      case "root":
+        return resolve(msg("Choose a folder, not a whole drive."));
+      case "project":
+        return resolve(msg("Choose a folder outside your projects and worktrees."));
+      case "protected":
+        return resolve(msg("Choose a folder outside T3 Code’s data directory."));
+    }
+  }
   return typeof error.message === "string" && error.message.trim().length > 0
     ? error.message
     : null;

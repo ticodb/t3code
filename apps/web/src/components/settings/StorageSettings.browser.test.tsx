@@ -1,6 +1,11 @@
 import { act, fakeTimers, render, type Screen } from "../../../test/render";
 import { RegistryProvider } from "@effect/atom-react";
-import { DEFAULT_SERVER_SETTINGS, type StorageCleanupReport } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type HostStorageVolume,
+  type StorageCleanupReport,
+  type StorageLocationsStatus,
+} from "@t3tools/contracts";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -13,11 +18,13 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   update: vi.fn(),
   report: null as StorageCleanupReport | null,
+  locations: null as StorageLocationsStatus | null,
+  volumes: [] as HostStorageVolume[],
 }));
 
 vi.mock(import("../../state/server"), async (original) => {
   const actual = await original();
-  const { Atom } = await import("effect/reactivity");
+  const { Atom, AsyncResult } = await import("effect/reactivity");
   const report = Atom.make(() => ({ _tag: "Success", value: state.report, waiting: false }));
   const allowed = Atom.make(true);
   return {
@@ -25,6 +32,12 @@ vi.mock(import("../../state/server"), async (original) => {
     serverEnvironment: {
       ...actual.serverEnvironment,
       storageCleanupReport: (() => report) as never,
+      storageLocations: () =>
+        Atom.make<ReturnType<typeof AsyncResult.success<StorageLocationsStatus>>>(() =>
+          AsyncResult.success(state.locations ?? { locations: [], suggestion: null }),
+        ),
+
+      storageVolumes: () => Atom.make(() => AsyncResult.success(state.volumes)),
       runStorageCleanup: {
         ...actual.serverEnvironment.runStorageCleanup,
         permissionAtom: () => allowed,
@@ -46,6 +59,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
         settings,
         environment: {
           capabilities: {
+            storageLocations: true,
             storageCleanup: true,
             storageCleanupRun: true,
             settledWorktreeCleanup: true,
@@ -72,7 +86,7 @@ vi.mock(import("./useScopedSettings"), async (original) => ({
 vi.mock(import("./settingsLayout"), async (original) => ({
   ...(await original()),
   SettingsPageContainer: (({ children }: { children: ReactNode }) => children) as never,
-  SettingsRow: ({ title, description, status, control, children }) => (
+  SettingsRow: ({ title, description, status, control, children, resetAction }) => (
     <div>
       <h3>{title}</h3>
       {description}
@@ -84,16 +98,21 @@ vi.mock(import("./settingsLayout"), async (original) => ({
         </div>
       )}
       {control}
+      {resetAction}
       {children}
     </div>
   ),
-  SettingResetButton: (() => null) as never,
 }));
 vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: vi.fn() } };
 });
 
+vi.mock(import("../../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => true,
+}));
+import { StorageLocationsSection } from "./StorageLocationsSettings";
 import { StorageCleanupSections } from "./StorageSettings";
 
 function setup() {
@@ -116,6 +135,8 @@ function setup() {
     settings: state.settings,
   }));
   state.report = null;
+  state.locations = null;
+  state.volumes = [];
   state.run.mockReset();
   state.update.mockReset();
 }
@@ -377,4 +398,151 @@ it("settles mixed retention statuses independently across selected machines", as
   await screen.rerender(panel());
   await advance(300);
   await expect.element(screen.getByTestId("logs-retention-status")).not.toBeInTheDocument();
+});
+
+it("shows each location, reports a disconnected volume, and resets its path", async () => {
+  setup();
+  state.settings = {
+    ...state.settings,
+    storageLocations: { ...state.settings.storageLocations, scratch: "/Volumes/Archive/scratch" },
+  };
+  state.targets = [{ environmentId: "env-a", settings: state.settings }];
+  state.locations = {
+    locations: [
+      {
+        kind: "scratch",
+        configured: "/Volumes/Archive/scratch",
+        effective: "/home/test/scratch",
+        available: false,
+        fallbackReason: "volume-unmounted",
+        volume: null,
+      },
+      {
+        kind: "temp",
+        configured: "/home/test/custom/temp",
+        effective: "/home/test/agent-temp",
+        available: false,
+        fallbackReason: "folder-unavailable",
+        volume: null,
+      },
+    ],
+    suggestion: null,
+  };
+  await using screen = await render(
+    <RegistryProvider>
+      <StorageLocationsSection />
+    </RegistryProvider>,
+  );
+  for (const label of [
+    "Worktrees",
+    "Scratch",
+    "Agent temp files",
+    "Captures",
+    "Logs",
+    "Caches",
+    "Emulators and simulators",
+  ]) {
+    await expect.element(screen.getByRole("textbox", { name: label, exact: true })).toBeVisible();
+  }
+  for (const warning of [
+    "Not connected. Using the internal disk.",
+    "Folder not available. Using the default folder.",
+  ]) {
+    await expect.element(screen.getByText(warning)).toBeVisible();
+    await expect.element(screen.getByText(warning)).toHaveClass("text-warning");
+  }
+  await expect
+    .element(screen.getByRole("button", { name: "Reset Worktrees", exact: true }))
+    .not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Reset Scratch", exact: true }).click();
+  expect(state.update).toHaveBeenCalledWith({ storageLocations: { scratch: "" } }, undefined);
+});
+
+const volumeOptions: HostStorageVolume[] = [
+  {
+    path: "/",
+    name: "Internal disk",
+    freeBytes: 19 * 1024 ** 3,
+    totalBytes: null,
+    network: false,
+    removable: false,
+  },
+  {
+    path: "/Volumes/Archive",
+    name: "Archive",
+    freeBytes: 1.1 * 1024 ** 4,
+    totalBytes: 2 * 1024 ** 4,
+    network: false,
+    removable: true,
+  },
+  {
+    path: "/mnt/studio",
+    name: "studio-nas",
+    freeBytes: null,
+    totalBytes: null,
+    network: true,
+    removable: false,
+  },
+];
+
+it.each(["/", "/mnt/studio"])(
+  "resets Scratch when choosing its default volume %s",
+  async (defaultVolumePath) => {
+    setup();
+    state.settings = {
+      ...state.settings,
+      storageLocations: {
+        ...state.settings.storageLocations,
+        scratch: "/Volumes/Archive/t3-scratch",
+      },
+    };
+    state.targets = [{ environmentId: "env-a", settings: state.settings }];
+    state.volumes = volumeOptions;
+    const location = {
+      kind: "scratch" as const,
+      configured: "/Volumes/Archive/t3-scratch",
+      effective: "/Volumes/Archive/t3-scratch",
+      available: true,
+      volume: volumeOptions[1]!,
+      defaultVolumePath,
+    };
+    state.locations = { suggestion: null, locations: [location] };
+    await using screen = await render(
+      <RegistryProvider>
+        <StorageLocationsSection />
+      </RegistryProvider>,
+    );
+    await expect.element(screen.getByText("Archive · 1.1 TB free of 2 TB · USB")).toBeVisible();
+    await screen.getByRole("button", { name: "Choose folder for Scratch" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Choose volume" });
+    const name = defaultVolumePath === "/" ? /^Internal disk/ : /^studio-nas/;
+    await dialog.getByRole("button", { name }).click();
+    expect(state.update).toHaveBeenCalledWith({ storageLocations: { scratch: "" } }, undefined);
+  },
+);
+
+it("shows free space and connection type and saves a folder on another volume", async () => {
+  setup();
+  state.targets = [{ environmentId: "env-a", settings: state.settings }];
+  state.volumes = volumeOptions;
+  await using screen = await render(
+    <RegistryProvider>
+      <StorageLocationsSection />
+    </RegistryProvider>,
+  );
+  await screen.getByRole("button", { name: "Choose folder for Scratch" }).click();
+  const dialog = screen.getByRole("dialog", { name: "Choose volume" });
+  await expect
+    .element(dialog.getByRole("button", { name: "Internal disk · 19 GB free", exact: true }))
+    .toBeVisible();
+  await expect
+    .element(dialog.getByRole("button", { name: "studio-nas · Network", exact: true }))
+    .toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Archive · 1.1 TB free of 2 TB · USB", exact: true })
+    .click();
+  expect(state.update).toHaveBeenCalledWith(
+    { storageLocations: { scratch: "/Volumes/Archive/t3-scratch" } },
+    undefined,
+  );
 });

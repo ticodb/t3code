@@ -10,6 +10,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as StorageLocations from "../storageLocations.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -81,8 +82,6 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;
-  const realPath = (folder: string) =>
-    fileSystem.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
 
   const fail = (reason: string) => (cause: unknown) => new ThreadWorkspaceError({ reason, cause });
 
@@ -100,16 +99,14 @@ const make = Effect.gen(function* () {
       .getById(thread.projectId)
       .pipe(Effect.mapError(fail("Could not read the thread's project.")));
     const folder = thread.worktreePath ?? Option.getOrUndefined(project)?.workspaceRoot;
-    const scratchRoot = Option.getOrUndefined(yield* managedFolders.scratchRoot);
     const isScratch = yield* managedFolders.isScratchProject(thread.projectId);
     // A thread already rooted at its folder is a partial earlier promotion; finish it.
     const alreadyPromoted =
       Option.isSome(project) && project.value.workspaceRoot === folder && !isScratch;
     if (
       folder === undefined ||
-      scratchRoot === undefined ||
-      (yield* realPath(path.dirname(folder))) !== (yield* realPath(scratchRoot)) ||
-      !(isScratch || alreadyPromoted)
+      !(isScratch || alreadyPromoted) ||
+      !(yield* managedFolders.isScratchFolder(folder))
     ) {
       return yield* new ThreadWorkspaceError({
         reason: "Only a No project thread with its own folder can become a project.",
@@ -369,6 +366,10 @@ const make = Effect.gen(function* () {
             );
         }),
       );
+      if (target.type === "scratch") {
+        const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+        if (Option.isSome(storage)) yield* storage.value.resolve("scratch", threadId);
+      }
       return { projectId, cwd: worktreePath ?? project.workspaceRoot };
     },
     (effect, input) => moves.withLock(input.threadId, effect),

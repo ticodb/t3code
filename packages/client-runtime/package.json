@@ -55,6 +55,10 @@
       "types": "./src/workflows.ts",
       "default": "./src/workflows.ts"
     },
+    "./storage-locations": {
+      "types": "./src/storageLocations.ts",
+      "default": "./src/storageLocations.ts"
+    },
     "./locales": {
       "types": "./src/locales.ts",
       "default": "./src/locales.ts"

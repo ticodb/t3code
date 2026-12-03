@@ -1,3 +1,5 @@
+import * as StorageLocations from "../storageLocations.ts";
+import { installSimulatorShim } from "./SimulatorStorage.ts";
 import { pruneLocalDeviceTools } from "./deviceToolMaintenance.ts";
 import { deviceToolInstallMessage } from "@t3tools/contracts";
 // The hub runs at origin root; T3 strips its prefix and the Device panel derives stream URLs from it.
@@ -20,6 +22,7 @@ import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Cache from "effect/Cache";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -100,6 +103,7 @@ interface HubProcess {
   readonly startedAtMillis: number;
   readonly emulatorExtraArgs: string | undefined;
   readonly emulatorStamp: string | undefined;
+  readonly storageDirectory: string | undefined;
 }
 
 interface RunningHost {
@@ -267,9 +271,57 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     Effect.provideService(HostProcess.Environment, environment),
     Effect.provideService(HostProcess.Platform, hostPlatform),
   );
+  const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+  // Other device hosts execute on another machine, so only the local host resolves this setting.
+  const currentStorageDirectory = Option.isSome(storage)
+    ? storage.value.resolve("emulators").pipe(Effect.map(({ directory }) => directory ?? undefined))
+    : Effect.undefined;
   const currentHostEnvironment = currentSdk.pipe(
-    Effect.map((sdk) => deviceHostEnvironment(environment, sdk.root, hostPlatform, path)),
+    Effect.flatMap((sdk) =>
+      currentStorageDirectory.pipe(
+        Effect.map((directory) => ({
+          ...deviceHostEnvironment(environment, sdk.root, hostPlatform, path),
+          ...(directory === undefined ? {} : { ANDROID_AVD_HOME: directory }),
+        })),
+      ),
+    ),
   );
+  const simulatorShims = yield* Cache.make({
+    capacity: 2,
+    timeToLive: "5 minutes",
+    lookup: (nodePath: string) =>
+      installSimulatorShim(
+        path.join(config.stateDir, "device", "simulator-tools"),
+        nodePath,
+        fs,
+        path,
+      ),
+  });
+  const withSimulatorSet = Effect.fn("LocalDeviceHost.withSimulatorSet")(function* (
+    env: NodeJS.ProcessEnv,
+    nodePath: string,
+  ) {
+    const root = yield* currentStorageDirectory;
+    if (hostPlatform !== "darwin" || root === undefined) return env;
+    const set = path.join(root, "ios-simulators");
+    return yield* fs.makeDirectory(set).pipe(
+      Effect.catchIf(
+        (error) => error.reason._tag === "AlreadyExists",
+        () => Effect.void,
+      ),
+      Effect.andThen(Cache.get(simulatorShims, nodePath)),
+      Effect.map((shims) => ({
+        ...env,
+        T3_SIMULATOR_SET: set,
+        PATH: `${shims}:${env.PATH ?? ""}`,
+      })),
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not open the configured simulator set", { cause }).pipe(
+          Effect.as(env),
+        ),
+      ),
+    );
+  });
   const startLock = yield* Semaphore.make(1);
   const runningRef = yield* Ref.make<RunningHost | null>(null);
   const restartDelayRef = yield* Ref.make(0);
@@ -419,6 +471,8 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
   ): Effect.fn.Return<HubProcess, DeviceHost.DeviceHostError> {
     yield* reapStaleHub;
     const stamp = yield* emulatorStamp;
+    const storageDirectory = yield* currentStorageDirectory;
+    const launchEnvironment = yield* withSimulatorSet(env, nodePath);
     yield* fs
       .makeDirectory(agentDeviceStateDir(path, config.stateDir), { recursive: true })
       .pipe(Effect.ignore);
@@ -461,7 +515,7 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
               shell: false,
               stdout: "pipe",
               stderr: "pipe",
-              env: { ...env, EXPO_DEVICE_HUB_STATE_DIR: hubStateDir },
+              env: { ...launchEnvironment, EXPO_DEVICE_HUB_STATE_DIR: hubStateDir },
             },
           ),
         )
@@ -512,6 +566,7 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
         nodePath,
         emulatorExtraArgs: env.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS,
         emulatorStamp: stamp,
+        storageDirectory,
       };
       yield* recordHub(hub, hubTool);
       yield* Effect.logInfo("Device hub started", { pid: Number(child.pid), port });
@@ -598,7 +653,7 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     yield* fs.makeDirectory(stateDir, { recursive: true }).pipe(Effect.ignore);
     const existing = yield* readDaemonFile().pipe(Effect.option);
     const daemonEnvironment: NodeJS.ProcessEnv = {
-      ...(yield* currentHostEnvironment),
+      ...(yield* withSimulatorSet(yield* currentHostEnvironment, nodePath)),
       AGENT_DEVICE_STATE_DIR: stateDir,
       AGENT_DEVICE_DAEMON_SERVER_MODE: "http",
       // Disable the five-minute idle timeout; the server owns shutdown.
@@ -752,15 +807,24 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
       const alive = yield* running.hub.child.isRunning.pipe(Effect.orElseSucceed(() => false));
       if (alive) {
         const stamp = yield* emulatorStamp;
-        if (stamp === running.hub.emulatorStamp) return running;
+        const storageDirectory = yield* currentStorageDirectory;
+        const storageChanged = storageDirectory !== running.hub.storageDirectory;
+        if (stamp === running.hub.emulatorStamp && !storageChanged) return running;
         // An updated emulator can change the camera overrides; replace the hub only if they did.
         env = yield* currentHubEnvironment;
-        if (env.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS === running.hub.emulatorExtraArgs) {
+        if (
+          !storageChanged &&
+          env.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS === running.hub.emulatorExtraArgs
+        ) {
           const next = { ...running, hub: { ...running.hub, emulatorStamp: stamp } };
           yield* Ref.set(runningRef, next);
           return next;
         }
         yield* stopHub(running.hub);
+        if (storageChanged && running.agentDevice) {
+          yield* stopAgentDeviceDaemon;
+          yield* Ref.set(runningRef, { ...running, agentDevice: null });
+        }
       }
     }
     const nodePath = yield* resolveNodeExecutable(
@@ -807,7 +871,7 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
       ]);
       const next: RunningHost = {
         hub,
-        agentDevice: running?.agentDevice ?? null,
+        agentDevice: (yield* Ref.get(runningRef))?.agentDevice ?? null,
         helpers: {
           serveSimAxSettings: axExists ? candidate.serveSimAxSettings : null,
           serveSimCli: cliExists ? candidate.serveSimCli : null,
@@ -897,59 +961,68 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     };
   };
 
-  const run: DeviceHost.DeviceHostReady["run"] = (command, args, options) =>
-    currentSdk.pipe(
-      Effect.flatMap((sdk) =>
-        runner.run({
-          command:
-            command === "emulator" && sdk.root
-              ? path.join(
-                  sdk.root,
-                  "emulator",
-                  hostPlatform === "win32" ? "emulator.exe" : "emulator",
-                )
-              : command,
-          args,
-          cwd: workingDirectory,
-          env: deviceHostEnvironment(environment, sdk.root, hostPlatform, path),
-          timeout: Duration.millis(options?.timeoutMs ?? 20_000),
-          timeoutBehavior: "timedOutResult",
-          ...(options?.stdin === undefined ? {} : { stdin: options.stdin }),
-          ...(options?.maxOutputBytes === undefined
-            ? {}
-            : { maxOutputBytes: options.maxOutputBytes }),
-        }),
-      ),
-      Effect.map((result) => ({
-        stdout: result.stdout,
-        stderr: result.stderr,
-        code: result.timedOut ? 124 : Number(result.code ?? 127),
-      })),
-      Effect.catch((cause) => Effect.succeed({ stdout: "", stderr: String(cause), code: 127 })),
-    );
+  const runOnHost =
+    (nodePath: string): DeviceHost.DeviceHostReady["run"] =>
+    (command, args, options) =>
+      Effect.all([currentSdk, currentHostEnvironment]).pipe(
+        Effect.flatMap(([sdk, env]) =>
+          withSimulatorSet(env, nodePath).pipe(
+            Effect.flatMap((launchEnvironment) =>
+              runner.run({
+                command:
+                  command === "emulator" && sdk.root
+                    ? path.join(
+                        sdk.root,
+                        "emulator",
+                        hostPlatform === "win32" ? "emulator.exe" : "emulator",
+                      )
+                    : command,
+                args,
+                cwd: workingDirectory,
+                env: launchEnvironment,
+                timeout: Duration.millis(options?.timeoutMs ?? 20_000),
+                timeoutBehavior: "timedOutResult",
+                ...(options?.stdin === undefined ? {} : { stdin: options.stdin }),
+                ...(options?.maxOutputBytes === undefined
+                  ? {}
+                  : { maxOutputBytes: options.maxOutputBytes }),
+              }),
+            ),
+          ),
+        ),
+        Effect.map((result) => ({
+          stdout: result.stdout,
+          stderr: result.stderr,
+          code: result.timedOut ? 124 : Number(result.code ?? 127),
+        })),
+        Effect.catch((cause) => Effect.succeed({ stdout: "", stderr: String(cause), code: 127 })),
+      );
 
-  const toReady = (running: RunningHost): DeviceHost.DeviceHostReady => ({
-    hub: {
-      origin: running.hub.origin,
-      token: running.hub.token,
-    } satisfies DeviceHost.DeviceHubEndpoint,
-    devices: makeDeviceHubOperations({
-      hostId,
-      origin: running.hub.origin,
-      token: running.hub.token,
-      http: httpClient,
+  const toReady = (running: RunningHost): DeviceHost.DeviceHostReady => {
+    const run = runOnHost(running.hub.nodePath);
+    return {
+      hub: {
+        origin: running.hub.origin,
+        token: running.hub.token,
+      } satisfies DeviceHost.DeviceHubEndpoint,
+      devices: makeDeviceHubOperations({
+        hostId,
+        origin: running.hub.origin,
+        token: running.hub.token,
+        http: httpClient,
+        run,
+        platformAvailable: (platform) =>
+          platformAvailability(platform).pipe(Effect.map((availability) => availability.available)),
+        avdsAvailable: currentSdk.pipe(Effect.map((sdk) => sdk.emulator)),
+      }),
+      nodePath: running.hub.nodePath,
       run,
-      platformAvailable: (platform) =>
-        platformAvailability(platform).pipe(Effect.map((availability) => availability.available)),
-      avdsAvailable: currentSdk.pipe(Effect.map((sdk) => sdk.emulator)),
-    }),
-    nodePath: running.hub.nodePath,
-    run,
-    helpers: running.helpers,
-    ...(running.agentDevice
-      ? { releaseAgentSession: releaseAgentDeviceSession(httpClient, running.agentDevice) }
-      : {}),
-  });
+      helpers: running.helpers,
+      ...(running.agentDevice
+        ? { releaseAgentSession: releaseAgentDeviceSession(httpClient, running.agentDevice) }
+        : {}),
+    };
+  };
 
   const current: DeviceHost.DeviceHost["Service"]["current"] = Ref.get(runningRef).pipe(
     Effect.map((running) => (running ? toReady(running) : null)),

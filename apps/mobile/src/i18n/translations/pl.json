@@ -476,6 +476,14 @@
   "a5d0450a81e31cfa": "Wklej sekret",
   "5b9acf8a434c232e": "Zapisane bezpiecznie i prywatne",
   "383ec0d25615ca90": ["Użyj odnośnika 1Password, np. ", ["example"], "."],
+  "a778f85dcb63f9cc": "Dysk wewnętrzny",
+  "e1a5395e0745691e": [["name"], " · ", ["free"], " wolne"],
+  "17939d8e49407076": [["name"], " · ", ["free"], " wolne z ", ["total"]],
+  "b82ec43baf55cf6d": "Sieć",
+  "cf2d7c3f86e94596": "USB",
+  "46824ac0fe6e55c1": [["summary"], " · ", ["tag"]],
+  "d8de3a9a124f445b": "Folder jest niedostępny. Używany jest folder domyślny.",
+  "92141e7c1ebe5717": "Brak połączenia. Używany jest dysk wewnętrzny.",
   "449bdf8b5897d197": [
     [
       "count",
@@ -3427,6 +3435,10 @@
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "d3136d981487784d": "Twój DNS lub firewall może blokować T3 Connect. Spróbuj innej sieci, np. innego Wi-Fi lub danych komórkowych.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
+  "0c4eea90bdd4e319": "Użyj pełnej ścieżki, na przykład /Volumes/Archive/t3.",
+  "1c0a7f7f3a7aa7b8": "Wybierz folder zamiast całego dysku.",
+  "cfc6a65da0ade749": "Wybierz folder poza projektami i drzewami roboczymi.",
+  "ab3daa492d285d46": "Wybierz folder poza katalogiem danych T3 Code.",
   "94bf1f38fc8b649e": [["host"], " nie potwierdził wiadomości w ciągu 60 sekund."],
   "31a327baa2162c67": "W tym środowisku nie można ponownie otwierać pytań.",
   "43f8b64a91308514": "Git URL",
@@ -4433,6 +4445,48 @@
   "83d4b58f3b272668": "Nagrania głosowe są ograniczone do pięciu minut.",
   "e5dd1bc7e06d05c5": "Nie udało się wysłać audio z mikrofonu.",
   "2aa7bc5b038bc9b2": "Nie udało się zakończyć transkrypcji na żywo.",
+  "ab68e32e5e14c6ec": "Folder drzew roboczych jest niedostępny. Pliki trafiają do folderu domyślnego.",
+  "1f6e695875c0e3f1": "Folder roboczy jest niedostępny. Pliki trafiają do folderu domyślnego.",
+  "5df097427fe70987": "Folder plików tymczasowych agenta jest niedostępny. Pliki trafiają do folderu domyślnego.",
+  "48db23f068a504be": "Folder przechwyconych materiałów jest niedostępny. Pliki trafiają do folderu domyślnego.",
+  "168342ab2b3d14f5": "Folder dzienników jest niedostępny. Pliki trafiają do folderu domyślnego.",
+  "27842c2af30afa1f": "Folder pamięci podręcznej jest niedostępny. Pliki trafiają do folderu domyślnego.",
+  "c7e69d607e2bba10": "Folder emulatorów jest niedostępny. Pliki trafiają do folderu domyślnego.",
+  "04b0ef34f26c9d3c": [
+    "Wolumin ",
+    ["volume"],
+    " jest odłączony. Pliki drzew roboczych zostaną zapisane na dysku wewnętrznym."
+  ],
+  "11d2998d8c930242": [
+    "Wolumin ",
+    ["volume"],
+    " jest odłączony. Pliki tymczasowego obszaru roboczego zostaną zapisane na dysku wewnętrznym."
+  ],
+  "832f58f67a68a73f": [
+    "Wolumin ",
+    ["volume"],
+    " jest odłączony. Pliki tymczasowe agentów zostaną zapisane na dysku wewnętrznym."
+  ],
+  "5ada79e084eb4e94": [
+    "Wolumin ",
+    ["volume"],
+    " jest odłączony. Zrzuty zostaną zapisane na dysku wewnętrznym."
+  ],
+  "7fe1ee9786e480e0": [
+    "Wolumin ",
+    ["volume"],
+    " jest odłączony. Dzienniki zostaną zapisane na dysku wewnętrznym."
+  ],
+  "3ea4f2fa29a3921b": [
+    "Wolumin ",
+    ["volume"],
+    " jest odłączony. Pliki pamięci podręcznej zostaną zapisane na dysku wewnętrznym."
+  ],
+  "52385e5272a8350b": [
+    "Wolumin ",
+    ["volume"],
+    " jest odłączony. Pliki emulatorów zostaną zapisane na dysku wewnętrznym."
+  ],
   "35bce3e0c031e2f9": "Kompaktowanie kontekstu nie powiodło się",
   "e6f8df86f9a695b1": "Kompaktowanie kontekstu zatrzymane",
   "9993eae2878cea04": "Kompaktowanie kontekstu",
@@ -7683,6 +7737,18 @@
   "950eea5fcee22343": "Odśwież stronę",
   "1198db7616284396": "Zmaksymalizuj stronę",
   "f85063dff043ecce": ["Adres ", ["url"], ". Pokaż kontrolki przeglądarki"],
+  "7361c287db0ea369": "Uzupełnij dane logowania",
+  "2c5ad3233c3687d6": "Zalogowano",
+  "12d22cb6a68978f9": "Dane uzupełnione",
+  "e3bd60cfe65996af": ["Te dane logowania są przeznaczone dla ", ["origin"]],
+  "a9a38d85fb97402e": "Na tej stronie nie znaleziono formularza logowania",
+  "3995d98f1310e19e": "Zatrzymaj nagrywanie przed uzupełnieniem danych logowania.",
+  "448c47282924b87a": "Nie udało się uzupełnić danych logowania. Spróbuj ponownie.",
+  "bff2fb48f265a488": [
+    "Brak zapisanych danych logowania dla ",
+    ["host"],
+    ". Dodaj dane w aplikacji komputerowej lub w wersji przeglądarkowej."
+  ],
   "f2c28d57ce1b0bae": "Obraz w obrazie jest niedostępny",
   "3e2baa73d40b4fe6": "Nie udało się otworzyć tego adresu",
   "c51251c6922d0597": "Wpisz adres URL http lub https.",
@@ -10304,7 +10370,6 @@
   "dc729a93802e996c": "To połączenie nie może odczytać lokalnych diffów.",
   "14e2cedff2cdec36": ["Nie udało się zapisać konta ", ["provider"], "."],
   "2b2a670d42a82cb0": "Wyłączone",
-  "2c5ad3233c3687d6": "Zalogowano",
   "2da10feda785e931": "Nie zalogowano",
   "0ff2465b58b32b0c": "Niezainstalowane",
   "be53fcb88a74fd09": "Edytuj",
@@ -11108,6 +11173,26 @@
   "de8c535b20542f32": "Zapomnij",
   "c067130b3f0daf9d": ["Zapomnij ", ["title"]],
   "a71ffae963a09dca": "Wybierz ustawienie",
+  "83c413a3a04567bf": ["Zresetuj: ", ["location"]],
+  "bfe26ebd9eb97d4f": "Domyślna",
+  "ffb22d3006fef405": "Zmiana zacznie obowiązywać po ponownym uruchomieniu serwera.",
+  "384166fd798b3699": "Agenci chmurowi Cursor i OpenCode 2 korzystają z własnych folderów tymczasowych.",
+  "b9114ba0c6450488": "Dostęp do plików przez sieć jest wolniejszy.",
+  "e3085fd6ae2e4b9a": "Wybierz wolumin",
+  "c9e4e64ab402a949": ["Wybierz wolumin dla: ", ["location"]],
+  "666dfd2a12184f6c": "Wybierz wolumin, aby użyć folderu na tym dysku.",
+  "5e3011ca2604afae": "Wczytywanie woluminów",
+  "5b050627cc436a62": "Nie udało się odczytać woluminów.",
+  "2766377be360c044": "Nie udało się zapisać ustawień",
+  "c99c18f5a812b8ef": "Tymczasowy obszar roboczy",
+  "d442ffb4bc8bd812": "Pliki tymczasowe agentów",
+  "943b535565e35160": "Zrzuty",
+  "594c5908a935e365": "Dzienniki",
+  "e4e7c77a17ee9503": "Pamięci podręczne",
+  "ce92e8d68e4d3eb5": "Emulatory i symulatory",
+  "a6ad4bd4a7fdbbef": "Lokalizacje",
+  "ce37e9ad8bda58be": "Zmiana lokalizacji nie przenosi istniejących plików.",
+  "99711acef8fe1650": [["name"], " ma więcej wolnego miejsca niż dysk wewnętrzny."],
   "75ade74292559f5e": "Góra",
   "0406a08168fb1f93": "Środek",
   "a115c2a37255cde3": "Dół",
@@ -11459,7 +11544,6 @@
   "d6707b91ee1c9dbe": "warunki",
   "580025218a9dbc7d": "licencje open source",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
-  "2766377be360c044": "Nie udało się zapisać ustawień",
   "ccebb91c05069165": "Nie udało się zaimportować udostępnionej treści.",
   "e35396ecf826c594": "Nie udało się zaimportować udostępnionej treści",
   "e1b165f1d98ec781": "Część udostępnionej treści została pominięta",
@@ -13945,16 +14029,5 @@
   "729aee320c60dae6": "Ukryj wszystko",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Wywołania narzędzi na czacie",
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
-  "7361c287db0ea369": "Uzupełnij dane logowania",
-  "12d22cb6a68978f9": "Dane uzupełnione",
-  "e3bd60cfe65996af": ["Te dane logowania są przeznaczone dla ", ["origin"]],
-  "a9a38d85fb97402e": "Na tej stronie nie znaleziono formularza logowania",
-  "448c47282924b87a": "Nie udało się uzupełnić danych logowania. Spróbuj ponownie.",
-  "bff2fb48f265a488": [
-    "Brak zapisanych danych logowania dla ",
-    ["host"],
-    ". Dodaj dane w aplikacji komputerowej lub w wersji przeglądarkowej."
-  ],
-  "3995d98f1310e19e": "Zatrzymaj nagrywanie przed uzupełnieniem danych logowania."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
 }

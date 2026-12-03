@@ -1590,6 +1590,26 @@ export function createServerEnvironmentAtoms<R, E>(
 
   return {
     configValueAtom,
+    storageLocations: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:server:storage-locations",
+      idleTtlMs: 0,
+      refreshTrigger: ({ environmentId }) =>
+        configValueAtom(environmentId).pipe(
+          Atom.map((config) =>
+            JSON.stringify([
+              config?.settings.worktreesDirectory,
+              config?.settings.storageLocations,
+              config?.settings.storageLocationSuggestionDismissed,
+            ]),
+          ),
+        ),
+      execute: (input: {}) => requestGuarded(WS_METHODS.serverGetStorageLocations, input),
+    }),
+    storageVolumes: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:server:storage-volumes",
+      idleTtlMs: 0,
+      execute: (input: {}) => requestGuarded(WS_METHODS.serverListVolumes, input),
+    }),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,

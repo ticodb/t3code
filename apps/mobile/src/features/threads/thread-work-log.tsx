@@ -90,6 +90,7 @@ import {
 } from "../../lib/threadActivity";
 import {
   isJsonToolText,
+  storageFallbackNotice,
   threadReadTarget,
   toolArgumentLanguage,
   toolCallLines,
@@ -1204,7 +1205,11 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   // Signed in, the notice is an ordinary row again.
   const opensMcpSignIn = mcpSignInTarget !== null && !mcpSignedIn;
   // A sign-in notice opens its sheet instead; a nested button would be out of VoiceOver's reach.
-  const canExpand = row.canExpand && notifiedSubagentThreadId === undefined && !opensMcpSignIn;
+  const canExpand =
+    row.canExpand &&
+    notifiedSubagentThreadId === undefined &&
+    !opensMcpSignIn &&
+    !(notice.type === "system_notice" && notice.storageFallback !== undefined);
   const reasoning = row.projectedItem.item.type === "reasoning" ? row.projectedItem.item : null;
   const fetchedItem = fetchedDetail.data?.item ?? null;
   const isRead = toolGroupAction(row.workEntry) === "read";
@@ -1261,8 +1266,15 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       </Text>
     );
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
+  const storageWarning =
+    notice.type === "system_notice"
+      ? storageFallbackNotice(notice.storageFallback, messages)
+      : undefined;
   const previewText =
-    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
+    storageWarning ??
+    readTitle ??
+    row.groupStandIn?.label ??
+    workEntryRowLabel(row.workEntry, false, messages);
   const answerPreview = row.workEntry.questionAnswer
     ? getQuestionAnswerPreview(
         row.workEntry.questionAnswer,
@@ -1271,12 +1283,16 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     : null;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const displayText =
-    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, expanded, messages);
+    storageWarning ??
+    readTitle ??
+    row.groupStandIn?.label ??
+    workEntryRowLabel(row.workEntry, expanded, messages);
   const isSystemNotice = row.projectedItem.item.type === "system_notice";
   const isUsageLimit =
     row.projectedItem.item.type === "error" &&
     row.projectedItem.item.failure.class === "usage_limit" &&
     row.projectedItem.item.status !== "completed";
+  const isWarning = isUsageLimit || storageWarning !== undefined;
   const iconIsDestructive =
     !isSystemNotice && !isUsageLimit && (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
@@ -1383,7 +1399,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                   icon={icon}
                   color={props.iconSubtleColor}
                   colorClassName={
-                    isUsageLimit
+                    isWarning
                       ? "accent-warning-foreground"
                       : iconIsDestructive
                         ? "accent-adaptive-rose-600-400"
@@ -1394,9 +1410,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                 />
               )}
             </WorkLogIconSlot>
-            <WorkLogLabel
-              tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
-            >
+            <WorkLogLabel tone={isWarning ? "warning" : iconIsDestructive ? "danger" : "default"}>
               {displayText}
               {answerPreview ? (
                 <Text

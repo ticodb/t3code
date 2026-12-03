@@ -11,6 +11,8 @@ import { DesktopBackendBootstrap, PortSchema } from "@t3tools/contracts";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { storageFolderFallbackReason, resolveStorageLocation } from "../storageLocationPath.ts";
 import * as FileSystem from "effect/FileSystem";
 import * as LogLevel from "effect/LogLevel";
 import * as Option from "effect/Option";
@@ -263,6 +265,18 @@ const loadPersistedObservabilitySettings = Effect.fn(function* (settingsPath: st
   return parsePersistedServerObservabilitySettings(raw);
 });
 
+const decodeLogsStorage = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      storageLocations: Schema.optionalKey(
+        Schema.Struct({ logs: Schema.optionalKey(Schema.String) }),
+      ),
+      storageLocationMounts: Schema.optionalKey(
+        Schema.Struct({ logs: Schema.optionalKey(Schema.String) }),
+      ),
+    }),
+  ),
+);
 export const normalizeServerCwdArgument = Effect.fn("config.normalizeServerCwdArgument")(function* (
   argument: string,
 ) {
@@ -342,7 +356,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     ? yield* normalizeServerCwdArgument(normalizedFlags.cwd.value)
     : process.cwd().trim();
   const cwd = path.resolve(yield* expandHomePath(rawCwd));
-  const derivedPaths = yield* ServerConfig.deriveServerPaths(baseDir, devUrl, {
+  let derivedPaths = yield* ServerConfig.deriveServerPaths(baseDir, devUrl, {
     baseDirIsExplicit: Option.isSome(explicitBaseDir),
   });
   // An interactive CLI must not start over a discovered server. Lifetime locking
@@ -368,6 +382,32 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
         cause: `A T3 Code server is already running for ${baseDir} (pid ${runtime.value.pid}, ${runtime.value.origin}). To open it, run \`${pairCommand}\` and open the pairing URL it prints. To start another server, stop this one first or use a different --base-dir.`,
       });
     }
+  }
+  const logsStorage = yield* fs.readFileString(derivedPaths.settingsPath).pipe(
+    Effect.map((raw) => Option.getOrUndefined(decodeLogsStorage(raw))),
+    Effect.orElseSucceed(() => undefined),
+  );
+  const configuredLogs = resolveStorageLocation(
+    logsStorage?.storageLocations?.logs?.trim() ?? "",
+    null,
+    path,
+    yield* HostProcess.HomeDirectory,
+  );
+  if (
+    configuredLogs !== null &&
+    (options?.prepareDirectories === false
+      ? yield* fs.exists(configuredLogs).pipe(Effect.orElseSucceed(() => false))
+      : (yield* storageFolderFallbackReason(
+          configuredLogs,
+          fs,
+          path,
+          logsStorage?.storageLocationMounts?.logs,
+        )) === null)
+  ) {
+    derivedPaths = yield* ServerConfig.deriveServerPaths(baseDir, devUrl, {
+      baseDirIsExplicit: Option.isSome(explicitBaseDir),
+      logsDirectory: configuredLogs,
+    });
   }
   const serverTracePath = env.traceFile ?? derivedPaths.serverTracePath;
   if (options?.prepareDirectories !== false) {

@@ -1,3 +1,11 @@
+import { threadTempFolderName } from "./storageLocations.ts";
+import {
+  managedTempMarker,
+  managedScratchDirectories,
+  mountPresent,
+  resolveStorageLocation,
+  isFilesystemRoot,
+} from "./storageLocationPath.ts";
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeFSP from "node:fs/promises";
 import {
@@ -6,6 +14,7 @@ import {
   OrchestrationV2AppThreadJson,
   OrchestrationV2ProviderSessionJson,
   StorageCleanupReportEntry,
+  ThreadId,
   trimAsciiWhitespace,
 } from "@t3tools/contracts";
 import * as Base64Url from "effect/encoding/Base64Url";
@@ -18,7 +27,6 @@ import type {
   ServerSettingsError,
   WorktreeCleanupRules,
   StorageCleanupReport,
-  ThreadId,
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
@@ -59,7 +67,7 @@ import * as WorktreeBranchSync from "./orchestration-v2/WorktreeBranchSync.ts";
 import { forkParked } from "./serverActivation.ts";
 import * as Settings from "./serverSettings.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
-import { isFilesystemRoot, managedWorktreesDirectories } from "./worktreesDirectory.ts";
+import { managedWorktreesDirectories } from "./worktreesDirectory.ts";
 import * as CheckpointCaptureIndex from "./vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "./vcs/GitVcsDriverCore.ts";
@@ -557,7 +565,7 @@ const make = Effect.gen(function* () {
     roots: ReadonlyArray<string>,
     projects: ReadonlyArray<{ readonly workspaceRoot: string }>,
     entries: StorageCleanupReportEntry[],
-    scratchRoot: string | null,
+    scratchRoots: ReadonlyArray<string>,
     trigger: StorageCleanupReport["trigger"],
   ) {
     const rows = yield* sql<{ worktreePath: string }>`
@@ -700,8 +708,8 @@ const make = Effect.gen(function* () {
         }).pipe(Effect.orElseSucceed(() => undefined));
       }
     }
-    if (scratchRoot !== null)
-      for (const folder of yield* directories(scratchRoot, null)) yield* report(folder, true);
+    for (const root of scratchRoots)
+      for (const folder of yield* directories(root, null)) yield* report(folder, true);
 
     // Discovery runs git probes, so the measurement budget starts after it.
     const measurementDeadline = (yield* Clock.currentTimeMillis) + 30_000;
@@ -1241,27 +1249,31 @@ const make = Effect.gen(function* () {
     let waiting = false;
     const kept: string[] = [];
     const roots: Array<string> = [];
+    const homeDirectory = yield* HostProcess.HomeDirectory;
     // A git worktree's dev home is seeded from real data, so its threads and any
     // copied settings can point at the developer's real worktrees.
     const isWorktreeDevHome =
       (yield* resolveWorktreeT3Home(config.baseDir)) === path.resolve(config.baseDir);
     for (const directory of isWorktreeDevHome
       ? [config.worktreesDir]
-      : managedWorktreesDirectories(
-          serverSettings,
-          config.worktreesDir,
-          path,
-          yield* HostProcess.HomeDirectory,
-        )) {
+      : managedWorktreesDirectories(serverSettings, config.worktreesDir, path, homeDirectory)) {
       const root = yield* fs.exists(directory).pipe(
         Effect.flatMap((exists) => (exists ? fs.realPath(directory) : Effect.succeed(null))),
         Effect.orElseSucceed(() => null),
       );
       if (root !== null && !isFilesystemRoot(root, path)) roots.push(root);
     }
-    const scratchRoot = yield* fs
-      .realPath(scratchFolderRoot(config.baseDir, path))
-      .pipe(Effect.orElseSucceed(() => null));
+    const defaultScratchRoot = scratchFolderRoot(config.baseDir, path);
+    const scratchRoots = (yield* Effect.forEach(
+      isWorktreeDevHome
+        ? [defaultScratchRoot]
+        : managedScratchDirectories(serverSettings, defaultScratchRoot, path, homeDirectory),
+      (root) => fs.realPath(root).pipe(Effect.option),
+    )).flatMap((root) =>
+      root._tag === "Some" && !isFilesystemRoot(root.value, path) ? [root.value] : [],
+    );
+    const isScratchPath = (target: string) =>
+      scratchRoots.some((root) => pathKey(path.dirname(target)) === pathKey(root));
     // Nothing can bring a scratch folder's files back, so these hold whatever the retention says.
     const scratchKeepReason = Effect.fn("StorageCleanup.scratchKeepReason")(function* (
       folder: string,
@@ -1368,12 +1380,7 @@ const make = Effect.gen(function* () {
           ? Effect.succeed(false)
           : thread.branch !== null
             ? Effect.succeed(true)
-            : canonical(thread.worktreePath).pipe(
-                Effect.map(
-                  (key) =>
-                    scratchRoot !== null && pathKey(path.dirname(key)) === pathKey(scratchRoot),
-                ),
-              ),
+            : canonical(thread.worktreePath).pipe(Effect.map((key) => isScratchPath(key))),
     );
     const snapshot = yield* readThreads();
     const threadsById = new Map(snapshot.threads.map((thread) => [thread.id, thread]));
@@ -1436,10 +1443,7 @@ const make = Effect.gen(function* () {
       const worktreePaths = [worktreePath, worktreeKey];
       const group = groups.get(worktreeKey) ?? [];
       // No project threads have no branch; their folders sit directly in the scratch root.
-      const scratch =
-        thread.branch === null &&
-        scratchRoot !== null &&
-        pathKey(path.dirname(worktreeKey)) === pathKey(scratchRoot);
+      const scratch = thread.branch === null && isScratchPath(worktreeKey);
       const activityAt = Math.max(...group.map(storageCleanupActivityAt));
       const deleted = "workspaceRoot" in thread;
       const settlementChain = deleted
@@ -1989,7 +1993,7 @@ const make = Effect.gen(function* () {
       roots,
       yield* projectStore.list({ includeDeleted: true }),
       entries,
-      scratchRoot,
+      scratchRoots,
       trigger,
     );
     return { waiting, kept };
@@ -2020,6 +2024,7 @@ const make = Effect.gen(function* () {
     days: number | null,
     now: number,
     rotatedLogs: boolean,
+    customRoot: boolean,
     removed: { files: number; bytes: number },
   ) {
     if (days === null || !(yield* fs.exists(root))) return removed;
@@ -2041,9 +2046,10 @@ const make = Effect.gen(function* () {
           yield* visit(target);
         } else if (
           stat.type === "File" &&
-          (!rotatedLogs ||
-            /\.(?:log|ndjson)\.\d+$/.test(name) ||
-            deletedThreadLogs.has(path.relative(realRoot, target)))
+          (!rotatedLogs
+            ? !customRoot || /^browser-screenshot-.*\.png$/.test(name)
+            : /\.(?:log|ndjson)\.\d+$/.test(name) ||
+              deletedThreadLogs.has(path.relative(realRoot, target)))
         ) {
           const modified = Option.getOrNull(stat.mtime);
           if (modified !== null && modified.getTime() < now - days * DAY_MS) {
@@ -2059,6 +2065,41 @@ const make = Effect.gen(function* () {
     });
     yield* visit(realRoot);
     return removed;
+  });
+
+  const cleanAgentTemp = Effect.fn("StorageCleanup.cleanAgentTemp")(function* (
+    root: string,
+    days: number,
+    now: number,
+  ) {
+    if (!(yield* fs.exists(root))) return;
+    const real = yield* fs.realPath(root);
+    const parent = yield* fs.realPath(path.dirname(root));
+    if (real !== path.join(parent, path.basename(root))) return;
+    const active = new Set(
+      (yield* readThreads()).threads
+        .filter(
+          (thread) =>
+            thread.activeRunId !== null || (thread.pendingBackgroundTasks?.length ?? 0) > 0,
+        )
+        .map((thread) => threadTempFolderName(thread.id)),
+    );
+    for (const terminal of yield* terminals.listMetadata) {
+      if (terminal.status === "running" || terminal.status === "starting")
+        active.add(threadTempFolderName(ThreadId.make(terminal.threadId)));
+    }
+    for (const entry of yield* fs.readDirectory(real)) {
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(entry) || active.has(entry)) continue;
+      const folder = path.join(real, entry);
+      const stat = yield* fs.lstat(folder).pipe(Effect.option);
+      if (stat._tag !== "Some" || stat.value.type !== "Directory") continue;
+      const marker = yield* fs.lstat(path.join(folder, managedTempMarker)).pipe(Effect.option);
+      if (marker._tag !== "Some" || marker.value.type !== "File") continue;
+      const modified = Option.getOrNull(marker.value.mtime);
+      if (modified !== null && modified.getTime() < now - days * DAY_MS) {
+        yield* fs.remove(folder, { recursive: true, force: true });
+      }
+    }
   });
 
   const reportRef = yield* SubscriptionRef.make<StorageCleanupReport | null>(null);
@@ -2233,17 +2274,32 @@ const make = Effect.gen(function* () {
     deletedWorktreeWaits = deletedWorktrees.waiting;
     keptDeletedWorktrees = deletedWorktrees.kept;
     sweptDeletions = deletionsAtStart;
+    const home = yield* HostProcess.HomeDirectory;
+    const roots = (configured: string, ...defaults: string[]) => {
+      const location = resolveStorageLocation(configured, null, path, home);
+      return new Set(location === null ? defaults : [...defaults, location]);
+    };
+    const mountedSetting = Effect.fnUntraced(function* (kind: "captures" | "logs" | "temp") {
+      const mount = serverSettings.storageLocationMounts[kind];
+      return mount !== undefined && !(yield* mountPresent(mount, fs, path))
+        ? ""
+        : serverSettings.storageLocations[kind];
+    });
     for (const category of [
       {
         kind: "browser-artifacts" as const,
-        root: config.browserArtifactsDir,
+        roots: roots(yield* mountedSetting("captures"), config.browserArtifactsDir),
         days: settings.browserArtifactsAfterDays,
         label: "browser artifacts",
         singularLabel: "browser artifact",
       },
       {
         kind: "logs" as const,
-        root: config.logsDir,
+        roots: roots(
+          yield* mountedSetting("logs"),
+          config.logsDir,
+          path.join(config.stateDir, "logs"),
+        ),
         days: settings.logsAfterDays,
         label: "rotated logs",
         singularLabel: "rotated log",
@@ -2251,7 +2307,17 @@ const make = Effect.gen(function* () {
     ]) {
       if (category.days === null) continue;
       const removed = { files: 0, bytes: 0 };
-      yield* cleanFiles(category.root, category.days, now, category.kind === "logs", removed).pipe(
+      yield* Effect.forEach(category.roots, (root) =>
+        cleanFiles(
+          root,
+          category.days,
+          now,
+          category.kind === "logs",
+          root !== config.browserArtifactsDir,
+          removed,
+        ),
+      ).pipe(
+        Effect.as(removed),
         Effect.map(({ files, bytes }) =>
           entries.push({
             kind: category.kind,
@@ -2291,6 +2357,16 @@ const make = Effect.gen(function* () {
     for (const entry of entries) {
       counts[entry.outcome]++;
       if (entry.outcome !== "kept") bytesFreed += entry.bytes ?? 0;
+    }
+    for (const root of roots(
+      yield* mountedSetting("temp"),
+      path.join(config.stateDir, "agent-temp"),
+    )) {
+      yield* cleanAgentTemp(root, settings.logsAfterDays ?? 8, now).pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not clean up agent temp files", { cause }),
+        ),
+      );
     }
     const priority = (entry: StorageCleanupReportEntry) =>
       entry.outcome === "failed"
@@ -2354,6 +2430,7 @@ const make = Effect.gen(function* () {
       Stream.runForEach(changes, (settings) => {
         if (
           Equal.equals(settings.storageCleanup, lastSettings.storageCleanup) &&
+          Equal.equals(settings.storageLocations, lastSettings.storageLocations) &&
           Equal.equals(settings.worktreeCleanup, lastSettings.worktreeCleanup) &&
           sameProjectWorktreePolicies(settings, lastSettings)
         )

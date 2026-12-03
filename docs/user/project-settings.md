@@ -42,8 +42,25 @@ Configure worktrees in **Settings → Worktrees** (environment default or projec
 - **Branch naming**: Choose a static prefix (default `t3/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. Falls back to the temporary branch name if generation fails or collides.
 - **Submodules** (under Advanced): Defaults to recursive checkout; set to **Top level only** or **Skip** (or `"worktreeSubmodules"` in `t3.json`) for repos with heavy nested submodules.
 - **Sparse checkout**: Set `"worktreeSparsePatternsPath"` in `t3.json` to a repo-relative file of Git sparse-checkout patterns (non-cone syntax; requires Git 2.35+; enables `extensions.worktreeConfig`). Set Submodules to **Skip** if you don't want submodules initialized under excluded paths.
-- **Worktree location** (per machine): Set an absolute path (e.g. `D:\worktrees` or `~/worktrees`) to store new worktrees elsewhere. Existing worktrees stay where they are; cleanup covers both folders.
 - **Fast worktree checkout (macOS beta)**: Enable **Settings → Labs → Fast worktree checkout** (Git 2.42+) to clone new worktrees via APFS copy-on-write from a local cache. Falls back to normal checkout for cross-drive paths, sparse checkouts, or Git LFS/filter repos.
+
+### Storage locations
+
+Open **Settings → Storage → Locations** on web or desktop. On mobile, open the connected environment's settings. Paths are on the machine running T3 Code. Select one environment to see its volumes. Use an absolute folder path or start with `~/` for a folder in that machine's home directory.
+
+| Location                 | What it holds                                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worktrees                | New managed Git worktrees.                                                                                                                                                         |
+| Scratch                  | New folders for No project threads.                                                                                                                                                |
+| Agent temp files         | Temporary files for agents and their thread terminals. Deleting a thread removes its temp folder. Storage cleanup also removes expired temp folders.                               |
+| Captures                 | Saved browser screenshots.                                                                                                                                                         |
+| Logs                     | Server, provider, and terminal logs. Applies after the server restarts.                                                                                                            |
+| Caches                   | Tool caches used by agents and terminals. The pnpm store keeps its own location.                                                                                                   |
+| Emulators and simulators | Android virtual devices and new iOS simulators on the server's machine. Existing iOS simulators in the default set are still available. Other device hosts use their own settings. |
+
+Changing a location leaves existing files in place. New agent processes and terminals pick up the updated paths. If a drive disconnects or a folder becomes unavailable, new files use the default location and affected threads show a warning. Settings shows why the location is unavailable. When the location returns, new files can use it again. Logs use the location selected at server startup.
+
+The database, attachments, settings, secrets, runtime files, and T3 Code's own caches stay in their original locations.
 
 ### Storage cleanup
 

@@ -19,6 +19,7 @@ import {
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { replaceThreadLinks, threadLinkCandidates } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
+import { msg, type M } from "gt-i18n";
 
 const MAX_TEXT_BLOCK_DEPTH = 4;
 
@@ -462,5 +463,73 @@ export function turnItemHasDetail(item: OrchestrationV2TurnItem): boolean {
       return item.childThreadId !== null;
     default:
       return false;
+  }
+}
+
+export function storageFallbackNotice(
+  fallback: Extract<OrchestrationV2TurnItem, { type: "system_notice" }>["storageFallback"],
+  resolve: M,
+) {
+  if (!fallback) return undefined;
+  if (fallback.reason === "folder-unavailable") {
+    switch (fallback.kind) {
+      case "worktrees":
+        return resolve(
+          msg("The worktree folder isn't available. Files are going to the default folder."),
+        );
+      case "scratch":
+        return resolve(
+          msg("The scratch folder isn't available. Files are going to the default folder."),
+        );
+      case "temp":
+        return resolve(
+          msg("The agent temp folder isn't available. Files are going to the default folder."),
+        );
+      case "captures":
+        return resolve(
+          msg("The capture folder isn't available. Files are going to the default folder."),
+        );
+      case "logs":
+        return resolve(
+          msg("The log folder isn't available. Files are going to the default folder."),
+        );
+      case "caches":
+        return resolve(
+          msg("The cache folder isn't available. Files are going to the default folder."),
+        );
+      case "emulators":
+        return resolve(
+          msg("The emulator folder isn't available. Files are going to the default folder."),
+        );
+    }
+  }
+  const { volume } = fallback;
+  switch (fallback.kind) {
+    case "worktrees":
+      return resolve(
+        msg`${{ volume }} isn't connected. Worktree files are going to the internal disk.`,
+      );
+    case "scratch":
+      return resolve(
+        msg`${{ volume }} isn't connected. Scratch files are going to the internal disk.`,
+      );
+    case "temp":
+      return resolve(
+        msg`${{ volume }} isn't connected. Agent temp files are going to the internal disk.`,
+      );
+    case "captures":
+      return resolve(
+        msg`${{ volume }} isn't connected. Capture files are going to the internal disk.`,
+      );
+    case "logs":
+      return resolve(msg`${{ volume }} isn't connected. Log files are going to the internal disk.`);
+    case "caches":
+      return resolve(
+        msg`${{ volume }} isn't connected. Cache files are going to the internal disk.`,
+      );
+    case "emulators":
+      return resolve(
+        msg`${{ volume }} isn't connected. Emulator files are going to the internal disk.`,
+      );
   }
 }

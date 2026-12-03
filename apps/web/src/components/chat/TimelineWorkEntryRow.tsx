@@ -1,3 +1,4 @@
+import { storageFallbackNotice } from "@t3tools/client-runtime/work-log/item-detail";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
@@ -394,14 +395,19 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const questionHeading = workEntry.questionAnswer
     ? getQuestionTextPreview(workEntry.questionAnswer)
     : "";
+  const item = workEntry.projectedItem?.item;
+  const storageWarning =
+    item?.type === "system_notice" ? storageFallbackNotice(item.storageFallback, m) : undefined;
   const previewText =
-    isReasoning && expanded
+    storageWarning ??
+    (isReasoning && expanded
       ? workEntry.toolLifecycleStatus === "inProgress"
         ? gt`Thinking`
         : gt`Thought`
-      : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
-  const item = workEntry.projectedItem?.item;
-  const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
+      : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m)));
+  const labelOnly =
+    storageWarning !== undefined ||
+    (item !== undefined && inspectorRepeatsLabel(item, previewText));
   const labelRef = useRef<HTMLSpanElement>(null);
   const [labelCutOff, setLabelCutOff] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only layout knows whether the collapsed label fits

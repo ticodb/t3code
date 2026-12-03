@@ -51,7 +51,8 @@ import {
   removeEmptyDirectory,
   type RemoveEmptyDirectoryError,
 } from "../vcs/removeEmptyDirectory.ts";
-import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import * as StorageLocations from "../storageLocations.ts";
+import { resolveStorageLocation } from "../storageLocationPath.ts";
 import { isWithinRoot } from "./KnownWorkspaces.ts";
 import * as LayoutCommandApprovals from "./LayoutCommandApprovals.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
@@ -859,18 +860,22 @@ const make = Effect.gen(function* () {
     taskPlan: TaskFolderPlan,
     branch: string,
   ) {
-    const parent = resolveWorktreesDirectory(
-      (yield* settings.getSettings.pipe(Effect.orElseSucceed(() => ({ worktreesDirectory: "" }))))
-        .worktreesDirectory,
-      config.worktreesDir,
-      path,
-      yield* HostProcess.HomeDirectory,
-    );
+    const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+    const parent = Option.isSome(storage)
+      ? (yield* storage.value.resolve("worktrees")).directory
+      : resolveStorageLocation(
+          (yield* settings.getSettings.pipe(
+            Effect.orElseSucceed(() => ({ worktreesDirectory: "" })),
+          )).worktreesDirectory,
+          config.worktreesDir,
+          path,
+          yield* HostProcess.HomeDirectory,
+        );
     if (parent === null) {
       return yield* new TaskFolderError({
         operation: "create",
         detail:
-          "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Worktrees.",
+          "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Storage.",
       });
     }
     const hash = yield* digest.digest(

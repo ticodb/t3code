@@ -76,6 +76,8 @@ import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 
 import packageJson from "../../package.json" with { type: "json" };
+import { ThreadId } from "@t3tools/contracts";
+import * as StorageLocations from "../storageLocations.ts";
 import * as ServerConfig from "../config.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
@@ -1803,6 +1805,9 @@ function normalizedRuntimeEnv(
 
 interface TerminalManagerOptions {
   logsDir: string;
+  storageEnvironment?: Option.Option<
+    StorageLocations.StorageLocations["Service"]["processEnvironment"]
+  >;
   historyLineLimit?: number;
   historyByteLimit?: number;
   ptyAdapter: PtyAdapter.PtyAdapter["Service"];
@@ -1903,6 +1908,9 @@ export const make = Effect.fn("TerminalManager.make")(function* (
   );
   return yield* makeWithOptions({
     logsDir: terminalLogsDir,
+    storageEnvironment: yield* Effect.serviceOption(StorageLocations.StorageLocations).pipe(
+      Effect.map(Option.map((storage) => storage.processEnvironment)),
+    ),
     ptyAdapter,
     processTable: nativeTelemetry.processTable.pipe(
       Effect.mapError(
@@ -3139,6 +3147,12 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
               yield* HostProcess.HomeDirectory,
               session.threadId,
             );
+            if (options.storageEnvironment?._tag === "Some") {
+              Object.assign(
+                terminalEnv,
+                yield* options.storageEnvironment.value(ThreadId.make(session.threadId)),
+              );
+            }
             // Append managed install directories so agent commands resolve without shadowing user/system tools.
             if (
               options.managedBinaryCacheDir !== undefined &&

@@ -1447,6 +1447,52 @@ export const StorageCleanupSettings = Schema.Struct({
 });
 export type StorageCleanupSettings = typeof StorageCleanupSettings.Type;
 
+const storagePath = TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("")));
+export const StorageLocationsSettings = Schema.Struct({
+  scratch: storagePath,
+  temp: storagePath,
+  captures: storagePath,
+  logs: storagePath,
+  caches: storagePath,
+  emulators: storagePath,
+});
+export const storageLocationKinds = [
+  "worktrees",
+  "scratch",
+  "temp",
+  "captures",
+  "logs",
+  "caches",
+  "emulators",
+] as const;
+export const StorageLocationKind = Schema.Literals(storageLocationKinds);
+export type StorageLocationKind = typeof StorageLocationKind.Type;
+export const HostStorageVolume = Schema.Struct({
+  path: Schema.String,
+  name: Schema.String,
+  freeBytes: Schema.NullOr(Schema.Number),
+  totalBytes: Schema.NullOr(Schema.Number),
+  network: Schema.Boolean,
+  removable: Schema.Boolean,
+});
+export type HostStorageVolume = typeof HostStorageVolume.Type;
+export const StorageFallbackReason = Schema.Literals(["volume-unmounted", "folder-unavailable"]);
+export type StorageFallbackReason = typeof StorageFallbackReason.Type;
+export const StorageLocationStatus = Schema.Struct({
+  kind: StorageLocationKind,
+  configured: Schema.String,
+  effective: Schema.NullOr(Schema.String),
+  defaultVolumePath: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  available: Schema.Boolean,
+  fallbackReason: Schema.optionalKey(StorageFallbackReason),
+  volume: Schema.NullOr(HostStorageVolume),
+});
+export const StorageLocationsStatus = Schema.Struct({
+  locations: Schema.Array(StorageLocationStatus),
+  suggestion: Schema.NullOr(HostStorageVolume),
+});
+export type StorageLocationsStatus = typeof StorageLocationsStatus.Type;
+
 export const DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT = 500;
 export const MAX_WORKFLOW_SKIPPED_RUNS_KEPT = 10_000;
 const WorkflowSkippedRunsKept = Schema.Int.check(
@@ -1478,6 +1524,21 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(StorageCleanupSettings)({}))),
   ),
 
+  storageLocations: StorageLocationsSettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(StorageLocationsSettings)({}))),
+  ),
+  storageLocationMounts: Schema.Record(Schema.String, Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  previousAgentTempDirectories: Schema.Array(TrimmedString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  previousScratchDirectories: Schema.Array(TrimmedString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  storageLocationSuggestionDismissed: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
   worktreesDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** macOS only, Labs beta: clone new worktrees from a cached checkout instead of writing every file. */
   fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1869,6 +1930,7 @@ export const ServerSettingsOperation = Schema.Literals([
   "write-file",
   "prepare-directory",
   "write-managed-setting",
+  "invalid-storage-location",
   "use-disallowed-provider",
 ]);
 export type ServerSettingsOperation = typeof ServerSettingsOperation.Type;
@@ -1882,6 +1944,9 @@ export class ServerSettingsError extends Schema.TaggedError<ServerSettingsError>
   {
     settingsPath: Schema.String,
     operation: ServerSettingsOperation,
+    storageLocationIssue: Schema.optional(
+      Schema.Literals(["absolute", "root", "project", "protected"]),
+    ),
     providerInstanceId: Schema.optional(Schema.String),
     environmentVariable: Schema.optional(Schema.String),
     /** For `write-managed-setting`: the locked dot path and who manages it. */
@@ -1893,6 +1958,16 @@ export class ServerSettingsError extends Schema.TaggedError<ServerSettingsError>
   },
 ) {
   override get message(): string {
+    switch (this.storageLocationIssue) {
+      case "absolute":
+        return "Use a full path, like /Volumes/Archive/t3.";
+      case "root":
+        return "Choose a folder, not a whole drive.";
+      case "project":
+        return "Choose a folder outside your projects and worktrees.";
+      case "protected":
+        return "Choose a folder outside T3 Code’s data directory.";
+    }
     if (this.operation === "write-managed-setting") {
       return `${this.managedSetting ?? "This setting"} is managed by ${this.managedBy ?? "your organization"} and cannot be changed.`;
     }
@@ -1974,6 +2049,17 @@ export const ServerSettingsPatch = Schema.Struct({
     }),
   ),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
+  storageLocations: Schema.optionalKey(
+    Schema.Struct({
+      scratch: Schema.optionalKey(TrimmedString),
+      temp: Schema.optionalKey(TrimmedString),
+      captures: Schema.optionalKey(TrimmedString),
+      logs: Schema.optionalKey(TrimmedString),
+      caches: Schema.optionalKey(TrimmedString),
+      emulators: Schema.optionalKey(TrimmedString),
+    }),
+  ),
+  storageLocationSuggestionDismissed: Schema.optionalKey(Schema.Boolean),
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),

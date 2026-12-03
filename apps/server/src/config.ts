@@ -61,6 +61,7 @@ export interface ServerDerivedPaths {
 
 export interface DeriveServerPathsOptions {
   readonly baseDirIsExplicit?: boolean;
+  readonly logsDirectory?: string;
 }
 
 export class ServerConfig extends Context.Service<
@@ -153,7 +154,7 @@ export const deriveServerPaths = Effect.fn(function* (
   );
   const dbPath = join(stateDir, "statev2.sqlite");
   const attachmentsDir = join(stateDir, "attachments");
-  const logsDir = join(stateDir, "logs");
+  const logsDir = options.logsDirectory ?? join(stateDir, "logs");
   const providerLogsDir = join(logsDir, "provider");
   const providerStatusCacheDir = join(baseDir, "caches");
   return {

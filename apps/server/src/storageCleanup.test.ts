@@ -4419,6 +4419,40 @@ describe("storage cleanup reports and local file policies", () => {
       }),
     ),
   );
+  it.live("sweeps configured and default storage while preserving unrelated temp folders", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const { service, fs, config, enableFiles, disable, setSettings } = yield* cleanupFixture();
+        disable();
+        enableFiles();
+        const captures = config.baseDir + "/external-captures";
+        const logs = config.baseDir + "/external-logs";
+        const temp = config.baseDir + "/external-temp";
+        const defaultTemp = config.stateDir + "/agent-temp";
+        setSettings({
+          storageLocations: { ...DEFAULT_SERVER_SETTINGS.storageLocations, captures, logs, temp },
+        });
+        const expired = [
+          captures + "/browser-screenshot-test.png",
+          config.browserArtifactsDir + "/default.png",
+          logs + "/server.log.1",
+          config.logsDir + "/server.log.1",
+          temp + "/thread-expired/.t3-agent-temp",
+          defaultTemp + "/thread-expired/.t3-agent-temp",
+        ];
+        const kept = [captures + "/unrelated.png", temp + "/unrelated/notes"];
+        const path = yield* Path.Path;
+        for (const file of [...expired, ...kept]) {
+          yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+          yield* fs.writeFileString(file, "data");
+          yield* fs.utimes(file, 1, 1);
+        }
+        yield* service.runNow;
+        for (const file of expired) expect(yield* fs.exists(file)).toBe(false);
+        for (const file of kept) expect(yield* fs.exists(file)).toBe(true);
+      }),
+    ),
+  );
   it.live.each([
     { kind: "logs", name: "server.log.1", label: "rotated log" },
     { kind: "browser-artifacts", name: "capture.png", label: "browser artifact" },

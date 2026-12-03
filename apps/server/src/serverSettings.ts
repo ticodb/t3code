@@ -1,3 +1,5 @@
+import { listStorageVolumes, storageVolumeFor } from "./storageVolumes.ts";
+import type { StorageLocationKind } from "@t3tools/contracts";
 import {
   DEFAULT_SERVER_SETTINGS,
   type McpServerName,
@@ -34,6 +36,14 @@ import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Exit from "effect/Exit";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  containsStoragePath,
+  isFilesystemRoot,
+  mountPresent,
+  realStoragePath,
+} from "./storageLocationPath.ts";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -885,7 +895,8 @@ function foldLegacyProjectSettings(
 }
 
 const make = Effect.gen(function* () {
-  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const config = yield* ServerConfig.ServerConfig;
+  const { settingsPath } = config;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -1446,6 +1457,87 @@ const make = Effect.gen(function* () {
     );
   };
 
+  const validateStoragePaths = Effect.fn("ServerSettings.validateStoragePaths")(function* (
+    patch: ServerSettingsPatch,
+    current: ServerSettings,
+  ) {
+    const directories = Object.entries({
+      worktrees: patch.worktreesDirectory,
+      ...patch.storageLocations,
+    }).filter((entry): entry is [StorageLocationKind, string] => typeof entry[1] === "string");
+    if (directories.length === 0) return current.storageLocationMounts;
+    const mounts = { ...current.storageLocationMounts };
+    if (directories.every(([, directory]) => directory === "")) {
+      for (const [kind] of directories) delete mounts[kind];
+      return mounts;
+    }
+    const home = yield* HostProcess.HomeDirectory;
+    const invalid = (
+      storageLocationIssue: NonNullable<ServerSettingsError["storageLocationIssue"]>,
+    ) =>
+      new ServerSettingsError({
+        settingsPath,
+        operation: "invalid-storage-location",
+        storageLocationIssue,
+      });
+    const projects = yield* sql<{ readonly workspace_root: string }>`
+      SELECT workspace_root FROM projection_projects WHERE deleted_at IS NULL
+    `.pipe(
+      Effect.mapError(
+        (cause) => new ServerSettingsError({ settingsPath, operation: "write-file", cause }),
+      ),
+    );
+    const protectedRoots = yield* Effect.forEach(
+      [config.stateDir, config.providerStatusCacheDir, pathService.join(config.baseDir, "runtime")],
+      (root) => realStoragePath(root, fs, pathService),
+    );
+    const projectRoots = yield* Effect.forEach(projects, (project) =>
+      realStoragePath(project.workspace_root, fs, pathService),
+    );
+    const volumes = yield* listStorageVolumes(yield* HostProcess.Platform, pathService, home);
+    for (const [kind, directory] of directories) {
+      delete mounts[kind];
+      if (directory === "") continue;
+      const expanded = expandHomePath(directory, home);
+      if (!pathService.isAbsolute(expanded)) return yield* invalid("absolute");
+      const resolved = pathService.resolve(expanded);
+      const real = yield* realStoragePath(resolved, fs, pathService);
+      if (
+        isFilesystemRoot(real, pathService) ||
+        volumes.some((volume) => volume.path === resolved || volume.path === real) ||
+        (yield* mountPresent(real, fs, pathService))
+      )
+        return yield* invalid("root");
+      const volume = storageVolumeFor(resolved, volumes, pathService);
+      if (
+        volume !== null &&
+        (!isFilesystemRoot(volume.path, pathService) || volume.removable || volume.network)
+      )
+        mounts[kind] = volume.path;
+      if (
+        protectedRoots.some(
+          (root) =>
+            containsStoragePath(root, real, pathService) ||
+            containsStoragePath(real, root, pathService),
+        )
+      )
+        return yield* invalid("protected");
+      if (projectRoots.some((root) => containsStoragePath(root, real, pathService)))
+        return yield* invalid("project");
+      for (
+        let parent = real;
+        !isFilesystemRoot(parent, pathService);
+        parent = pathService.dirname(parent)
+      ) {
+        if (
+          yield* fs.exists(pathService.join(parent, ".git")).pipe(Effect.orElseSucceed(() => false))
+        )
+          return yield* invalid("project");
+      }
+    }
+    return mounts;
+  });
+
   const updateAndPersistSettings = (
     patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
@@ -1476,7 +1568,11 @@ const make = Effect.gen(function* () {
             managedBy: managedPolicy?.organization,
           });
         }
-        const vettedProviders = managedProviders.vetWrite(current, vetted.settings);
+        const storageLocationMounts = yield* validateStoragePaths(patch, current);
+        const vettedProviders = managedProviders.vetWrite(current, {
+          ...vetted.settings,
+          storageLocationMounts,
+        });
         if (vettedProviders._tag === "Locked") {
           return yield* new ServerSettingsError({
             settingsPath,

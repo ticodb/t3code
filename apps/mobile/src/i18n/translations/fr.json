@@ -463,6 +463,14 @@
   "a5d0450a81e31cfa": "Collez le secret",
   "5b9acf8a434c232e": "Enregistré de façon sécurisée et gardé privé",
   "383ec0d25615ca90": ["Utilisez une référence 1Password comme ", ["example"], "."],
+  "a778f85dcb63f9cc": "Disque interne",
+  "e1a5395e0745691e": [["name"], " · ", ["free"], " libres"],
+  "17939d8e49407076": [["name"], " · ", ["free"], " libres sur ", ["total"]],
+  "b82ec43baf55cf6d": "Réseau",
+  "cf2d7c3f86e94596": "USB",
+  "46824ac0fe6e55c1": [["summary"], " · ", ["tag"]],
+  "d8de3a9a124f445b": "Dossier indisponible. Le dossier par défaut est utilisé.",
+  "92141e7c1ebe5717": "Non connecté. Le disque interne est utilisé.",
   "449bdf8b5897d197": [
     [
       "count",
@@ -2855,6 +2863,10 @@
   "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "d3136d981487784d": "Votre DNS ou votre pare-feu bloque peut-être T3 Connect. Essayez un autre réseau, comme un autre Wi-Fi ou les données mobiles.",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
+  "0c4eea90bdd4e319": "Utilisez un chemin complet, comme /Volumes/Archive/t3.",
+  "1c0a7f7f3a7aa7b8": "Choisissez un dossier plutôt qu’un disque entier.",
+  "cfc6a65da0ade749": "Choisissez un dossier en dehors de vos projets et arbres de travail.",
+  "ab3daa492d285d46": "Choisissez un dossier en dehors du répertoire de données de T3 Code.",
   "94bf1f38fc8b649e": [["host"], " n’a pas confirmé le message dans les 60 secondes."],
   "31a327baa2162c67": "Impossible de rouvrir les questions dans cet environnement.",
   "43f8b64a91308514": "URL Git",
@@ -3836,6 +3848,41 @@
   "83d4b58f3b272668": "Les enregistrements vocaux sont limités à cinq minutes.",
   "e5dd1bc7e06d05c5": "Impossible d’envoyer l’audio du microphone.",
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
+  "ab68e32e5e14c6ec": "Le dossier des arbres de travail est indisponible. Les fichiers sont enregistrés dans le dossier par défaut.",
+  "1f6e695875c0e3f1": "Le dossier de travail temporaire est indisponible. Les fichiers sont enregistrés dans le dossier par défaut.",
+  "5df097427fe70987": "Le dossier temporaire de l’agent est indisponible. Les fichiers sont enregistrés dans le dossier par défaut.",
+  "48db23f068a504be": "Le dossier des captures est indisponible. Les fichiers sont enregistrés dans le dossier par défaut.",
+  "168342ab2b3d14f5": "Le dossier des journaux est indisponible. Les fichiers sont enregistrés dans le dossier par défaut.",
+  "27842c2af30afa1f": "Le dossier du cache est indisponible. Les fichiers sont enregistrés dans le dossier par défaut.",
+  "c7e69d607e2bba10": "Le dossier des émulateurs est indisponible. Les fichiers sont enregistrés dans le dossier par défaut.",
+  "04b0ef34f26c9d3c": [
+    ["volume"],
+    " n’est pas connecté. Les fichiers des arbres de travail seront enregistrés sur le disque interne."
+  ],
+  "11d2998d8c930242": [
+    ["volume"],
+    " n’est pas connecté. Les fichiers de l’espace temporaire seront enregistrés sur le disque interne."
+  ],
+  "832f58f67a68a73f": [
+    ["volume"],
+    " n’est pas connecté. Les fichiers temporaires des agents seront enregistrés sur le disque interne."
+  ],
+  "5ada79e084eb4e94": [
+    ["volume"],
+    " n’est pas connecté. Les fichiers de capture seront enregistrés sur le disque interne."
+  ],
+  "7fe1ee9786e480e0": [
+    ["volume"],
+    " n’est pas connecté. Les fichiers journaux seront enregistrés sur le disque interne."
+  ],
+  "3ea4f2fa29a3921b": [
+    ["volume"],
+    " n’est pas connecté. Les fichiers de cache seront enregistrés sur le disque interne."
+  ],
+  "52385e5272a8350b": [
+    ["volume"],
+    " n’est pas connecté. Les fichiers des émulateurs seront enregistrés sur le disque interne."
+  ],
   "35bce3e0c031e2f9": "Échec du compactage du contexte",
   "e6f8df86f9a695b1": "Compactage du contexte arrêté",
   "9993eae2878cea04": "Compactage du contexte",
@@ -6854,6 +6901,18 @@
   "950eea5fcee22343": "Recharger la page",
   "1198db7616284396": "Agrandir la page",
   "f85063dff043ecce": ["Adresse ", ["url"], ". Afficher les commandes du navigateur"],
+  "7361c287db0ea369": "Remplir les identifiants",
+  "2c5ad3233c3687d6": "Connecté",
+  "12d22cb6a68978f9": "Champs remplis",
+  "e3bd60cfe65996af": ["Ces identifiants sont pour ", ["origin"]],
+  "a9a38d85fb97402e": "Aucun formulaire de connexion trouvé sur cette page",
+  "3995d98f1310e19e": "Arrêtez l’enregistrement avant de remplir les identifiants.",
+  "448c47282924b87a": "Impossible de remplir les identifiants. Réessayez.",
+  "bff2fb48f265a488": [
+    "Aucun identifiant enregistré pour ",
+    ["host"],
+    ". Ajoutez des identifiants depuis l’application de bureau ou le web."
+  ],
   "f2c28d57ce1b0bae": "Le mode image dans l’image n’est pas disponible",
   "3e2baa73d40b4fe6": "Impossible d’ouvrir cette adresse",
   "c51251c6922d0597": "Saisissez une URL http ou https.",
@@ -9374,7 +9433,6 @@
   "dc729a93802e996c": "Cette connexion ne peut pas lire les diffs locaux.",
   "14e2cedff2cdec36": ["Impossible d’enregistrer le compte ", ["provider"], "."],
   "2b2a670d42a82cb0": "Désactivé",
-  "2c5ad3233c3687d6": "Connecté",
   "2da10feda785e931": "Non connecté",
   "0ff2465b58b32b0c": "Non installé",
   "be53fcb88a74fd09": "Modifier",
@@ -10181,6 +10239,26 @@
   "de8c535b20542f32": "Oublier",
   "c067130b3f0daf9d": ["Oublier ", ["title"]],
   "a71ffae963a09dca": "Sélectionnez un paramètre",
+  "83c413a3a04567bf": ["Réinitialiser ", ["location"]],
+  "bfe26ebd9eb97d4f": "Par défaut",
+  "ffb22d3006fef405": "S’applique après le redémarrage du serveur.",
+  "384166fd798b3699": "Les agents cloud de Cursor et OpenCode 2 utilisent leurs propres dossiers temporaires.",
+  "b9114ba0c6450488": "L’accès aux fichiers est plus lent sur le réseau.",
+  "e3085fd6ae2e4b9a": "Choisir un volume",
+  "c9e4e64ab402a949": ["Choisir un volume pour ", ["location"]],
+  "666dfd2a12184f6c": "Sélectionnez un volume pour utiliser un dossier sur ce disque.",
+  "5e3011ca2604afae": "Chargement des volumes",
+  "5b050627cc436a62": "Impossible de lire les volumes.",
+  "2766377be360c044": "Impossible d’enregistrer les paramètres",
+  "c99c18f5a812b8ef": "Espace de travail temporaire",
+  "d442ffb4bc8bd812": "Fichiers temporaires des agents",
+  "943b535565e35160": "Captures",
+  "594c5908a935e365": "Journaux",
+  "e4e7c77a17ee9503": "Caches",
+  "ce92e8d68e4d3eb5": "Émulateurs et simulateurs",
+  "a6ad4bd4a7fdbbef": "Emplacements",
+  "ce37e9ad8bda58be": "Les fichiers existants restent en place lorsque vous changez d’emplacement.",
+  "99711acef8fe1650": [["name"], " dispose de plus d’espace libre que le disque interne."],
   "75ade74292559f5e": "Haut",
   "0406a08168fb1f93": "Milieu",
   "a115c2a37255cde3": "Bas",
@@ -10518,7 +10596,6 @@
   "d6707b91ee1c9dbe": "conditions",
   "580025218a9dbc7d": "licences open source",
   "451292eabe8e5d5a": [["environment"], " : ", ["error"]],
-  "2766377be360c044": "Impossible d’enregistrer les paramètres",
   "ccebb91c05069165": "Impossible d’importer le contenu partagé.",
   "e35396ecf826c594": "Impossible d’importer le contenu partagé",
   "e1b165f1d98ec781": "Une partie du contenu partagé a été ignorée",
@@ -12946,16 +13023,5 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "7361c287db0ea369": "Remplir les identifiants",
-  "12d22cb6a68978f9": "Champs remplis",
-  "e3bd60cfe65996af": ["Ces identifiants sont pour ", ["origin"]],
-  "a9a38d85fb97402e": "Aucun formulaire de connexion trouvé sur cette page",
-  "448c47282924b87a": "Impossible de remplir les identifiants. Réessayez.",
-  "bff2fb48f265a488": [
-    "Aucun identifiant enregistré pour ",
-    ["host"],
-    ". Ajoutez des identifiants depuis l’application de bureau ou le web."
-  ],
-  "3995d98f1310e19e": "Arrêtez l’enregistrement avant de remplir les identifiants."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
 }

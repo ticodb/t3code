@@ -1,6 +1,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -14,7 +15,8 @@ import {
 import * as ServerConfig from "../../config.ts";
 import type * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
+import * as StorageLocations from "../../storageLocations.ts";
+import { resolveStorageLocation } from "../../storageLocationPath.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 
 /**
@@ -68,12 +70,15 @@ const make = Effect.gen(function* () {
       Effect.map((current) => current.worktreesDirectory),
       Effect.orElseSucceed(() => ""),
     );
-    const parent = resolveWorktreesDirectory(
-      worktreesSetting,
-      config.worktreesDir,
-      path,
-      yield* HostProcess.HomeDirectory,
-    );
+    const storage = yield* Effect.serviceOption(StorageLocations.StorageLocations);
+    const parent = Option.isSome(storage)
+      ? (yield* storage.value.resolve("worktrees")).directory
+      : resolveStorageLocation(
+          worktreesSetting,
+          config.worktreesDir,
+          path,
+          yield* HostProcess.HomeDirectory,
+        );
     if (parent === null) {
       return yield* new OrchestratorMcpFailure({
         code: "invalid_request",

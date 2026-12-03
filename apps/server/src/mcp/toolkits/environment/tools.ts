@@ -12,6 +12,8 @@ import {
   ServerSettingsPatch,
   StorageCleanupReport,
   StorageCleanupSettings,
+  StorageLocationsSettings,
+  StorageLocationsStatus,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -33,6 +35,8 @@ const PreferenceFields = {
   backgroundActivity: Schema.Struct({ profile: BackgroundActivityProfileSelection }),
   /** Older linked environments do not return cleanup settings. */
   storageCleanup: Schema.optionalKey(StorageCleanupSettings),
+  worktreesDirectory: Schema.optionalKey(Schema.String),
+  storageLocations: Schema.optionalKey(StorageLocationsSettings),
   sourceControlWritingStyle: Schema.Struct({
     mode: Schema.String,
     followChangeRequestTemplates: Schema.Boolean,
@@ -81,6 +85,7 @@ const EnvironmentReadTool = Tool.make("t3_environment_read", {
     preferences: Schema.Struct(PreferenceFields),
     /** Absent from older servers. */
     machine: Schema.optionalKey(Machine),
+    storage: Schema.optionalKey(StorageLocationsStatus),
   }),
 })
   .annotate(Tool.Readonly, true)
@@ -88,7 +93,7 @@ const EnvironmentReadTool = Tool.make("t3_environment_read", {
 const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update", {
   ...shared,
   description:
-    "Update machine-wide preferences, including worktree, browser capture and rotated log cleanup under `storageCleanup`. Omit fields to keep their current values. Set a retention period to `null` to turn that rule off. Set `customInstructions` to an empty string to clear it. Requires a live thread in Full access and Default mode, or a full-access MCP client.",
+    "Update machine-wide preferences, including worktree, browser capture and rotated log cleanup under `storageCleanup`. Set host folders under `storageLocations` or `worktreesDirectory`; an empty path resets that location. Omit fields to keep their current values. Set a retention period to `null` to turn that rule off. Set `customInstructions` to an empty string to clear it. Requires a live thread in Full access and Default mode, or a full-access MCP client.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     defaultThreadEnvMode: ServerSettingsPatch.fields.defaultThreadEnvMode,
@@ -96,6 +101,8 @@ const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update"
     enableProviderUpdateChecks: ServerSettingsPatch.fields.enableProviderUpdateChecks,
     backgroundActivity: Schema.optionalKey(Schema.Struct({ profile: BackgroundActivityProfile })),
     storageCleanup: ServerSettingsPatch.fields.storageCleanup,
+    worktreesDirectory: ServerSettingsPatch.fields.worktreesDirectory,
+    storageLocations: ServerSettingsPatch.fields.storageLocations,
     sourceControlWritingStyle: ServerSettingsPatch.fields.sourceControlWritingStyle,
   }),
   success: Schema.Struct(PreferenceFields),
