@@ -31,10 +31,22 @@ export function createPreviewEnvironmentAtoms<R, E>(
     tag: WS_METHODS.previewLoginsList,
     idleTtlMs: 0,
   });
+  const matchingRevision = Atom.family((_environmentId: EnvironmentId) => Atom.make(0));
+  const matchingLogins = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:preview:matching-logins",
+    tag: WS_METHODS.previewMatchingLogins,
+    idleTtlMs: 0,
+    refreshTrigger: ({ environmentId }) => matchingRevision(environmentId),
+  });
   const refreshLogins = (
     { environmentId }: { readonly environmentId: EnvironmentId },
     registry: AtomRegistry.AtomRegistry,
-  ) => Effect.sync(() => registry.refresh(logins({ environmentId, input: {} })));
+  ) =>
+    Effect.sync(() => {
+      registry.refresh(logins({ environmentId, input: {} }));
+      const revision = matchingRevision(environmentId);
+      registry.set(revision, registry.get(revision) + 1);
+    });
   const htmlPreviewTheme = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
     label: "environment-data:preview:html-theme",
     tag: WS_METHODS.subscribeHtmlPreviewTheme,
@@ -47,6 +59,11 @@ export function createPreviewEnvironmentAtoms<R, E>(
   };
   return {
     logins,
+    matchingLogins,
+    fillLogin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:fill-login",
+      tag: WS_METHODS.previewFillLogin,
+    }),
     addLogin: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:add-login",
       tag: WS_METHODS.previewLoginsAdd,

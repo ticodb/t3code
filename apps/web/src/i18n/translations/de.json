@@ -22454,5 +22454,13 @@
   "6a6ccf838b1f00ea": "Anmeldedaten löschen?",
   "5b15b012bebdbfb2": "Die Anmeldedaten konnten nicht gelöscht werden. Versuche es erneut.",
   "36606a9fbd6f3eaf": "Anmeldedaten löschen",
-  "01d38023401f3159": "gespeicherte Passwörter Website Anmeldedaten anmelden Vorschau"
+  "01d38023401f3159": "gespeicherte Passwörter Website Anmeldedaten anmelden Vorschau",
+  "7361c287db0ea369": "Anmeldedaten ausfüllen",
+  "12d22cb6a68978f9": "Ausgefüllt",
+  "e3bd60cfe65996af": ["Diese Anmeldedaten gelten für ", ["origin"]],
+  "a9a38d85fb97402e": "Auf dieser Seite wurde kein Anmeldeformular gefunden",
+  "448c47282924b87a": "Die Anmeldedaten konnten nicht ausgefüllt werden. Versuche es erneut.",
+  "8dbb8393a5f8ab16": "Gespeicherte Anmeldedaten erneut laden",
+  "e1e4da74d2817e1b": ["Keine gespeicherten Anmeldedaten für ", ["host"]],
+  "3995d98f1310e19e": "Beende die Aufnahme, bevor du Anmeldedaten ausfüllst."
 }

@@ -12887,5 +12887,16 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
+  "7361c287db0ea369": "Preencher dados de login",
+  "12d22cb6a68978f9": "Campos preenchidos",
+  "e3bd60cfe65996af": ["Estes dados de login são para ", ["origin"]],
+  "a9a38d85fb97402e": "Nenhum formulário de login foi encontrado nesta página",
+  "448c47282924b87a": "Não foi possível preencher os dados de login. Tente novamente.",
+  "bff2fb48f265a488": [
+    "Não há dados de login salvos para ",
+    ["host"],
+    ". Adicione logins no app para computador ou na versão web."
+  ],
+  "3995d98f1310e19e": "Pare a gravação antes de preencher os dados de login."
 }

@@ -22386,5 +22386,13 @@
   "6a6ccf838b1f00ea": "Excluir as credenciais?",
   "5b15b012bebdbfb2": "Não foi possível excluir as credenciais. Tente novamente.",
   "36606a9fbd6f3eaf": "Excluir credenciais",
-  "01d38023401f3159": "senhas salvas site credenciais login visualização prévia"
+  "01d38023401f3159": "senhas salvas site credenciais login visualização prévia",
+  "7361c287db0ea369": "Preencher dados de login",
+  "12d22cb6a68978f9": "Campos preenchidos",
+  "e3bd60cfe65996af": ["Estes dados de login são para ", ["origin"]],
+  "a9a38d85fb97402e": "Nenhum formulário de login foi encontrado nesta página",
+  "448c47282924b87a": "Não foi possível preencher os dados de login. Tente novamente.",
+  "8dbb8393a5f8ab16": "Carregar novamente os logins salvos",
+  "e1e4da74d2817e1b": ["Não há dados de login salvos para ", ["host"]],
+  "3995d98f1310e19e": "Pare a gravação antes de preencher os dados de login."
 }

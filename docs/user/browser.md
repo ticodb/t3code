@@ -19,11 +19,17 @@ Configure defaults in **Settings → Browser**:
 
 ## Save a login
 
-On desktop or web, open **Settings → Browser → Logins** and choose **Add login** for the environment where you use the preview browser. Enter the website's address, including `https://` or `http://` and any custom port. For example, use `https://app.example.com` for `https://app.example.com/sign-in`.
+On desktop or web, open **Settings → Browser → Logins** and choose **Add login** for the environment where you use the preview browser. Enter the website's address, including `https://` or `http://` and any custom port. You can paste a full sign-in URL. T3 Code saves the website's origin and drops the path and query.
 
 Enter the username and password, and add a label if you want to distinguish accounts for the same site. Turn on **Also match subdomains** if you want the login to cover subdomains of that website.
 
 Choose **Edit** to change a login. Leave the password field empty to keep the saved password. Choose **Delete** and confirm to remove the login and its password from the environment. On mobile, open **Settings → Environments** and select the environment to see its saved logins.
+
+## Fill a login
+
+Open the website's sign-in page in the built-in browser and select the key beside the address bar. If several logins match, choose the account you want. T3 Code fills the fields and submits the form when it finds a sign-in button. If the page has no submit button, T3 Code leaves the fields filled.
+
+Agent browser tools hide the filled password and block page scripts until the tab leaves the website's origin.
 
 ## Pick elements, annotate, and record
 

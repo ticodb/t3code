@@ -12901,5 +12901,16 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "7361c287db0ea369": "Rellenar inicio de sesión",
+  "12d22cb6a68978f9": "Campos rellenados",
+  "e3bd60cfe65996af": ["Estas credenciales son para ", ["origin"]],
+  "a9a38d85fb97402e": "No se encontró un formulario de inicio de sesión en esta página",
+  "448c47282924b87a": "No se pudieron rellenar las credenciales. Inténtalo de nuevo.",
+  "bff2fb48f265a488": [
+    "No hay credenciales guardadas para ",
+    ["host"],
+    ". Añade credenciales en la aplicación de escritorio o en la web."
+  ],
+  "3995d98f1310e19e": "Detén la grabación antes de rellenar las credenciales."
 }

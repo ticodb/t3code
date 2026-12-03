@@ -24004,5 +24004,13 @@
   "6a6ccf838b1f00ea": "Usunąć dane logowania?",
   "5b15b012bebdbfb2": "Nie udało się usunąć danych logowania. Spróbuj ponownie.",
   "36606a9fbd6f3eaf": "Usuń dane logowania",
-  "01d38023401f3159": "zapisane hasła witryna dane logowania zaloguj podgląd"
+  "01d38023401f3159": "zapisane hasła witryna dane logowania zaloguj podgląd",
+  "7361c287db0ea369": "Uzupełnij dane logowania",
+  "12d22cb6a68978f9": "Dane uzupełnione",
+  "e3bd60cfe65996af": ["Te dane logowania są przeznaczone dla ", ["origin"]],
+  "a9a38d85fb97402e": "Na tej stronie nie znaleziono formularza logowania",
+  "448c47282924b87a": "Nie udało się uzupełnić danych logowania. Spróbuj ponownie.",
+  "8dbb8393a5f8ab16": "Wczytaj ponownie zapisane dane logowania",
+  "e1e4da74d2817e1b": ["Brak zapisanych danych logowania dla ", ["host"]],
+  "3995d98f1310e19e": "Zatrzymaj nagrywanie przed uzupełnieniem danych logowania."
 }

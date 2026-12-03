@@ -2020,6 +2020,7 @@ export const layerWsRpc = (
           secretReferences: true,
           secretRequestReferences: true,
           previewLogins: true,
+          previewLoginFill: true,
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
             tanstackSource: featureFlags.tanstackSource,
@@ -3647,6 +3648,9 @@ export const layerWsRpc = (
         [WS_METHODS.previewList]: (input) => previewManager.list(input),
         [WS_METHODS.previewClearProfile]: (input) => serverBrowser.clearProfile(input.profileId),
         [WS_METHODS.previewLoginsList]: () => previewLogins.list,
+        [WS_METHODS.previewFillLogin]: (input) => serverBrowser.fillLogin(input, previewLogins),
+        [WS_METHODS.previewMatchingLogins]: (input) =>
+          serverBrowser.matchingLogins(input, previewLogins),
         [WS_METHODS.previewLoginsAdd]: (input) => previewLogins.add(input),
         [WS_METHODS.previewLoginsUpdate]: (input) => previewLogins.update(input),
         [WS_METHODS.previewLoginsRemove]: ({ id }) => previewLogins.remove(id),

@@ -3,6 +3,7 @@
 import {
   DesktopBrowserCommand,
   DesktopBrowserEvent,
+  PREVIEW_PROTECT_LOGIN_CDP_METHOD,
   type DesktopBrowserEvent as DesktopBrowserEventType,
   type PreviewAutomationLoadError,
 } from "@t3tools/contracts";
@@ -61,6 +62,7 @@ export interface DesktopBrowserTabDebugger {
   readonly debugger: Electron.Debugger;
   /** Runs after the server clears the tab's cookies, so state kept beside them goes too. */
   readonly cookiesCleared?: () => Promise<void>;
+  readonly protectLogin?: (origin: string) => Promise<boolean>;
   /** Whether the person at this window is annotating the page, whose overlay is theirs alone. */
   readonly annotating?: () => boolean;
 }
@@ -541,6 +543,12 @@ export const make = Effect.gen(function* () {
     const annotated = (method: string) =>
       method.startsWith("Input.") && tab.debuggee.annotating?.() === true;
     const send = async (method: string, params: Record<string, unknown>, sessionId?: string) => {
+      if (method === PREVIEW_PROTECT_LOGIN_CDP_METHOD) {
+        const origin = params["origin"];
+        if (sessionId !== undefined || typeof origin !== "string" || !tab.debuggee.protectLogin)
+          throw new Error("The desktop tab cannot protect a saved login.");
+        return { protected: await tab.debuggee.protectLogin(origin) };
+      }
       // Asked again at each dispatch: an annotation can start while the input waits its turn.
       const refuseAnnotated = () => {
         if (annotated(method)) throw new Error(ANNOTATING_MESSAGE);

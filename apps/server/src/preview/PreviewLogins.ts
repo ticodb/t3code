@@ -1,6 +1,7 @@
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
   normalizePreviewLoginOrigin,
+  PreviewFillLoginError,
   PreviewLogin,
   PreviewLoginError,
   type PreviewLoginAddInput,
@@ -32,6 +33,19 @@ type SavedLogin = (typeof SavedLogins.Type)[number];
 const decodeLogins = Schema.decodeEffect(SavedLogins);
 const encodeLogins = Schema.encodeEffect(SavedLogins);
 
+export function matchesLoginOrigin(login: PreviewLogin, origin: string): boolean {
+  if (login.origin === origin) return true;
+  if (!login.matchSubdomains) return false;
+  const saved = new URL(login.origin);
+  const current = URL.parse(origin);
+  return (
+    current !== null &&
+    current.protocol === saved.protocol &&
+    current.port === saved.port &&
+    current.hostname.endsWith(`.${saved.hostname}`)
+  );
+}
+
 export class PreviewLogins extends Context.Service<
   PreviewLogins,
   {
@@ -41,6 +55,14 @@ export class PreviewLogins extends Context.Service<
       input: PreviewLoginUpdateInput,
     ) => Effect.Effect<PreviewLogin, PreviewLoginError>;
     readonly remove: (loginId: string) => Effect.Effect<void, PreviewLoginError>;
+    readonly readForFill: (
+      loginId: string,
+      origin: string,
+    ) => Effect.Effect<
+      { readonly login: PreviewLogin; readonly password: Redacted.Redacted<string> },
+      PreviewLoginError | PreviewFillLoginError
+    >;
+    readonly markUsed: (loginId: string) => Effect.Effect<void, PreviewLoginError>;
     /** Server-internal only. The returned credential must stay out of RPCs and agent tools. */
     readonly readPassword: (
       loginId: string,
@@ -198,7 +220,42 @@ const make = Effect.gen(function* () {
       : yield* secrets.read(current.login, current.secretLocation);
   }, lock.withPermit);
 
-  return PreviewLogins.of({ list: list(), add, update, remove, readPassword });
+  const readForFill = Effect.fn("PreviewLogins.readForFill")(function* (
+    loginId: string,
+    origin: string,
+  ) {
+    const current = (yield* read).find(({ login }) => login.id === loginId);
+    if (!current) return yield* new PreviewLoginError({ reason: "notFound" });
+    if (!matchesLoginOrigin(current.login, origin))
+      return yield* new PreviewFillLoginError({
+        reason: "originMismatch",
+        origin: current.login.origin,
+      });
+    const password = yield* secrets.read(current.login, current.secretLocation);
+    if (password === undefined) return yield* new PreviewLoginError({ reason: "missingPassword" });
+    return { login: current.login, password };
+  }, lock.withPermit);
+
+  const markUsed = Effect.fn("PreviewLogins.markUsed")(function* (loginId: string) {
+    const entries = yield* read;
+    if (!entries.some(({ login }) => login.id === loginId)) return;
+    const lastUsedAt = DateTime.formatIso(yield* DateTime.now);
+    yield* persist(
+      entries.map((entry) =>
+        entry.login.id === loginId ? { ...entry, login: { ...entry.login, lastUsedAt } } : entry,
+      ),
+    );
+  }, lock.withPermit);
+
+  return PreviewLogins.of({
+    list: list(),
+    add,
+    update,
+    remove,
+    readPassword,
+    readForFill,
+    markUsed,
+  });
 });
 
 export const layer = Layer.effect(PreviewLogins, make);

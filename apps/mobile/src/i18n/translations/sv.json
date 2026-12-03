@@ -12766,5 +12766,16 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "7361c287db0ea369": "Fyll i inloggningsuppgifter",
+  "12d22cb6a68978f9": "Uppgifter ifyllda",
+  "e3bd60cfe65996af": ["De här inloggningsuppgifterna gäller för ", ["origin"]],
+  "a9a38d85fb97402e": "Det finns inget inloggningsformulär på den här sidan",
+  "448c47282924b87a": "Det gick inte att fylla i inloggningsuppgifterna. Försök igen.",
+  "bff2fb48f265a488": [
+    "Ingen sparad inloggning för ",
+    ["host"],
+    ". Lägg till inloggningar i datorappen eller på webben."
+  ],
+  "3995d98f1310e19e": "Stoppa inspelningen innan du fyller i inloggningsuppgifterna."
 }

@@ -22253,5 +22253,13 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "7361c287db0ea369": "Fyll i inloggningsuppgifter",
+  "12d22cb6a68978f9": "Uppgifter ifyllda",
+  "e3bd60cfe65996af": ["De här inloggningsuppgifterna gäller för ", ["origin"]],
+  "a9a38d85fb97402e": "Det finns inget inloggningsformulär på den här sidan",
+  "448c47282924b87a": "Det gick inte att fylla i inloggningsuppgifterna. Försök igen.",
+  "8dbb8393a5f8ab16": "Läs in sparade inloggningar igen",
+  "e1e4da74d2817e1b": ["Ingen sparad inloggning för ", ["host"]],
+  "3995d98f1310e19e": "Stoppa inspelningen innan du fyller i inloggningsuppgifterna."
 }

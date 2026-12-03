@@ -19,7 +19,7 @@ const layerDependencies = ServerConfig.layerTest(process.cwd(), {
 const decodeAddInput = Schema.decodeUnknownEffect(PreviewLoginAddInput);
 
 const input = {
-  origin: " HTTPS://APP.Example.com:443/ ",
+  origin: " HTTPS://APP.Example.com:443/sign-in?next=/ ",
   username: "developer",
   password: Redacted.make("fixture-password"),
   label: "Preview",
@@ -116,16 +116,12 @@ it.effect("keeps malformed password values out of RPC schema error messages", ()
   }),
 );
 
-it.effect("rejects addresses that are not bare HTTP or HTTPS origins", () =>
+it.effect("rejects invalid HTTP and HTTPS addresses", () =>
   Effect.gen(function* () {
     const service = yield* PreviewLogins.PreviewLogins;
     for (const origin of [
       "app.example.com",
       "ftp://app.example.com",
-      "https://app.example.com/sign-in",
-      "https://app.example.com/.",
-      "https://app.example.com?",
-      "https://app.example.com#",
       "https://user:secret@app.example.com",
     ]) {
       const error = yield* service.add({ ...input, origin }).pipe(Effect.flip);
@@ -142,3 +138,28 @@ it.effect("rejects addresses that are not bare HTTP or HTTPS origins", () =>
     ),
   ),
 );
+
+it("matches subdomains only when allowed, on the saved scheme and port", () => {
+  const login = {
+    id: "7f8b20bd-4e7f-4c15-b5b8-c0a59e028b6c",
+    origin: "https://example.com:8443",
+    username: "developer",
+    createdAt: "2026-11-14T00:00:00.000Z",
+    lastUsedAt: null,
+  };
+  assert.isFalse(
+    PreviewLogins.matchesLoginOrigin(
+      { ...login, matchSubdomains: false },
+      "https://app.example.com:8443",
+    ),
+  );
+  const withSubdomains = { ...login, matchSubdomains: true };
+  assert.isTrue(PreviewLogins.matchesLoginOrigin(withSubdomains, "https://app.example.com:8443"));
+  for (const origin of [
+    "http://app.example.com:8443",
+    "https://app.example.com",
+    "https://notexample.com:8443",
+  ]) {
+    assert.isFalse(PreviewLogins.matchesLoginOrigin(withSubdomains, origin));
+  }
+});

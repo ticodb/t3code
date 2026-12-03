@@ -174,7 +174,7 @@ function EnvironmentLoginsSettings({
           onClose={() => setAction(null)}
         />
       ) : action !== null ? (
-        <EditLoginDialog
+        <PreviewLoginDialog
           environmentId={environmentId}
           login={action.kind === "edit" ? action.login : undefined}
           allowed={action.kind === "add" ? canAdd : canEdit}
@@ -187,14 +187,16 @@ function EnvironmentLoginsSettings({
 
 const sensitiveCommandOptions = { reportFailure: false, reportDefect: false };
 
-function EditLoginDialog({
+export function PreviewLoginDialog({
   environmentId,
   login,
+  website,
   allowed,
   onClose,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly login: PreviewLogin | undefined;
+  readonly login?: PreviewLogin | undefined;
+  readonly website?: string;
   readonly allowed: boolean;
   readonly onClose: () => void;
 }) {
@@ -252,11 +254,10 @@ function EditLoginDialog({
             ...(label ? { label } : {}),
           },
         });
-    setBusy(false);
     if (AsyncResult.isSuccess(result)) {
-      form.reset();
       onClose();
     } else {
+      setBusy(false);
       setError(gt`Could not save the login. Try again.`);
     }
   }
@@ -283,7 +284,7 @@ function EditLoginDialog({
                 name="website"
                 inputMode="url"
                 placeholder="https://app.example.com"
-                defaultValue={login?.origin}
+                defaultValue={login?.origin ?? website}
                 aria-required="true"
                 aria-invalid={invalidWebsite}
                 aria-describedby={invalidWebsite ? `${id}-website-error` : undefined}

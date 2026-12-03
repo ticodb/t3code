@@ -24,6 +24,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
+  [WS_METHODS.previewFillLogin]: AuthPreviewOperateScope,
   [WS_METHODS.previewLoginsAdd]: AuthProvidersManageScope,
   [WS_METHODS.previewLoginsUpdate]: AuthProvidersManageScope,
   [WS_METHODS.previewLoginsRemove]: AuthProvidersManageScope,

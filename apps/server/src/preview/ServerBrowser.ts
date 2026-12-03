@@ -39,6 +39,14 @@ import {
   type PreviewAutomationTypeInput,
   type PreviewAutomationUploadInput,
   type PreviewAutomationWaitForInput,
+  normalizePreviewLoginOrigin,
+  PREVIEW_PROTECT_LOGIN_CDP_METHOD,
+  PreviewFillLoginError,
+  type PreviewFillLoginInput,
+  type PreviewFillLoginResult,
+  type PreviewLoginError,
+  type PreviewMatchingLogin,
+  type PreviewMatchingLoginsInput,
   PreviewClearProfileError,
   type PreviewEvent,
   type PreviewNavStatus,
@@ -72,6 +80,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Exit from "effect/Exit";
+import type * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -92,6 +101,8 @@ import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as PreviewManager from "./Manager.ts";
+import { fillLoginForm, maskFilledPasswords, protectPlaywrightLogs } from "./PreviewLoginForm.ts";
+import { matchesLoginOrigin, type PreviewLogins } from "./PreviewLogins.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
@@ -408,6 +419,18 @@ export class ServerBrowser extends Context.Service<
       readonly downloadId: string;
     }) => Effect.Effect<Option.Option<{ readonly path: string; readonly fileName: string }>>;
 
+    readonly fillLogin: (
+      input: PreviewFillLoginInput,
+      logins: PreviewLogins["Service"],
+    ) => Effect.Effect<PreviewFillLoginResult, PreviewFillLoginError | PreviewLoginError>;
+    readonly matchingLogins: (
+      input: PreviewMatchingLoginsInput,
+      logins: PreviewLogins["Service"],
+    ) => Effect.Effect<
+      ReadonlyArray<PreviewMatchingLogin>,
+      PreviewFillLoginError | PreviewLoginError
+    >;
+
     readonly clearProfile: (profileId: string) => Effect.Effect<void, PreviewClearProfileError>;
 
     readonly profileReporter: Effect.Effect<ProfileReporter, never, Scope.Scope>;
@@ -470,9 +493,16 @@ interface PendingDialog {
   readonly dismiss: () => Promise<void>;
 }
 
+interface FilledLogins {
+  origin: string | null;
+  readonly passwords: Set<Redacted.Redacted<string>>;
+  releaseLogs?: () => void;
+}
+
 interface ServerTab {
   readonly threadId: ThreadId;
   readonly tabId: string;
+  readonly filledLogins: FilledLogins;
   readonly page: Page;
   readonly cdp: CDPSession;
   readonly frameSessions: Map<Frame, CDPSession>;
@@ -753,6 +783,20 @@ const make = Effect.gen(function* () {
   const launchersDir = NodePath.join(config.stateDir, "server-browser", "launchers");
 
   const tabs = new Map<string, ServerTab>();
+  const filledLogins = new Map<string, FilledLogins>();
+  const forgetFilledLogins = (key: string) => {
+    const filled = filledLogins.get(key);
+    filledLogins.delete(key);
+    filled?.releaseLogs?.();
+  };
+  const hidePasswords = (tab: ServerTab, text: string) =>
+    maskFilledPasswords(text, tab.filledLogins.passwords.keys());
+  const passwordBlocked = (origin: string) =>
+    new ServerBrowserPage.ServerBrowserOperationError({
+      tag: "PreviewAutomationExecutionError",
+      message: `This tab holds a filled password, so running page scripts is blocked until it leaves ${origin}`,
+    });
+
   const pendingTabs = new Map<
     string,
     { readonly agentId: string | null; promise?: Promise<ServerTab> }
@@ -970,7 +1014,14 @@ const make = Effect.gen(function* () {
           threadId: tab.threadId,
           tabId: tab.tabId,
           serverControlled: true,
-          navStatus,
+          navStatus:
+            navStatus._tag === "Idle"
+              ? navStatus
+              : {
+                  ...navStatus,
+                  url: hidePasswords(tab, navStatus.url),
+                  ...("title" in navStatus ? { title: hidePasswords(tab, navStatus.title) } : {}),
+                },
           canGoBack: index > 0,
           canGoForward: index < count - 1,
         };
@@ -1253,8 +1304,15 @@ const make = Effect.gen(function* () {
       (tab.desktop || reopening) && !closeSession && sessionOpen(tab) ? "reconnect" : "gone";
     for (const viewer of tab.viewers) viewer.push({ _tag: end });
     void tab.control.close().catch(constVoid);
-    if (tab.desktop) void tab.desktop.close().catch(constVoid);
-    else {
+    const forgetPassword = closeSession || !sessionOpen(tab);
+    if (tab.desktop) {
+      void tab.desktop
+        .close()
+        .catch(constVoid)
+        .then(() => {
+          if (forgetPassword) forgetFilledLogins(key);
+        });
+    } else {
       const page = tab.page;
       // `runBeforeUnload` returns before the page closes, so closing an isolated context
       // must wait for it. A pending dialog would block `beforeunload` from running at all.
@@ -1263,7 +1321,10 @@ const make = Effect.gen(function* () {
         : new Promise<void>((resolve) => page.once("close", () => resolve()));
       // A renderer that never finishes unloading would outlive its tab, so force it closed.
       const forceClose = setTimeout(() => void page.close().catch(constVoid), PAGE_CLOSE_GRACE_MS);
-      void closed.then(() => clearTimeout(forceClose));
+      void closed.then(() => {
+        clearTimeout(forceClose);
+        if (forgetPassword) forgetFilledLogins(key);
+      });
       void page
         // A crashed page never answers `beforeunload`, so that close would not finish.
         .close({ runBeforeUnload: tab.dialog === null && tab.crash === undefined })
@@ -1378,7 +1439,14 @@ const make = Effect.gen(function* () {
       ServerBrowserPage.invalidateRefs(page),
     );
     let pendingFileChooserOffer = Promise.resolve();
+    const key = tabKey(snapshot.threadId, snapshot.tabId);
+    const filled = filledLogins.get(key) ?? {
+      origin: null,
+      passwords: new Set<Redacted.Redacted<string>>(),
+    };
+    if (filled.origin !== normalizePreviewLoginOrigin(page.url())) filled.origin = null;
     const tab: ServerTab = {
+      filledLogins: filled,
       threadId: ThreadId.make(snapshot.threadId),
       tabId: snapshot.tabId,
       page,
@@ -1544,7 +1612,10 @@ const make = Effect.gen(function* () {
     });
     // frameNavigated is cross-document only; a select's handle dies with its document.
     cdp.on("Page.frameNavigated", ({ frame }) => {
-      if (!frame.parentId) for (const viewer of tab.viewers) withdrawSelectMenu(viewer);
+      if (frame.parentId) return;
+      if (tab.filledLogins.origin !== normalizePreviewLoginOrigin(frame.url))
+        tab.filledLogins.origin = null;
+      for (const viewer of tab.viewers) withdrawSelectMenu(viewer);
     });
     page.on("framenavigated", (frame) => {
       const open = tab.fileChooser;
@@ -1561,14 +1632,15 @@ const make = Effect.gen(function* () {
     if (adopted) for (const frame of page.frames()) void recordFrameCopies(tab, frame);
     page.on("requestfailed", (request) => {
       const errorText = request.failure()?.errorText ?? "";
-      pushBounded(tab.networkEntries, {
-        url: ServerBrowserPage.withoutDataPayload(request.url()),
-        method: request.method(),
-        status: null,
-        failed: true,
-        errorText,
-        timestamp: new Date().toISOString(),
-      });
+      if (!tab.filledLogins.origin)
+        pushBounded(tab.networkEntries, {
+          url: hidePasswords(tab, ServerBrowserPage.withoutDataPayload(request.url())),
+          method: request.method(),
+          status: null,
+          failed: true,
+          errorText,
+          timestamp: new Date().toISOString(),
+        });
       if (!isMainNavigation(request)) return;
       // Newer navigations own status; untracked initial popup requests yield to any tracked navigation.
       const generation = navigationGenerations.get(request) ?? 0;
@@ -1600,18 +1672,20 @@ const make = Effect.gen(function* () {
       report(tab, { _tag: "LoadFailed", url, title: "", code, description });
     });
     page.on("response", (response) => {
-      pushBounded(tab.networkEntries, {
-        url: ServerBrowserPage.withoutDataPayload(response.url()),
-        method: response.request().method(),
-        status: response.status(),
-        failed: false,
-        timestamp: new Date().toISOString(),
-      });
+      if (!tab.filledLogins.origin)
+        pushBounded(tab.networkEntries, {
+          url: hidePasswords(tab, ServerBrowserPage.withoutDataPayload(response.url())),
+          method: response.request().method(),
+          status: response.status(),
+          failed: false,
+          timestamp: new Date().toISOString(),
+        });
     });
     page.on("console", (message) => {
+      if (tab.filledLogins.origin) return;
       pushBounded(tab.consoleEntries, {
         level: message.type(),
-        text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
+        text: hidePasswords(tab, ServerBrowserPage.consoleText(message)).slice(0, 2_000),
         timestamp: new Date().toISOString(),
       });
     });
@@ -1624,8 +1698,8 @@ const make = Effect.gen(function* () {
       if (tab.dialog?.type === "auth") void tab.dialog.dismiss().catch(constVoid);
       tab.dialog = {
         type: dialog.type(),
-        message: dialog.message(),
-        defaultValue: dialog.defaultValue(),
+        message: hidePasswords(tab, dialog.message()),
+        defaultValue: hidePasswords(tab, dialog.defaultValue()),
         accept: (input) => dialog.accept(input.promptText),
         dismiss: () => dialog.dismiss(),
       };
@@ -1635,7 +1709,6 @@ const make = Effect.gen(function* () {
     updateFileChooserInterception(tab);
     // Popups become tabs and keep `window.opener`, so sign-in popups can report back.
     page.on("popup", (popup) => void adoptPopup(tab, popup));
-    const key = tabKey(tab.threadId, tab.tabId);
     if (closedPendingTabs.delete(key)) {
       if (desktop) {
         tab.closing = true;
@@ -2051,6 +2124,73 @@ const make = Effect.gen(function* () {
     });
   });
 
+  const loginTab = (input: { threadId: ThreadId; tabId: string }) =>
+    findTab(input.threadId, input.tabId).pipe(
+      Effect.mapError(() => new PreviewFillLoginError({ reason: "tabUnavailable" })),
+    );
+
+  const matchingLogins = Effect.fn("ServerBrowser.matchingLogins")(function* (
+    input: PreviewMatchingLoginsInput,
+    logins: PreviewLogins["Service"],
+  ) {
+    const tab = yield* loginTab(input);
+    if (normalizePreviewLoginOrigin(tab.page.url()) !== input.origin) return [];
+    const saved = yield* logins.list;
+    if (normalizePreviewLoginOrigin(tab.page.url()) !== input.origin) return [];
+    return saved
+      .filter((login) => matchesLoginOrigin(login, input.origin))
+      .map(({ id, label, username, origin }) => ({ id, username, label: label ?? origin }));
+  });
+
+  const fillLogin = Effect.fn("ServerBrowser.fillLogin")(function* (
+    input: PreviewFillLoginInput,
+    logins: PreviewLogins["Service"],
+  ) {
+    const tab = yield* loginTab(input);
+    const result = yield* Effect.tryPromise({
+      try: () =>
+        tab.control.system(async () => {
+          if (tab.dialog) throw new PreviewFillLoginError({ reason: "fillFailed" });
+          const origin = normalizePreviewLoginOrigin(tab.page.url()) ?? "";
+          const saved = await runPromise(Effect.result(logins.readForFill(input.loginId, origin)));
+          if (saved._tag === "Failure") throw saved.failure;
+          const { login, password } = saved.success;
+          const protect = async () => {
+            if (!tab.desktop) return;
+            const cdp = tab.cdp as unknown as {
+              send(
+                method: typeof PREVIEW_PROTECT_LOGIN_CDP_METHOD,
+                params: { origin: string },
+              ): Promise<{ protected: boolean }>;
+            };
+            const result = await cdp.send(PREVIEW_PROTECT_LOGIN_CDP_METHOD, { origin });
+            if (!result.protected) throw new PreviewFillLoginError({ reason: "recording" });
+          };
+          return withCaptureLock(tab, () =>
+            fillLoginForm(tab.cdp, origin, login, password, protect, () => {
+              if (tab.closing || normalizePreviewLoginOrigin(tab.page.url()) !== origin)
+                throw new PreviewFillLoginError({ reason: "originMismatch", origin: login.origin });
+              const filled = tab.filledLogins;
+              filled.releaseLogs ??= protectPlaywrightLogs();
+              filled.passwords.add(password);
+              filled.origin = origin;
+              filledLogins.set(tabKey(tab.threadId, tab.tabId), filled);
+              ServerBrowserPage.invalidateRefs(tab.page);
+            }),
+          );
+        }),
+      catch: (cause) =>
+        typeof cause === "object" &&
+        cause !== null &&
+        "_tag" in cause &&
+        (cause._tag === "PreviewFillLoginError" || cause._tag === "PreviewLoginError")
+          ? (cause as PreviewFillLoginError | PreviewLoginError)
+          : new PreviewFillLoginError({ reason: "fillFailed" }),
+    });
+    yield* logins.markUsed(input.loginId).pipe(Effect.ignore({ log: true }));
+    return result;
+  });
+
   const openingReservations = () =>
     [...pendingTabs.entries()].filter(([key]) => !tabs.has(key)).map(([, pending]) => pending);
   const serverAtTabLimit = () => tabs.size + openingReservations().length >= SERVER_TAB_LIMIT;
@@ -2336,9 +2476,18 @@ const make = Effect.gen(function* () {
     if (tab.crash) return tab.crash;
     if (!tab.page.url().startsWith("chrome-error://")) return undefined;
     // A desktop failure from before CDP attached is superseded by any navigation we observe.
-    if (tab.loadError || !tab.desktop || tab.navigationGeneration > 0) return tab.loadError;
-    const reported = desktopChannel.loadFailure({ threadId: tab.threadId, tabId: tab.tabId });
-    return reported && { ...reported, url: ServerBrowserPage.withoutDataPayload(reported.url) };
+    const failure =
+      tab.loadError ??
+      (tab.desktop && tab.navigationGeneration === 0
+        ? desktopChannel.loadFailure({ threadId: tab.threadId, tabId: tab.tabId })
+        : undefined);
+    return (
+      failure && {
+        ...failure,
+        url: hidePasswords(tab, ServerBrowserPage.withoutDataPayload(failure.url)),
+        description: hidePasswords(tab, failure.description),
+      }
+    );
   };
 
   const assertNavigationSucceeded = (tab: ServerTab) => {
@@ -2387,7 +2536,7 @@ const make = Effect.gen(function* () {
     }
     const url = ServerBrowserPage.withoutDataPayload(tab.page.url());
     const loadError = loadErrorOf(tab);
-    const statusUrl = loadError?.url ?? (url === "about:blank" ? null : url);
+    const statusUrl = loadError?.url ?? (url === "about:blank" ? null : hidePasswords(tab, url));
     const [viewport, title] = await Promise.all([
       // A late measurement still lands in desktopViewport for the next status.
       tab.desktop
@@ -2405,7 +2554,7 @@ const make = Effect.gen(function* () {
       visible: isVisible(tab),
       tabId: tab.tabId,
       url: statusUrl,
-      title,
+      title: title === null ? null : hidePasswords(tab, title),
       loading: tab.loading,
       ...(loadError ? { loadError } : {}),
       control: {
@@ -2427,7 +2576,10 @@ const make = Effect.gen(function* () {
             candidate.page.url() === "about:blank"
               ? null
               : (loadErrorOf(candidate)?.url ??
-                ServerBrowserPage.withoutDataPayload(candidate.page.url())),
+                hidePasswords(
+                  candidate,
+                  ServerBrowserPage.withoutDataPayload(candidate.page.url()),
+                )),
           ...(candidate.openerTabId === undefined ? {} : { openerTabId: candidate.openerTabId }),
           owner: tabOwner(candidate),
           ownedByCaller: candidate.control.agentId === agentSessionId,
@@ -2436,10 +2588,10 @@ const make = Effect.gen(function* () {
         })),
       ...profileStatus(),
       downloads: tab.downloads.map(({ fileName, path, sizeBytes, url, completedAt }) => ({
-        fileName,
-        path,
+        fileName: hidePasswords(tab, fileName),
+        path: hidePasswords(tab, path),
         sizeBytes,
-        url,
+        url: hidePasswords(tab, url),
         completedAt,
       })),
     };
@@ -2518,6 +2670,12 @@ const make = Effect.gen(function* () {
 
   const startRecording = (tab: ServerTab): Promise<Recording> => {
     const started = withCaptureLock(tab, async () => {
+      if (tab.filledLogins.origin) {
+        throw new ServerBrowserPage.ServerBrowserOperationError({
+          tag: "PreviewAutomationExecutionError",
+          message: `This tab holds a filled password, so recording is blocked until it leaves ${tab.filledLogins.origin}.`,
+        });
+      }
       if (tab.recording) return tab.recording;
       const encoder = await contexts.scratchPage();
       let session: CDPSession | null = null;
@@ -2560,6 +2718,7 @@ const make = Effect.gen(function* () {
           void opened
             .send("Page.screencastFrameAck", { sessionId: frame.sessionId })
             .catch(constVoid);
+          if (tab.filledLogins.origin) return;
           const cssWidth = tab.page.viewportSize()?.width ?? frame.metadata.deviceWidth;
           const delivering = framesInFlight.size > 0;
           pendingFrame = [frame.data, cssWidth];
@@ -2660,7 +2819,7 @@ const make = Effect.gen(function* () {
         }
         await Promise.all(recording.framesInFlight);
         // A screencast can miss the last paint when the page goes idle.
-        if (!tab.closing && !tab.dialog) {
+        if (!tab.closing && !tab.dialog && !tab.filledLogins.origin) {
           const finalFrame = await ServerBrowserPage.captureFinalRecordingFrame(
             tab.cdp,
             RECORDING_SCREENCAST.quality,
@@ -2803,7 +2962,10 @@ const make = Effect.gen(function* () {
       (cause: unknown) => {
         event.status = "failed";
         event.completedAt = new Date().toISOString();
-        event.error = cause instanceof Error ? cause.message.split("\n")[0] : String(cause);
+        event.error = hidePasswords(
+          tab,
+          cause instanceof Error ? cause.message.split("\n")[0]! : String(cause),
+        );
         throw cause;
       },
     );
@@ -3041,6 +3203,8 @@ const make = Effect.gen(function* () {
       }
     }
     const tab = await requireTab(request);
+    if (request.operation === "evaluate" && tab.filledLogins.origin)
+      throw passwordBlocked(tab.filledLogins.origin);
     // Closing must unblock an action waiting on a dialog, without queueing behind it.
     if (request.operation === "close") {
       if (tab.control.agentId === null)
@@ -3213,16 +3377,18 @@ const make = Effect.gen(function* () {
       }
       case "snapshot": {
         const snapshotInput = input as PreviewAutomationSnapshotInput | undefined;
-        const rendering = {
-          ...tab,
-          renderScale: tab.desktop ? "display" : RENDER_SCALE,
-          fullScreenshot: snapshotInput?.fullScreenshot,
-        } as const;
-        const snapshot = await withScreencastsPaused(tab, () =>
-          snapshotInput?.pixelsRequired === false
+        const snapshot = await withScreencastsPaused(tab, () => {
+          const rendering = {
+            ...tab,
+            renderScale: tab.desktop ? "display" : RENDER_SCALE,
+            fullScreenshot: snapshotInput?.fullScreenshot,
+            hidePixels: tab.filledLogins.origin !== null,
+            filledPasswords: [...tab.filledLogins.passwords.keys()],
+          } as const;
+          return rendering.hidePixels || snapshotInput?.pixelsRequired === false
             ? ServerBrowserPage.snapshotMetadata(rendering)
-            : ServerBrowserPage.snapshot(rendering),
-        );
+            : ServerBrowserPage.snapshot(rendering);
+        });
         const loadError = loadErrorOf(tab);
         return loadError ? { ...snapshot, url: loadError.url, loadError } : snapshot;
       }
@@ -3241,10 +3407,14 @@ const make = Effect.gen(function* () {
         return recordAction(tab, "hover", () =>
           ServerBrowserPage.hover(tab.page, input as PreviewAutomationHoverInput, pointerFor(tab)),
         );
-      case "select":
-        return recordAction(tab, "select", () =>
+      case "select": {
+        const selected = await recordAction(tab, "select", () =>
           ServerBrowserPage.select(tab.page, input as PreviewAutomationSelectInput),
         );
+        return {
+          selected: selected.selected.map((value) => hidePasswords(tab, value)),
+        };
+      }
       case "drag":
         return recordAction(tab, "drag", () =>
           ServerBrowserPage.drag(tab.page, input as PreviewAutomationDragInput, pointerFor(tab)),
@@ -3270,6 +3440,7 @@ const make = Effect.gen(function* () {
           ServerBrowserPage.scroll(tab.page, input as PreviewAutomationScrollInput),
         );
       case "evaluate":
+        if (tab.filledLogins.origin) throw passwordBlocked(tab.filledLogins.origin);
         return ServerBrowserPage.evaluate(
           tab.cdp,
           input as PreviewAutomationEvaluateInput,
@@ -3294,14 +3465,21 @@ const make = Effect.gen(function* () {
     }).pipe(
       Effect.match({
         onSuccess: (result) => ({ ok: true as const, result }),
-        onFailure: (error) => ({
-          ok: false as const,
-          error: {
-            _tag: error.tag,
-            message: error.message,
-            ...(error.detail === undefined ? {} : { detail: error.detail }),
-          },
-        }),
+        onFailure: (error) => {
+          const tab =
+            request.tabId === undefined
+              ? latestThreadTab(request.threadId, request.agentSessionId)
+              : tabs.get(tabKey(request.threadId, request.tabId));
+          const sensitive = tab?.filledLogins.passwords.size;
+          return {
+            ok: false as const,
+            error: {
+              _tag: error.tag,
+              message: tab ? hidePasswords(tab, error.message) : error.message,
+              ...(error.detail === undefined || sensitive ? {} : { detail: error.detail }),
+            },
+          };
+        },
       }),
       Effect.flatMap((outcome) =>
         broker.respond({
@@ -3324,6 +3502,7 @@ const make = Effect.gen(function* () {
       }
       const key = tabKey(event.threadId, event.tabId);
       const tab = tabs.get(key);
+      if (event.type === "closed" && !tab) forgetFilledLogins(key);
       if (event.type === "closed" && !tab && pendingTabs.has(key)) closedPendingTabs.add(key);
       if (!tab) return;
       if (event.type === "closed") {
@@ -3998,6 +4177,7 @@ const make = Effect.gen(function* () {
   yield* Effect.addFinalizer(() =>
     Effect.promise(async () => {
       await contexts.close();
+      for (const key of filledLogins.keys()) forgetFilledLogins(key);
     }),
   );
 
@@ -4009,6 +4189,8 @@ const make = Effect.gen(function* () {
 
   return ServerBrowser.of({
     attachViewer,
+    fillLogin,
+    matchingLogins,
     clearProfile,
     profileReporter,
     openDownload,

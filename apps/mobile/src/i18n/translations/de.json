@@ -12936,5 +12936,16 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "7361c287db0ea369": "Anmeldedaten ausfüllen",
+  "12d22cb6a68978f9": "Ausgefüllt",
+  "e3bd60cfe65996af": ["Diese Anmeldedaten gelten für ", ["origin"]],
+  "a9a38d85fb97402e": "Auf dieser Seite wurde kein Anmeldeformular gefunden",
+  "448c47282924b87a": "Die Anmeldedaten konnten nicht ausgefüllt werden. Versuche es erneut.",
+  "bff2fb48f265a488": [
+    "Keine gespeicherten Anmeldedaten für ",
+    ["host"],
+    ". Füge Anmeldedaten am Desktop oder im Web hinzu."
+  ],
+  "3995d98f1310e19e": "Beende die Aufnahme, bevor du Anmeldedaten ausfüllst."
 }

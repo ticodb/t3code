@@ -6,6 +6,7 @@ import {
   DesktopPreviewRecordingInputSchema,
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  normalizePreviewLoginOrigin,
 } from "@t3tools/contracts";
 import type {
   DesktopPreviewAnnotationTheme,
@@ -625,6 +626,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   const pointerEventListenersRef = yield* Ref.make<ReadonlySet<PointerEventListener>>(new Set());
   const openLinkListenersRef = yield* Ref.make<ReadonlySet<OpenLinkListener>>(new Set());
   const findResultListenersRef = yield* Ref.make<ReadonlySet<FindResultListener>>(new Set());
+  const protectedLoginOrigins = new WeakMap<Electron.WebContents, string>();
+  const holdsFilledLogin = (wc: Electron.WebContents) => protectedLoginOrigins.has(wc);
   const recordingInputListenersRef = yield* Ref.make<ReadonlySet<RecordingInputListener>>(
     new Set(),
   );
@@ -1296,7 +1299,11 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       if (Option.isSome(next)) yield* emitIfCurrent(tabId, next.value);
     });
     const sync = () => runFork(syncState(true));
-    const syncNavigation = () => runFork(syncState(false, true));
+    const syncNavigation = () => {
+      if (protectedLoginOrigins.get(wc) !== normalizePreviewLoginOrigin(wc.getURL()))
+        protectedLoginOrigins.delete(wc);
+      runFork(syncState(false, true));
+    };
     const syncInPageNavigation = () => runFork(syncState(false));
     const restoreRecordingCursor = () =>
       runFork(
@@ -2637,6 +2644,24 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           debugger: control.debugger,
           cookiesCleared: () => runPromise(browserSession.cookiesCleared(wc.session)),
           annotating: () => Ref.getUnsafe(pickSessionsRef).has(tabId),
+          protectLogin: (origin) =>
+            runPromise(
+              withTabLifecycleLock(
+                tabId,
+                Effect.sync(() => {
+                  if (wc.isDestroyed() || normalizePreviewLoginOrigin(wc.getURL()) !== origin)
+                    throw new Error("The browser tab navigated before filling the login.");
+                  if (
+                    SynchronizedRef.getUnsafe(frameCaptureSessionsRef)
+                      .get(tabId)
+                      ?.consumers.has("recording")
+                  )
+                    return false;
+                  protectedLoginOrigins.set(wc, origin);
+                  return true;
+                }),
+              ),
+            ),
         });
         // CDP cannot recover a failure that happened before it attached.
         const { navStatus } = afterAttach;
@@ -3476,7 +3501,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         callback({});
         return;
       }
-      if (armed.webContents.isDestroyed()) {
+      if (armed.webContents.isDestroyed() || holdsFilledLogin(armed.webContents)) {
         pendingRecording = null;
         callback({});
         return;
@@ -3500,6 +3525,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     return yield* withTabLifecycleLock(
       tabId,
       Effect.gen(function* () {
+        const wc = yield* requireWebContents(tabId);
+        if (holdsFilledLogin(wc))
+          return yield* new PreviewRecordingCaptureUnavailableError({
+            tabId,
+            webContentsId: wc.id,
+          });
         yield* startFrameCapture(tabId, "recording");
         yield* SynchronizedRef.update(frameCaptureSessionsRef, (sessions) =>
           replaceMap(sessions, (copy) => {
@@ -3507,7 +3538,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             if (current) copy.set(tabId, { ...current, recordingInputOptions: options });
           }),
         );
-        const wc = yield* requireWebContents(tabId);
         const requestWebContents = wc.hostWebContents;
         if (requestWebContents === null) {
           return yield* new PreviewMainWindowClosedError({ tabId });

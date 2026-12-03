@@ -3,6 +3,9 @@ import {
   EnvironmentId,
   ProjectId,
   ServerConfig,
+  ThreadId,
+  type PreviewMatchingLogin,
+  type PreviewFillLoginInput,
   type PreviewLogin,
   type PreviewLoginAddInput,
   type PreviewLoginUpdateInput,
@@ -24,6 +27,8 @@ import {
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
 import type { Project } from "../../types";
+
+import { PreviewFillLoginButton } from "../preview/PreviewFillLoginButton";
 
 const environmentId = EnvironmentId.make("browser-settings");
 const config = Schema.decodeSync(ServerConfig)({
@@ -117,6 +122,8 @@ vi.mock(import("../../state/entities"), async (original) => ({
 }));
 
 const loginCommands = vi.hoisted(() => ({
+  matches: vi.fn<() => ReadonlyArray<PreviewMatchingLogin>>(),
+  fill: vi.fn<(input: PreviewFillLoginInput) => { submitted: boolean }>(),
   add: vi.fn<(input: PreviewLoginAddInput) => void>(),
   update: vi.fn<(input: PreviewLoginUpdateInput) => void>(),
 }));
@@ -132,6 +139,12 @@ vi.mock(import("../../state/preview"), async (original) => {
     previewEnvironment: {
       ...actual.previewEnvironment,
       logins: () => logins,
+      matchingLogins: () => Atom.make(AsyncResult.success(loginCommands.matches())),
+      fillLogin: {
+        ...actual.previewEnvironment.fillLogin,
+        permissionAtom: () => allowed,
+        run: (_registry, { input }) => Effect.sync(() => loginCommands.fill(input)),
+      },
       addLogin: {
         ...actual.previewEnvironment.addLogin,
         permissionAtom: () => allowed,
@@ -270,7 +283,7 @@ it("adds, edits and deletes a saved login from Browser settings", async () => {
   await expect
     .element(dialog.getByRole("alert"))
     .toHaveTextContent("Enter a full address like https://app.example.com");
-  await userEvent.fill(website, "HTTPS://APP.Example.com:443/");
+  await userEvent.fill(website, "HTTPS://APP.Example.com:443/sign-in?next=/");
   await userEvent.fill(dialog.getByLabelText("Label (optional)"), "Staging");
   await userEvent.click(dialog.getByRole("checkbox", { name: "Also match subdomains" }));
   await userEvent.click(dialog.getByRole("button", { name: "Show password" }));
@@ -298,4 +311,47 @@ it("adds, edits and deletes a saved login from Browser settings", async () => {
   const confirm = page.getByRole("alertdialog", { name: "Delete login?" });
   await userEvent.click(confirm.getByRole("button", { name: "Delete login" }));
   await expect.element(screen.getByText("No saved logins yet.")).toBeVisible();
+});
+
+it.each([
+  { state: "one match", entries: [{ id: "one", label: "Staging", username: "qa" }] },
+  {
+    state: "several matches",
+    entries: [
+      { id: "one", label: "Staging", username: "qa" },
+      { id: "two", label: "Work", username: "developer" },
+    ],
+  },
+  { state: "no matches", entries: [] },
+])("handles $state in the browser toolbar", async ({ entries }) => {
+  loginCommands.fill.mockReset().mockReturnValue({ submitted: true });
+  loginCommands.matches.mockReset().mockReturnValue(entries);
+  const threadId = ThreadId.make("browser-thread");
+  await using screen = await render(
+    <PreviewFillLoginButton
+      threadRef={{ environmentId, threadId }}
+      tabId="tab"
+      url="https://app.example.com/sign-in?next=/"
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Fill login" }));
+  if (entries.length === 0) {
+    await expect.element(page.getByText("No saved login for app.example.com")).toBeVisible();
+    await userEvent.click(page.getByRole("menuitem", { name: "Add login" }));
+    await expect
+      .element(page.getByRole("dialog").getByLabelText("Website"))
+      .toHaveValue("https://app.example.com");
+    expect(loginCommands.fill).not.toHaveBeenCalled();
+    return;
+  }
+  if (entries.length > 1) {
+    expect(loginCommands.fill).not.toHaveBeenCalled();
+    await userEvent.click(page.getByRole("menuitem", { name: "Work developer" }));
+  }
+  await expect.element(screen.getByRole("status")).toHaveTextContent("Signed in");
+  expect(loginCommands.fill).toHaveBeenCalledExactlyOnceWith({
+    threadId,
+    tabId: "tab",
+    loginId: entries.at(-1)?.id,
+  });
 });

@@ -55,7 +55,7 @@ import {
   resolveDiscoveredServerUrl,
   resolveExternalServerUrl,
 } from "~/browser/browserTargetResolver";
-import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
+import { useServerConfigs, useEnvironmentSupportsServerBrowser } from "~/state/entities";
 import {
   useEnvironment,
   useEnvironmentHttpBaseUrl,
@@ -77,6 +77,7 @@ import { subscribePreviewAction } from "./previewActionBus";
 import { closePreviewSession } from "./closePreviewSession";
 import { openPreviewSession } from "./openPreviewSession";
 import { showPreviewPopup } from "./showPreviewPopup";
+import { PreviewFillLoginButton } from "./PreviewFillLoginButton";
 import { PreviewChromeRow } from "./PreviewChromeRow";
 import { PreviewEmptyState } from "./PreviewEmptyState";
 import { PreviewMoreMenu, type PreviewMoreMenuActions } from "./PreviewMoreMenu";
@@ -241,6 +242,7 @@ export function PreviewView({
   const nativeServerTab = useRendersServerTabNatively(threadRef.environmentId, snapshot);
   const isServerTab = snapshot?.runtime === "server" && !nativeServerTab;
   const serverOwnsRendering = snapshot?.runtime === "server";
+  const supportsLoginFill = useServerConfigs().get(threadRef.environmentId)?.previewLoginFill;
   const serverSurfaceRef = useRef<ServerBrowserHandle | null>(null);
   const serverSurfaceBoxRef = useRef<HTMLDivElement | null>(null);
   const [serverAspectRatioLocked, setServerAspectRatioLocked] = useState(false);
@@ -1010,6 +1012,17 @@ export function PreviewView({
             >
               <span className="truncate">{activeProfileName}</span>
             </SharedTooltipTrigger>
+          ) : null
+        }
+        addressActions={
+          supportsLoginFill && serverOwnsRendering && tabId ? (
+            <PreviewFillLoginButton
+              key={runtimeTabId}
+              threadRef={threadRef}
+              tabId={tabId}
+              url={url}
+              loading={loading}
+            />
           ) : null
         }
         trailingActions={

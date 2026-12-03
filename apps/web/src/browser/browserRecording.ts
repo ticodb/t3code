@@ -435,11 +435,6 @@ const cleanupFailedRecordingStart = async (
 ): Promise<unknown | undefined> => {
   const errors: unknown[] = [];
   try {
-    await bridge.recording.stopScreencast(recording.tabId);
-  } catch (error) {
-    errors.push(error);
-  }
-  try {
     await stopMediaRecorder(recording.recorder);
   } catch (error) {
     errors.push(error);
@@ -450,6 +445,11 @@ const cleanupFailedRecordingStart = async (
     errors.push(error);
   } finally {
     clearActiveRecording(recording);
+  }
+  try {
+    await bridge.recording.stopScreencast(recording.tabId);
+  } catch (error) {
+    errors.push(error);
   }
   if (errors.length === 0) return undefined;
   if (errors.length === 1) return errors[0];
@@ -700,6 +700,21 @@ const finalizeBrowserRecording = async (
     | { readonly _tag: "Failure"; readonly error: unknown };
   try {
     await waitForRecordingStartupToSettle(recording);
+    if (recording.recorder) {
+      try {
+        await stopMediaRecorder(recording.recorder);
+      } catch (cause) {
+        throw new BrowserRecordingOperationError({
+          operation: "stop-media-recorder",
+          tabId,
+          cause,
+        });
+      }
+    }
+    recording.compositor?.dispose();
+    recording.compositor = null;
+    stopMediaStream(recording.stream);
+    recording.stream = null;
     try {
       await bridge.recording.stopScreencast(tabId);
     } catch (cause) {
@@ -712,19 +727,6 @@ const finalizeBrowserRecording = async (
     if (!recording.recorder) {
       result = { _tag: "Success", artifact: null };
     } else {
-      try {
-        await stopMediaRecorder(recording.recorder);
-      } catch (cause) {
-        throw new BrowserRecordingOperationError({
-          operation: "stop-media-recorder",
-          tabId,
-          cause,
-        });
-      }
-      recording.compositor?.dispose();
-      recording.compositor = null;
-      stopMediaStream(recording.stream);
-      recording.stream = null;
       const mimeType =
         recording.recorder.mimeType ||
         recording.chunks.find((chunk) => chunk.type.length > 0)?.type;
@@ -768,6 +770,13 @@ const finalizeBrowserRecording = async (
     cleanupErrors.push(cause);
   } finally {
     clearActiveRecording(recording);
+  }
+  if (result._tag === "Failure") {
+    try {
+      await bridge.recording.stopScreencast(tabId);
+    } catch (cause) {
+      cleanupErrors.push(cause);
+    }
   }
   const cleanupError =
     cleanupErrors.length === 0

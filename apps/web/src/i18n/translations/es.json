@@ -22378,5 +22378,13 @@
   "6a6ccf838b1f00ea": "¿Eliminar las credenciales?",
   "5b15b012bebdbfb2": "No se pudieron eliminar las credenciales. Inténtalo de nuevo.",
   "36606a9fbd6f3eaf": "Eliminar credenciales",
-  "01d38023401f3159": "contraseñas guardadas sitio web credenciales iniciar sesión vista previa"
+  "01d38023401f3159": "contraseñas guardadas sitio web credenciales iniciar sesión vista previa",
+  "7361c287db0ea369": "Rellenar inicio de sesión",
+  "12d22cb6a68978f9": "Campos rellenados",
+  "e3bd60cfe65996af": ["Estas credenciales son para ", ["origin"]],
+  "a9a38d85fb97402e": "No se encontró un formulario de inicio de sesión en esta página",
+  "448c47282924b87a": "No se pudieron rellenar las credenciales. Inténtalo de nuevo.",
+  "8dbb8393a5f8ab16": "Volver a cargar las credenciales guardadas",
+  "e1e4da74d2817e1b": ["No hay credenciales guardadas para ", ["host"]],
+  "3995d98f1310e19e": "Detén la grabación antes de rellenar las credenciales."
 }

@@ -22492,5 +22492,13 @@
   "6a6ccf838b1f00ea": "Supprimer les identifiants ?",
   "5b15b012bebdbfb2": "Impossible de supprimer les identifiants. Réessayez.",
   "36606a9fbd6f3eaf": "Supprimer les identifiants",
-  "01d38023401f3159": "mots de passe enregistrés site web identifiants connexion aperçu"
+  "01d38023401f3159": "mots de passe enregistrés site web identifiants connexion aperçu",
+  "7361c287db0ea369": "Remplir les identifiants",
+  "12d22cb6a68978f9": "Champs remplis",
+  "e3bd60cfe65996af": ["Ces identifiants sont pour ", ["origin"]],
+  "a9a38d85fb97402e": "Aucun formulaire de connexion trouvé sur cette page",
+  "448c47282924b87a": "Impossible de remplir les identifiants. Réessayez.",
+  "8dbb8393a5f8ab16": "Recharger les identifiants enregistrés",
+  "e1e4da74d2817e1b": ["Aucun identifiant enregistré pour ", ["host"]],
+  "3995d98f1310e19e": "Arrêtez l’enregistrement avant de remplir les identifiants."
 }

@@ -12946,5 +12946,16 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "7361c287db0ea369": "Remplir les identifiants",
+  "12d22cb6a68978f9": "Champs remplis",
+  "e3bd60cfe65996af": ["Ces identifiants sont pour ", ["origin"]],
+  "a9a38d85fb97402e": "Aucun formulaire de connexion trouvé sur cette page",
+  "448c47282924b87a": "Impossible de remplir les identifiants. Réessayez.",
+  "bff2fb48f265a488": [
+    "Aucun identifiant enregistré pour ",
+    ["host"],
+    ". Ajoutez des identifiants depuis l’application de bureau ou le web."
+  ],
+  "3995d98f1310e19e": "Arrêtez l’enregistrement avant de remplir les identifiants."
 }

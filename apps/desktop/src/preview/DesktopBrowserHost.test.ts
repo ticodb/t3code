@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - Stands in for an Electron debugger.
 import { describe, expect, it, vi } from "@effect/vitest";
-import { DesktopBrowserEvent } from "@t3tools/contracts";
+import { DesktopBrowserEvent, PREVIEW_PROTECT_LOGIN_CDP_METHOD } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -193,6 +193,45 @@ const watchReplies = (
     yield* Effect.yieldNow;
     return replies;
   });
+
+it.effect("reserves native recording protection before forwarding a saved password", () =>
+  Effect.gen(function* () {
+    const host = yield* DesktopBrowserHost.make;
+    const guest = makeDebuggee();
+    const protectLogin = vi.fn(async (_origin: string) => false);
+    const replies = yield* Queue.unbounded<unknown>();
+    yield* host.events.pipe(
+      Stream.map((line) => decodeEvent(new TextDecoder().decode(line))),
+      Stream.runForEach((event) =>
+        event.type === "cdp" ? Queue.offer(replies, JSON.parse(event.message)) : Effect.void,
+      ),
+      Effect.forkScoped,
+    );
+    yield* Effect.yieldNow;
+    host.attach(key, { ...guest.tab, protectLogin });
+    const origin = "http://localhost";
+    const send = (id: number) =>
+      host.handleCommandLine(
+        encodeJson({
+          type: "cdp",
+          ...key,
+          message: encodeJson({
+            id,
+            method: PREVIEW_PROTECT_LOGIN_CDP_METHOD,
+            params: { origin },
+            sessionId: "t3-preview-page",
+          }),
+        }),
+      );
+    yield* send(1);
+    expect(yield* Queue.take(replies)).toMatchObject({ id: 1, result: { protected: false } });
+    protectLogin.mockResolvedValue(true);
+    yield* send(2);
+    expect(yield* Queue.take(replies)).toMatchObject({ id: 2, result: { protected: true } });
+    expect(protectLogin.mock.calls).toEqual([[origin], [origin]]);
+    expect(guest.methods).not.toContain(PREVIEW_PROTECT_LOGIN_CDP_METHOD);
+  }).pipe(Effect.scoped),
+);
 
 const enableDownloadEvents = (
   host: DesktopBrowserHost.DesktopBrowserHost["Service"],

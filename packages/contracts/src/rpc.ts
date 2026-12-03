@@ -361,6 +361,11 @@ import {
   PreviewSessionSnapshot,
 } from "./preview.ts";
 import {
+  PreviewFillLoginError,
+  PreviewFillLoginInput,
+  PreviewFillLoginResult,
+  PreviewMatchingLogin,
+  PreviewMatchingLoginsInput,
   PreviewLogin,
   PreviewLoginAddInput,
   PreviewLoginError,
@@ -595,6 +600,8 @@ export const WS_METHODS = {
   previewClose: "preview.close",
   previewList: "preview.list",
   previewClearProfile: "preview.clearProfile",
+  previewFillLogin: "preview.fillLogin",
+  previewMatchingLogins: "preview.matchingLogins",
   previewLoginsList: "previewLogins.list",
   previewLoginsAdd: "previewLogins.add",
   previewLoginsUpdate: "previewLogins.update",
@@ -2143,6 +2150,18 @@ const WsPreviewClearProfileRpc = Rpc.make(WS_METHODS.previewClearProfile, {
   error: Schema.Union([PreviewClearProfileError, EnvironmentAuthorizationError]),
 });
 
+const WsPreviewFillLoginRpc = Rpc.make(WS_METHODS.previewFillLogin, {
+  payload: PreviewFillLoginInput,
+  success: PreviewFillLoginResult,
+  error: Schema.Union([PreviewFillLoginError, PreviewLoginError, EnvironmentAuthorizationError]),
+});
+
+const WsPreviewMatchingLoginsRpc = Rpc.make(WS_METHODS.previewMatchingLogins, {
+  payload: PreviewMatchingLoginsInput,
+  success: Schema.Array(PreviewMatchingLogin),
+  error: Schema.Union([PreviewFillLoginError, PreviewLoginError, EnvironmentAuthorizationError]),
+});
+
 const WsPreviewLoginsListRpc = Rpc.make(WS_METHODS.previewLoginsList, {
   payload: Schema.Struct({}),
   success: Schema.Array(PreviewLogin),
@@ -2864,6 +2883,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewCloseRpc,
   WsPreviewListRpc,
   WsPreviewClearProfileRpc,
+  WsPreviewFillLoginRpc,
+  WsPreviewMatchingLoginsRpc,
   WsPreviewLoginsListRpc,
   WsPreviewLoginsAddRpc,
   WsPreviewLoginsUpdateRpc,

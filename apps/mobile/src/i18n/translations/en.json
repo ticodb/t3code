@@ -12687,5 +12687,12 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "7361c287db0ea369": "Fill login",
+  "12d22cb6a68978f9": "Filled",
+  "e3bd60cfe65996af": ["This login is for ", ["origin"]],
+  "a9a38d85fb97402e": "No sign-in form found on this page",
+  "448c47282924b87a": "Could not fill the login. Try again.",
+  "bff2fb48f265a488": ["No saved login for ", ["host"], ". Add logins on desktop or web."],
+  "3995d98f1310e19e": "Stop recording before filling a login."
 }

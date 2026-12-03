@@ -3,6 +3,7 @@ import {
   AuthDiagnosticsReadScope,
   AuthFilesystemReadScope,
   AuthProvidersManageScope,
+  AuthPreviewOperateScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
   DEFAULT_SERVER_SETTINGS,
@@ -210,6 +211,47 @@ it.effect("requires provider management permission before any preview login RPC 
       expect(yield* call.pipe(Effect.flip)).toMatchObject({
         _tag: "EnvironmentAuthorizationError",
         requiredPermission: AuthProvidersManageScope,
+      });
+    }
+  }).pipe(Effect.scoped),
+);
+
+it.effect("allows preview operators to match and fill without permission to manage logins", () =>
+  Effect.gen(function* () {
+    const methods = [WS_METHODS.previewMatchingLogins, WS_METHODS.previewFillLogin] as const;
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof methods)[number]> =>
+          !(methods as ReadonlyArray<string>).includes(tag),
+      ),
+    );
+    const origin = "https://example.com";
+    const id = "7f8b20bd-4e7f-4c15-b5b8-c0a59e028b6c";
+    const tab = { threadId: ThreadId.make("thread"), tabId: "tab" };
+    const handlers = group.toLayer({
+      [WS_METHODS.previewMatchingLogins]: () => Effect.succeed([{ id, username: "developer" }]),
+      [WS_METHODS.previewFillLogin]: () => Effect.succeed({ submitted: true }),
+    });
+    const client = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(Layer.merge(handlers, RpcAuthorization.layer([AuthPreviewOperateScope]))),
+    );
+    expect(yield* client[WS_METHODS.previewMatchingLogins]({ ...tab, origin })).toEqual([
+      { id, username: "developer" },
+    ]);
+    expect(yield* client[WS_METHODS.previewFillLogin]({ ...tab, loginId: id })).toEqual({
+      submitted: true,
+    });
+
+    const viewer = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(Layer.merge(handlers, RpcAuthorization.layer([AuthOrchestrationReadScope]))),
+    );
+    for (const call of [
+      viewer[WS_METHODS.previewMatchingLogins]({ ...tab, origin }).pipe(Effect.flip),
+      viewer[WS_METHODS.previewFillLogin]({ ...tab, loginId: id }).pipe(Effect.flip),
+    ]) {
+      expect(yield* call).toMatchObject({
+        _tag: "EnvironmentAuthorizationError",
+        requiredPermission: AuthPreviewOperateScope,
       });
     }
   }).pipe(Effect.scoped),

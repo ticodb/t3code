@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Serves the Chromium fixture over local HTTP.
+import * as NodeHttp from "node:http";
 import * as NodeEvents from "node:events";
 import * as NodeVM from "node:vm";
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Playwright download mocks perform real file operations outside the Effect runtime.
@@ -15,6 +17,7 @@ import {
   ThreadId,
   type PreviewAutomationLoadError,
   type PreviewAutomationResizeResult,
+  type PreviewAutomationRecordingStatus,
   type PreviewAutomationSnapshot,
   type PreviewAutomationStatus,
   type PreviewViewportSetting,
@@ -31,6 +34,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { chromium, type BrowserContext, type Page } from "playwright-core";
@@ -41,6 +45,8 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Broker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopChannel from "./DesktopBrowserChannel.ts";
 import * as Manager from "./Manager.ts";
+import * as PreviewLoginSecrets from "./PreviewLoginSecrets.ts";
+import * as PreviewLogins from "./PreviewLogins.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
@@ -3089,6 +3095,176 @@ const realSelectPage = (html: string) =>
     const evaluate = (expression: string) => Effect.promise(() => page.evaluate(expression));
     return { page, viewer, click, output, evaluate };
   });
+
+it.live(
+  "fills and submits saved logins, protecting browser tools until the tab leaves the origin",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const secret = "fixture-password-with-punctuation!+$";
+        const password = Redacted.make(secret);
+        const html = `<!doctype html><form>
+        <input name="username" autocomplete="username" value="old user">
+        <input name="password" type="password" value="old password">
+        <button type="submit">Sign in</button>
+      </form><p id="echo"></p><select><option>Echo</option></select>
+      <script>
+        window.received = {};
+        for (const field of document.querySelectorAll("input")) {
+          field.addEventListener("input", () => {
+            window.received[field.name] = field.value;
+            if (field.type === "password") {
+              document.querySelector("#echo").textContent = field.value;
+              document.querySelector("option").value = field.value;
+              console.log(field.value);
+              void fetch("/diagnostic?" + encodeURIComponent(field.value));
+            }
+          });
+        }
+        document.querySelector("form").addEventListener("submit", (event) => {
+          event.preventDefault();
+          window.submitted = Object.fromEntries(new FormData(event.target));
+        });
+      </script>`;
+        const fixture = yield* Effect.acquireRelease(
+          Effect.promise(
+            () =>
+              new Promise<NodeHttp.Server>((resolve) => {
+                const server = NodeHttp.createServer((request, response) => {
+                  const address = server.address();
+                  if (typeof address !== "object" || address === null) return response.end();
+                  response.setHeader("Content-Type", "text/html");
+                  switch (request.url) {
+                    case "/same-frame":
+                      return response.end('<iframe src="/sign-in"></iframe>');
+                    case "/cross-frame":
+                      return response.end(
+                        `<iframe src="http://localhost:${address.port}/sign-in"></iframe>`,
+                      );
+                    case "/no-submit":
+                      return response.end(
+                        html.replace('<button type="submit">Sign in</button>', ""),
+                      );
+                    case "/sign-in":
+                      return response.end(html);
+                    default:
+                      return response.end("<p>Ready</p>");
+                  }
+                });
+                server.listen(0, "127.0.0.1", () => resolve(server));
+              }),
+          ),
+          (fixture) =>
+            Effect.promise(() => new Promise<void>((resolve) => fixture.close(() => resolve()))),
+        );
+        const address = fixture.address();
+        if (typeof address !== "object" || address === null)
+          throw new Error("Expected a TCP address.");
+        const origin = `http://127.0.0.1:${address.port}`;
+        const otherOrigin = `http://localhost:${address.port}`;
+        const chromiumBrowser = yield* Effect.acquireRelease(
+          Effect.promise(() => chromium.launch({ headless: true })),
+          (browser) => Effect.promise(() => browser.close()),
+        );
+        realContextOverride = yield* Effect.promise(() => chromiumBrowser.newContext());
+        const { browser, broker, tabId } = yield* ready;
+        const logins = yield* PreviewLogins.PreviewLogins;
+        const added = yield* logins.add({
+          origin,
+          username: "saved user",
+          password,
+          matchSubdomains: false,
+        });
+        const target = { threadId: testThread.threadId, tabId };
+        const fill = (id = added.id) => browser.fillLogin({ ...target, loginId: id }, logins);
+        const matching = () => browser.matchingLogins({ ...target, origin }, logins);
+        const page = realContextOverride.pages()[0]!;
+        const go = (url: string) => Effect.promise(() => page.goto(url));
+        const evaluate = (expression: string) =>
+          broker.invoke<string>({ scope, tabId, operation: "evaluate", input: { expression } });
+
+        yield* go(`${otherOrigin}/sign-in`);
+        expect(yield* matching()).toEqual([]);
+        expect(yield* fill().pipe(Effect.flip)).toMatchObject({ reason: "originMismatch", origin });
+        yield* go(`${origin}/cross-frame`);
+        expect(yield* fill().pipe(Effect.flip)).toMatchObject({ reason: "noLoginForm" });
+        yield* go(`${origin}/plain`);
+        expect(yield* fill().pipe(Effect.flip)).toMatchObject({ reason: "noLoginForm" });
+        expect((yield* logins.list)[0]?.lastUsedAt).toBeNull();
+
+        yield* go(`${origin}/sign-in`);
+        expect(yield* matching()).toEqual([
+          { id: added.id, username: "saved user", label: origin },
+        ]);
+        expect(yield* fill()).toEqual({ submitted: true });
+        const received = yield* Effect.promise(() =>
+          page.evaluate("[window.received, window.submitted]"),
+        );
+        expect(received).toEqual(
+          Array.from({ length: 2 }, () => ({ username: "saved user", password: secret })),
+        );
+        expect((yield* logins.list)[0]?.lastUsedAt).toEqual(expect.any(String));
+        const blocked = yield* evaluate(
+          "document.querySelector('input[type=password]').value",
+        ).pipe(Effect.flip);
+        expect(blocked.message).toContain(
+          `running page scripts is blocked until it leaves ${origin}`,
+        );
+        const snapshot = yield* broker.invoke<PreviewAutomationSnapshot>({
+          scope,
+          tabId,
+          operation: "snapshot",
+          input: { fullScreenshot: true },
+        });
+        expect(snapshot.visibleText).toContain("••••");
+        expect(snapshot.accessibilityTree).toContain("••••");
+        expect(snapshot.screenshot).not.toHaveProperty("data");
+        expect(JSON.stringify(snapshot)).not.toContain(secret);
+        const act = yield* broker.invoke({
+          scope,
+          tabId,
+          operation: "select",
+          input: { locator: "select", values: ["Echo"] },
+        });
+        expect(act).toEqual({ selected: ["••••"] });
+        const recording = yield* broker
+          .invoke<PreviewAutomationRecordingStatus>({
+            scope,
+            tabId,
+            operation: "recordingStart",
+            input: {},
+          })
+          .pipe(Effect.flip);
+        expect(recording.message).toContain("holds a filled password");
+
+        yield* go(`${origin}/same-frame`);
+        expect(yield* fill()).toEqual({ submitted: true });
+        expect(yield* Effect.promise(() => page.frames()[1]!.evaluate("window.submitted"))).toEqual(
+          {
+            username: "saved user",
+            password: secret,
+          },
+        );
+        yield* go(`${origin}/no-submit`);
+        expect(yield* fill()).toEqual({ submitted: false });
+
+        yield* go(`${otherOrigin}/plain`);
+        expect(yield* evaluate("document.querySelector('p').textContent")).toBe("Ready");
+      }).pipe(
+        Effect.provide(
+          PreviewLogins.layer.pipe(
+            Layer.provide(
+              Layer.succeed(PreviewLoginSecrets.PreviewLoginSecrets, {
+                write: () => Effect.succeed("keychain"),
+                read: () => Effect.succeed(Redacted.make("fixture-password-with-punctuation!+$")),
+                remove: () => Effect.void,
+              }),
+            ),
+          ),
+        ),
+      ),
+    ).pipe(Effect.provide(layer)),
+);
 
 it.live("a click on a native select offers its options to the viewer and takes its choice", () =>
   Effect.scoped(

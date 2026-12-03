@@ -20,6 +20,7 @@ import {
   type PreviewAutomationUploadInput,
   type PreviewAutomationWaitForInput,
 } from "@t3tools/contracts";
+import * as Redacted from "effect/Redacted";
 import { constVoid } from "effect/Function";
 import * as Schema from "effect/Schema";
 import type { CDPSession, ConsoleMessage, Frame, Locator, Page } from "playwright-core";
@@ -462,7 +463,7 @@ const TREE_LINE =
   /^(\s*- '?[^\s"':]+)( "(?:[^"\\]|\\.)*"| \/(?:.*?\/)?)?((?: \[(?:active|checked(?:=mixed)?|disabled|expanded|level=\d+|pressed(?:=mixed)?|selected|ref=(?:f\d+)?e\d+|cursor=pointer|box=-?\d+,-?\d+,\d+,\d+)\])*'?)(:.*)?$/;
 
 /** Preserve roles and attributes so refs work; unquoted /.../ names can make matches cross boundaries. */
-const maskTree = (tree: string, dotted: RegExp) =>
+const maskTree = (tree: string, dotted: RegExp, replacement: string) =>
   tree
     .split("\n")
     .map((line) => {
@@ -472,7 +473,7 @@ const maskTree = (tree: string, dotted: RegExp) =>
       const end = attributes + (node?.[3]?.length ?? 0);
       const kept = (from: number, to: number) => to <= name || (from >= attributes && to <= end);
       return line.replace(dotted, (match: string, offset: number) =>
-        kept(offset, offset + match.length) ? match : MASKED_VALUE,
+        kept(offset, offset + match.length) ? match : replacement,
       );
     })
     .join("\n");
@@ -633,12 +634,16 @@ const shrinkPng = async (cdp: CDPSession, png: string, scale: number) => {
   return result.value as string;
 };
 
+const PREVIEW_LOGIN_MASK = "••••";
+
 type SnapshotInput = {
   readonly page: Page;
   readonly cdp: CDPSession;
   /** Headless pages render at the scale the server set; a desktop page at its display's. */
   readonly renderScale: number | "display";
   readonly fullScreenshot?: boolean | undefined;
+  readonly hidePixels?: boolean;
+  readonly filledPasswords?: ReadonlyArray<Redacted.Redacted<string>>;
   readonly consoleEntries: ReadonlyArray<PreviewAutomationConsoleEntry>;
   readonly networkEntries: ReadonlyArray<PreviewAutomationNetworkEntry>;
   readonly actionTimeline: PreviewAutomationSnapshot["actionTimeline"];
@@ -703,19 +708,21 @@ const capture = async (
     ),
     // A cheap real frame still sizes the screenshot; computing it from metrics drifted from the PNG.
     track("screenshot", () =>
-      metadataOnly
-        ? captureViewport(input.cdp, { format: "jpeg", quality: 10 }).then((data) => ({
-            data,
-            full: undefined,
-          }))
-        : captureViewport(input.cdp, { format: "png" }).then(async (full) =>
-            scale < 1
-              ? {
-                  data: await shrinkPng(input.cdp, full, scale),
-                  full: input.fullScreenshot ? full : undefined,
-                }
-              : { data: full, full: undefined },
-          ),
+      input.hidePixels
+        ? Promise.resolve({ data: "", full: undefined })
+        : metadataOnly
+          ? captureViewport(input.cdp, { format: "jpeg", quality: 10 }).then((data) => ({
+              data,
+              full: undefined,
+            }))
+          : captureViewport(input.cdp, { format: "png" }).then(async (full) =>
+              scale < 1
+                ? {
+                    data: await shrinkPng(input.cdp, full, scale),
+                    full: input.fullScreenshot ? full : undefined,
+                  }
+                : { data: full, full: undefined },
+            ),
     ),
   ]);
   void pageAndScreenshot.catch(constVoid);
@@ -731,7 +738,14 @@ const capture = async (
   // A value that changed meanwhile may be in the tree under neither reading.
   if (after.some((values, i) => values && JSON.stringify(values) !== JSON.stringify(before[i])))
     throw pageChanged();
-  const dotted = dottedPattern(after.flatMap((values) => values ?? []));
+  const dotted = dottedPattern([
+    ...after.flatMap((values) => values ?? []),
+    ...(input.filledPasswords ?? []).flatMap((password) => {
+      const value = Redacted.value(password);
+      return [value, encodeURIComponent(value.toWellFormed())];
+    }),
+  ]);
+  const replacement = input.hidePixels ? PREVIEW_LOGIN_MASK : MASKED_VALUE;
   // Unread frames can expose values only if their content appears in the tree.
   const unread = readers.flatMap((reader, i) => (after[i] ? [] : reader.frames));
   const filled = /^\s*- iframe (?:\[active\] )?\[ref=(\S+?)\].*:$/gm;
@@ -746,11 +760,11 @@ const capture = async (
   }
   const [page, { full, data }] = await pageAndScreenshot;
   if (state.generation !== generation) throw pageChanged();
-  const mask = (text: string) => (dotted ? text.replace(dotted, MASKED_VALUE) : text);
+  const mask = (text: string) => (dotted ? text.replace(dotted, replacement) : text);
   // Redacted before the cut, so a payload crossing it can't leave its start showing, and before
   // masking, which could hide the `data:` scheme behind a password value's dots.
   const redacted = withoutTreeDataPayloads(tree);
-  const accessibilityTree = (dotted ? maskTree(redacted, dotted) : redacted)
+  const accessibilityTree = (dotted ? maskTree(redacted, dotted, replacement) : redacted)
     .slice(0, MAX_VISIBLE_TEXT_LENGTH)
     .replace(/\[ref=((?:f\d+)?e\d+)\]/g, (_match, nativeRef: string) => {
       const ref = `t3-${generation}-${nativeRef}`;
@@ -759,7 +773,8 @@ const capture = async (
     });
   return {
     ...page,
-    url: withoutDataPayload(page.url),
+    url: mask(withoutDataPayload(page.url)),
+    title: mask(page.title),
     // Mask text before truncating so a value crossing the cut cannot leak its prefix.
     visibleText: mask(page.visibleText).slice(0, MAX_VISIBLE_TEXT_LENGTH),
     accessibilityTree,
@@ -767,9 +782,17 @@ const capture = async (
     networkEntries: [...input.networkEntries],
     actionTimeline: [...input.actionTimeline],
     // Reports the size the PNG path would have shrunk to.
-    screenshot: metadataOnly
-      ? scaledSize(jpegSize(data), scale)
-      : { mimeType: "image/png" as const, data, ...pngSize(data) },
+    screenshot: input.hidePixels
+      ? scaledSize(
+          {
+            width: Math.round(viewport.width * renderScale),
+            height: Math.round(viewport.height * renderScale),
+          },
+          scale,
+        )
+      : metadataOnly
+        ? scaledSize(jpegSize(data), scale)
+        : { mimeType: "image/png" as const, data, ...pngSize(data) },
     ...(full !== undefined ? { fullScreenshot: { data: full, ...pngSize(full) } } : {}),
   };
 };

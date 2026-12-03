@@ -47,6 +47,7 @@ interface Props {
   pickActive?: boolean | undefined;
   pickDisabled?: boolean | undefined;
   pickDisabledReason?: string | undefined;
+  addressActions?: ReactNode;
   trailingActions?: ReactNode;
   leadingActions?: ReactNode;
 }
@@ -77,6 +78,7 @@ export function PreviewChromeRow({
   pickActive,
   pickDisabled,
   pickDisabledReason,
+  addressActions,
   trailingActions,
   leadingActions,
 }: Props) {
@@ -223,6 +225,7 @@ export function PreviewChromeRow({
             </InputGroupAddon>
           ) : null}
         </InputGroup>
+        {addressActions}
 
         {onPickElement ? (
           <SharedTooltipTrigger

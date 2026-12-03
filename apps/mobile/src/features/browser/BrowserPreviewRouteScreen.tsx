@@ -16,9 +16,11 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 import { m } from "../../i18n/messages";
 import { useAppForeground } from "../../lib/appState";
 
+import { useEnvironmentServerConfig } from "../../state/entities";
 import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { BrowserFillLoginButton } from "./BrowserFillLoginButton";
 import { BrowserChrome } from "./BrowserBar";
 import { BrowserTabMenu } from "./BrowserTabMenu";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
@@ -86,6 +88,7 @@ function BrowserPreviewScreen({
   const resolveMessage = useMessages();
   const { themeVariables } = useAppearancePreferences();
   const prepared = usePreparedConnection(environmentId);
+  const supportsLoginFill = useEnvironmentServerConfig(environmentId)?.previewLoginFill;
   const httpBaseUrl = Option.isSome(prepared) ? prepared.value.httpBaseUrl : null;
   const focused = useIsFocused();
   const foreground = useAppForeground();
@@ -152,6 +155,14 @@ function BrowserPreviewScreen({
           },
           trailing: (
             <>
+              {supportsLoginFill && tab ? (
+                <BrowserFillLoginButton
+                  threadRef={{ environmentId, threadId }}
+                  tabId={tab.tabId}
+                  url={browserTabUrl(tab)}
+                  loading={tab.navStatus._tag !== "Success"}
+                />
+              ) : null}
               {showPictureInPicture ? (
                 <ControlPill
                   icon={{
