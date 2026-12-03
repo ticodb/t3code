@@ -17313,6 +17313,7 @@
     " will be deleted."
   ],
   "471f9e173197854b": "Connect to an environment that supports saved logins.",
+  "d74251cd40861130": "Import from t3fill",
   "3ab22d7f1ab923e3": "Add login",
   "deba4ad6b6138baf": "This connection lacks permission to manage saved logins.",
   "b1851e8275e85c11": "Could not load saved logins.",
@@ -19728,6 +19729,27 @@
   "a899361f5deb3476": "Any local files",
   "8c92f29a2b29adb5": "Uncommitted changes",
   "deb572d6e83f3818": "Edited tracked files",
+  "d1e37949be64f38d": "Close",
+  "b081ad04d5fadb16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Import ", ["count"], " login"],
+        "other": ["Import ", ["count"], " logins"]
+      }
+    ]
+  ],
+  "4286c7ee9b28dc2d": "Imported",
+  "1390cab991910a7d": "Already saved",
+  "0726e77a857315de": "t3fill import requires a macOS host.",
+  "0f6f01e9f61fdf0b": "This t3fill login has no username.",
+  "db603652c8fa6d97": "Keychain access was denied.",
+  "df21d112d8bcbcdc": "This t3fill password could not be found.",
+  "622e458a0effc392": "Could not read this login from Keychain.",
+  "b238b658e8269139": "Could not save the login. Try again.",
+  "51d67704d118e4d3": "Choose the logins to copy into T3 Code. Your t3fill logins stay where they are.",
+  "b9621f01c48c2820": "Could not import the logins. Try again.",
   "d359c0e820b71a1f": "Traces endpoint",
   "e3c9ceb7fbf1f7e7": "Metrics endpoint",
   "92331a279d905231": "Logs endpoint",
@@ -21370,7 +21392,6 @@
   "d147da2eb1172649": [["label"], " brightness"],
   "acf04563f65f2f57": ["Brightness ", ["value"], "%"],
   "9c015d3d034316cb": "Use arrow keys to adjust the focused value. Hold Shift for larger steps. Use Home and End for the minimum and maximum. Press Tab to move between saturation and brightness.",
-  "d1e37949be64f38d": "Close",
   "38f796092bf8ccab": "Close",
   "01b207e2441ffb52": "Show sidebar",
   "5cf7212ba26f2046": "Resize Sidebar",

@@ -25,6 +25,8 @@ Enter the username and password, and add a label if you want to distinguish acco
 
 Choose **Edit** to change a login. Leave the password field empty to keep the saved password. Choose **Delete** and confirm to remove the login and its password from the environment. On mobile, open **Settings → Environments** and select the environment to see its saved logins.
 
+If your environment runs on a Mac with saved `t3fill` logins, choose **Import from t3fill** under **Settings → Browser → Logins**. Check the website address for each login you want to copy, then select those logins and import them. macOS may ask you to allow Keychain access on the host. Your existing `t3fill` logins stay in place and keep working.
+
 ## Fill a login
 
 Open the website's sign-in page in the built-in browser and select the key beside the address bar. If several logins match, choose the account you want. T3 Code fills the fields and submits the form when it finds a sign-in button. If the page has no submit button, T3 Code leaves the fields filled.

@@ -175,6 +175,8 @@ it.effect("requires provider management permission before any preview login RPC 
       WS_METHODS.previewLoginsAdd,
       WS_METHODS.previewLoginsUpdate,
       WS_METHODS.previewLoginsRemove,
+      WS_METHODS.previewLoginsListT3fill,
+      WS_METHODS.previewLoginsImportT3fill,
     ] as const;
     const group = WsRpcGroup.omit(
       ...[...WsRpcGroup.requests.keys()].filter(
@@ -191,6 +193,8 @@ it.effect("requires provider management permission before any preview login RPC 
             [WS_METHODS.previewLoginsAdd]: failIfCalled,
             [WS_METHODS.previewLoginsUpdate]: failIfCalled,
             [WS_METHODS.previewLoginsRemove]: failIfCalled,
+            [WS_METHODS.previewLoginsListT3fill]: failIfCalled,
+            [WS_METHODS.previewLoginsImportT3fill]: failIfCalled,
           }),
           RpcAuthorization.layer([AuthOrchestrationReadScope, AuthSettingsWriteScope]),
         ),
@@ -207,6 +211,8 @@ it.effect("requires provider management permission before any preview login RPC 
       }),
       client[WS_METHODS.previewLoginsUpdate]({ id }),
       client[WS_METHODS.previewLoginsRemove]({ id }),
+      client[WS_METHODS.previewLoginsListT3fill]({}),
+      client[WS_METHODS.previewLoginsImportT3fill]({ entries: [] }),
     ]) {
       expect(yield* call.pipe(Effect.flip)).toMatchObject({
         _tag: "EnvironmentAuthorizationError",

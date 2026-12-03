@@ -12,10 +12,19 @@ import * as Schema from "effect/Schema";
 import * as ServerConfig from "../config.ts";
 import * as PreviewLogins from "./PreviewLogins.ts";
 import * as PreviewLoginSecrets from "./PreviewLoginSecrets.ts";
+import * as PreviewT3fillKeychain from "./PreviewT3fillKeychain.ts";
 
 const layerDependencies = ServerConfig.layerTest(process.cwd(), {
   prefix: "t3-preview-logins-test-",
-}).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+}).pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      NodeServices.layer,
+      NodeCrypto.layer,
+      Layer.mock(PreviewT3fillKeychain.PreviewT3fillKeychain)({ available: false }),
+    ),
+  ),
+);
 const decodeAddInput = Schema.decodeUnknownEffect(PreviewLoginAddInput);
 
 const input = {

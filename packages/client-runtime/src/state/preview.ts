@@ -11,8 +11,10 @@ import * as Stream from "effect/Stream";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { requestGuarded } from "../rpc/client.ts";
 import {
   createAtomCommandScheduler,
+  createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
@@ -31,12 +33,18 @@ export function createPreviewEnvironmentAtoms<R, E>(
     tag: WS_METHODS.previewLoginsList,
     idleTtlMs: 0,
   });
-  const matchingRevision = Atom.family((_environmentId: EnvironmentId) => Atom.make(0));
+  const loginRevision = Atom.family((_environmentId: EnvironmentId) => Atom.make(0));
+  const t3fillLogins = createEnvironmentQueryAtomFamily(runtime, {
+    label: "environment-data:preview:t3fill-logins",
+    idleTtlMs: 0,
+    refreshTrigger: ({ environmentId }) => loginRevision(environmentId),
+    execute: (input: {}) => requestGuarded(WS_METHODS.previewLoginsListT3fill, input),
+  });
   const matchingLogins = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:preview:matching-logins",
     tag: WS_METHODS.previewMatchingLogins,
     idleTtlMs: 0,
-    refreshTrigger: ({ environmentId }) => matchingRevision(environmentId),
+    refreshTrigger: ({ environmentId }) => loginRevision(environmentId),
   });
   const refreshLogins = (
     { environmentId }: { readonly environmentId: EnvironmentId },
@@ -44,7 +52,7 @@ export function createPreviewEnvironmentAtoms<R, E>(
   ) =>
     Effect.sync(() => {
       registry.refresh(logins({ environmentId, input: {} }));
-      const revision = matchingRevision(environmentId);
+      const revision = loginRevision(environmentId);
       registry.set(revision, registry.get(revision) + 1);
     });
   const htmlPreviewTheme = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
@@ -64,6 +72,7 @@ export function createPreviewEnvironmentAtoms<R, E>(
   };
   return {
     logins,
+    t3fillLogins,
     matchingLogins,
     fillLogin: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:fill-login",
@@ -91,6 +100,11 @@ export function createPreviewEnvironmentAtoms<R, E>(
     removeLogin: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:remove-login",
       tag: WS_METHODS.previewLoginsRemove,
+      onSuccess: refreshLogins,
+    }),
+    importT3fillLogins: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:import-t3fill-logins",
+      tag: WS_METHODS.previewLoginsImportT3fill,
       onSuccess: refreshLogins,
     }),
     htmlPreviewTheme: (ref: ScopedThreadRef | null, theme: HtmlRenderTheme) =>

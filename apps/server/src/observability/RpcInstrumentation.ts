@@ -271,6 +271,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.previewLoginsAdd]: "preview",
   [WS_METHODS.previewLoginsUpdate]: "preview",
   [WS_METHODS.previewLoginsRemove]: "preview",
+  [WS_METHODS.previewLoginsListT3fill]: "preview",
+  [WS_METHODS.previewLoginsImportT3fill]: "preview",
   [WS_METHODS.previewReportProfiles]: "preview",
   [WS_METHODS.previewReportStatus]: "preview",
   [WS_METHODS.subscribePreviewEvents]: "preview",

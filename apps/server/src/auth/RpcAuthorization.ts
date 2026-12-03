@@ -46,6 +46,7 @@ export const RPC_REQUIRED_SCOPES = {
   ...CLIENT_GUARDED_RPC_SCOPES,
   [WS_METHODS.previewMatchingLogins]: AuthPreviewOperateScope,
   [WS_METHODS.previewLoginsList]: AuthProvidersManageScope,
+  [WS_METHODS.previewLoginsListT3fill]: AuthProvidersManageScope,
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,

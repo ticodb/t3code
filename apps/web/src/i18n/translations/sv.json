@@ -17445,6 +17445,7 @@
     " tas bort."
   ],
   "471f9e173197854b": "Anslut till en miljö som har stöd för sparade inloggningar.",
+  "d74251cd40861130": "Importera från t3fill",
   "3ab22d7f1ab923e3": "Lägg till inloggning",
   "deba4ad6b6138baf": "Den här anslutningen saknar behörighet att hantera sparade inloggningar.",
   "b1851e8275e85c11": "Det gick inte att läsa in sparade inloggningar.",
@@ -19880,6 +19881,27 @@
   "a899361f5deb3476": "Alla lokala filer",
   "8c92f29a2b29adb5": "Ej committade ändringar",
   "deb572d6e83f3818": "Redigerade spårade filer",
+  "d1e37949be64f38d": "Stäng",
+  "b081ad04d5fadb16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Importera ", ["count"], " inloggning"],
+        "other": ["Importera ", ["count"], " inloggningar"]
+      }
+    ]
+  ],
+  "4286c7ee9b28dc2d": "Importerad",
+  "1390cab991910a7d": "Redan sparad",
+  "0726e77a857315de": "Import från t3fill kräver en värd med macOS.",
+  "0f6f01e9f61fdf0b": "Den här t3fill-inloggningen saknar användarnamn.",
+  "db603652c8fa6d97": "Åtkomst till nyckelringen nekades.",
+  "df21d112d8bcbcdc": "Lösenordet för den här t3fill-inloggningen hittades inte.",
+  "622e458a0effc392": "Det gick inte att läsa inloggningen från nyckelringen.",
+  "b238b658e8269139": "Det gick inte att spara inloggningen. Försök igen.",
+  "51d67704d118e4d3": "Välj vilka inloggningar du vill kopiera till T3 Code. Dina t3fill-inloggningar finns kvar.",
+  "b9621f01c48c2820": "Det gick inte att importera inloggningarna. Försök igen.",
   "d359c0e820b71a1f": "Slutpunkt för spårningar",
   "e3c9ceb7fbf1f7e7": "Slutpunkt för mätvärden",
   "92331a279d905231": "Slutpunkt för loggar",
@@ -21558,7 +21580,6 @@
   "d147da2eb1172649": ["Ljusstyrka för ", ["label"]],
   "acf04563f65f2f57": ["Ljusstyrka ", ["value"], " %"],
   "9c015d3d034316cb": "Använd piltangenterna för att justera det fokuserade värdet. Håll ned Shift för större steg. Använd Home och End för minsta och högsta värde. Tryck Tab för att växla mellan mättnad och ljusstyrka.",
-  "d1e37949be64f38d": "Stäng",
   "38f796092bf8ccab": "Stäng",
   "01b207e2441ffb52": "Visa sidofältet",
   "5cf7212ba26f2046": "Ändra storlek på sidofältet",

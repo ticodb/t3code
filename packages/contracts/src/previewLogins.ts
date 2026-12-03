@@ -13,6 +13,23 @@ export function normalizePreviewLoginOrigin(value: string): string | null {
   }
 }
 
+export function suggestT3fillLoginOrigin(name: string): string | null {
+  const address = name.trim();
+  const origin = normalizePreviewLoginOrigin(address);
+  if (origin !== null) return origin;
+  if (
+    !/^(?:localhost(?::\d+)?|\[[\da-f:.]+\](?::\d+)?|[^/\\?#@\s]+\.[^/\\?#@\s]*)$/i.test(address)
+  ) {
+    return null;
+  }
+  const guessed = normalizePreviewLoginOrigin(`https://${address}`);
+  if (guessed === null) return null;
+  const { hostname } = new URL(guessed);
+  return /^(?:localhost|\[[\da-f:.]+\]|(?:[a-z\d-]+\.)+[a-z\d-]+\.?)$/i.test(hostname)
+    ? guessed
+    : null;
+}
+
 export const PREVIEW_PROTECT_LOGIN_CDP_METHOD = "T3Preview.protectLogin";
 
 const LoginId = Schema.String.check(Schema.isUUID(4));
@@ -54,6 +71,53 @@ export const PreviewLoginUpdateInput = Schema.Struct({
 export type PreviewLoginUpdateInput = typeof PreviewLoginUpdateInput.Type;
 
 export const PreviewLoginRemoveInput = Schema.Struct({ id: LoginId });
+
+const T3fillLoginIdentity = Schema.Struct({
+  name: Schema.String,
+  username: Schema.String,
+});
+const T3fillLoginEntry = T3fillLoginIdentity.mapFields((fields) => ({
+  ...fields,
+  alreadySaved: Schema.Boolean,
+}));
+export type T3fillLoginEntry = typeof T3fillLoginEntry.Type;
+
+export const T3fillLoginList = Schema.Union([
+  Schema.Struct({ available: Schema.Literal(false) }),
+  Schema.Struct({ available: Schema.Literal(true), entries: Schema.Array(T3fillLoginEntry) }),
+]);
+export type T3fillLoginList = typeof T3fillLoginList.Type;
+
+const T3fillLoginSelection = T3fillLoginIdentity.mapFields((fields) => ({
+  ...fields,
+  origin: Schema.String,
+}));
+export const T3fillLoginImportInput = Schema.Struct({
+  entries: Schema.Array(T3fillLoginSelection),
+});
+export type T3fillLoginImportInput = typeof T3fillLoginImportInput.Type;
+
+const T3fillLoginImportOutcome = Schema.Union([
+  Schema.Struct({ status: Schema.Literal("imported") }),
+  Schema.Struct({ status: Schema.Literal("skipped") }),
+  Schema.Struct({
+    status: Schema.Literal("failed"),
+    reason: Schema.Literals([
+      "unavailable",
+      "invalidOrigin",
+      "invalidUsername",
+      "keychainDenied",
+      "missingPassword",
+      "keychainRead",
+      "saveFailed",
+    ]),
+  }),
+]);
+export type T3fillLoginImportOutcome = typeof T3fillLoginImportOutcome.Type;
+
+// Results are in the same order as the requested entries.
+export const T3fillLoginImportResult = Schema.Array(T3fillLoginImportOutcome);
+export type T3fillLoginImportResult = typeof T3fillLoginImportResult.Type;
 
 const PreviewLoginTab = Schema.Struct({ threadId: ThreadId, tabId: TrimmedNonEmptyString });
 
@@ -155,7 +219,14 @@ export class PreviewLoginError extends Schema.TaggedError<
   PreviewLoginError,
   { readonly brand: unique symbol }
 >()("PreviewLoginError", {
-  reason: Schema.Literals(["invalidOrigin", "missingPassword", "notFound", "metadata", "secret"]),
+  reason: Schema.Literals([
+    "invalidOrigin",
+    "missingPassword",
+    "notFound",
+    "metadata",
+    "secret",
+    "t3fillList",
+  ]),
 }) {
   override get message(): string {
     switch (this.reason) {
@@ -169,6 +240,8 @@ export class PreviewLoginError extends Schema.TaggedError<
         return "Could not access saved logins.";
       case "secret":
         return "Could not access the password store.";
+      case "t3fillList":
+        return "Could not load t3fill logins.";
     }
   }
 }

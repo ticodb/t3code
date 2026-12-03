@@ -2024,6 +2024,7 @@ export const layerWsRpc = (
           secretReferences: true,
           secretRequestReferences: true,
           previewLogins: true,
+          previewT3fillImport: true,
           previewLoginFill: true,
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
@@ -3670,6 +3671,8 @@ export const layerWsRpc = (
         [WS_METHODS.previewLoginsAdd]: (input) => previewLogins.add(input),
         [WS_METHODS.previewLoginsUpdate]: (input) => previewLogins.update(input),
         [WS_METHODS.previewLoginsRemove]: ({ id }) => previewLogins.remove(id),
+        [WS_METHODS.previewLoginsListT3fill]: () => previewLogins.listT3fill(),
+        [WS_METHODS.previewLoginsImportT3fill]: (input) => previewLogins.importT3fill(input),
         [WS_METHODS.previewReportProfiles]: (input) => reportProfiles(input),
         [WS_METHODS.previewReportStatus]: (input) => previewManager.reportStatus(input),
         [WS_METHODS.subscribePreviewEvents]: (_input) => previewManager.events,

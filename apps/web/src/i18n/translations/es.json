@@ -17539,6 +17539,7 @@
     "."
   ],
   "471f9e173197854b": "Conéctate a un entorno que admita credenciales guardadas.",
+  "d74251cd40861130": "Importar desde t3fill",
   "3ab22d7f1ab923e3": "Añadir credenciales",
   "deba4ad6b6138baf": "Esta conexión no tiene permiso para gestionar las credenciales guardadas.",
   "b1851e8275e85c11": "No se pudieron cargar las credenciales guardadas.",
@@ -19965,6 +19966,27 @@
   "a899361f5deb3476": "Cualquier archivo local",
   "8c92f29a2b29adb5": "Cambios sin commit",
   "deb572d6e83f3818": "Archivos con seguimiento editados",
+  "d1e37949be64f38d": "Cerrar",
+  "b081ad04d5fadb16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Importar ", ["count"], " inicio de sesión"],
+        "other": ["Importar ", ["count"], " inicios de sesión"]
+      }
+    ]
+  ],
+  "4286c7ee9b28dc2d": "Importado",
+  "1390cab991910a7d": "Ya está guardado",
+  "0726e77a857315de": "Para importar desde t3fill, el servidor debe ejecutarse en macOS.",
+  "0f6f01e9f61fdf0b": "Este inicio de sesión de t3fill no tiene nombre de usuario.",
+  "db603652c8fa6d97": "Se denegó el acceso al llavero.",
+  "df21d112d8bcbcdc": "No se encontró la contraseña de este inicio de sesión de t3fill.",
+  "622e458a0effc392": "No se pudo leer este inicio de sesión del llavero.",
+  "b238b658e8269139": "No se pudo guardar el inicio de sesión. Inténtalo de nuevo.",
+  "51d67704d118e4d3": "Elige los inicios de sesión que quieras copiar a T3 Code. Tus inicios de sesión de t3fill seguirán en su sitio.",
+  "b9621f01c48c2820": "No se pudieron importar los inicios de sesión. Inténtalo de nuevo.",
   "d359c0e820b71a1f": "Endpoint de trazas",
   "e3c9ceb7fbf1f7e7": "Endpoint de métricas",
   "92331a279d905231": "Endpoint de registros",
@@ -21650,7 +21672,6 @@
   "d147da2eb1172649": ["Brillo de ", ["label"]],
   "acf04563f65f2f57": ["Brillo ", ["value"], "%"],
   "9c015d3d034316cb": "Usa las flechas para ajustar el valor enfocado. Mantén Shift para pasos más grandes. Usa Inicio y Fin para el mínimo y el máximo. Pulsa Tab para pasar entre saturación y brillo.",
-  "d1e37949be64f38d": "Cerrar",
   "38f796092bf8ccab": "Cerrar",
   "01b207e2441ffb52": "Mostrar barra lateral",
   "5cf7212ba26f2046": "Cambiar el tamaño de la barra lateral",

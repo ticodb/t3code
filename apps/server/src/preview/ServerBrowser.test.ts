@@ -48,6 +48,7 @@ import * as Manager from "./Manager.ts";
 import * as PreviewLoginSecrets from "./PreviewLoginSecrets.ts";
 import * as PreviewLogins from "./PreviewLogins.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
+import * as PreviewT3fillKeychain from "./PreviewT3fillKeychain.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import { SessionControl } from "./SessionControl.ts";
@@ -3262,13 +3263,14 @@ it.live(
       }).pipe(
         Effect.provide(
           PreviewLogins.layer.pipe(
-            Layer.provide(
+            Layer.provide([
               Layer.succeed(PreviewLoginSecrets.PreviewLoginSecrets, {
                 write: () => Effect.succeed("keychain"),
                 read: () => Effect.succeed(Redacted.make("fixture-password-with-punctuation!+$")),
                 remove: () => Effect.void,
               }),
-            ),
+              Layer.mock(PreviewT3fillKeychain.PreviewT3fillKeychain)({ available: false }),
+            ]),
           ),
         ),
       ),

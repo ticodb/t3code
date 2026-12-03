@@ -374,6 +374,9 @@ import {
   PreviewLoginError,
   PreviewLoginRemoveInput,
   PreviewLoginUpdateInput,
+  T3fillLoginImportInput,
+  T3fillLoginImportResult,
+  T3fillLoginList,
 } from "./previewLogins.ts";
 import {
   DeviceActionInput,
@@ -614,6 +617,8 @@ export const WS_METHODS = {
   previewLoginsAdd: "previewLogins.add",
   previewLoginsUpdate: "previewLogins.update",
   previewLoginsRemove: "previewLogins.remove",
+  previewLoginsListT3fill: "previewLogins.listT3fill",
+  previewLoginsImportT3fill: "previewLogins.importT3fill",
   previewReportProfiles: "preview.reportProfiles",
   previewReportStatus: "preview.reportStatus",
   previewStopLocalServer: "preview.stopLocalServer",
@@ -2225,6 +2230,18 @@ const WsPreviewLoginsRemoveRpc = Rpc.make(WS_METHODS.previewLoginsRemove, {
   error: Schema.Union([PreviewLoginError, EnvironmentAuthorizationError]),
 });
 
+const WsPreviewLoginsListT3fillRpc = Rpc.make(WS_METHODS.previewLoginsListT3fill, {
+  payload: Schema.Struct({}),
+  success: T3fillLoginList,
+  error: Schema.Union([PreviewLoginError, EnvironmentAuthorizationError]),
+});
+
+const WsPreviewLoginsImportT3fillRpc = Rpc.make(WS_METHODS.previewLoginsImportT3fill, {
+  payload: T3fillLoginImportInput,
+  success: T3fillLoginImportResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsPreviewReportProfilesRpc = Rpc.make(WS_METHODS.previewReportProfiles, {
   payload: PreviewReportProfilesInput,
   error: EnvironmentAuthorizationError,
@@ -2933,6 +2950,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewLoginsAddRpc,
   WsPreviewLoginsUpdateRpc,
   WsPreviewLoginsRemoveRpc,
+  WsPreviewLoginsListT3fillRpc,
+  WsPreviewLoginsImportT3fillRpc,
   WsPreviewReportProfilesRpc,
   WsPreviewReportStatusRpc,
   WsSubscribePreviewEventsRpc,

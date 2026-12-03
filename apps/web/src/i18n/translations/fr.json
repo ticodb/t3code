@@ -17629,6 +17629,7 @@
     " seront supprimés."
   ],
   "471f9e173197854b": "Connectez-vous à un environnement qui prend en charge les identifiants enregistrés.",
+  "d74251cd40861130": "Importer depuis t3fill",
   "3ab22d7f1ab923e3": "Ajouter des identifiants",
   "deba4ad6b6138baf": "Cette connexion ne permet pas de gérer les identifiants enregistrés.",
   "b1851e8275e85c11": "Impossible de charger les identifiants enregistrés.",
@@ -20073,6 +20074,28 @@
   "a899361f5deb3476": "Tous les fichiers locaux",
   "8c92f29a2b29adb5": "Modifications non commitées",
   "deb572d6e83f3818": "Fichiers suivis modifiés",
+  "d1e37949be64f38d": "Fermer",
+  "b081ad04d5fadb16": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Importer ", ["count"], " identifiants"],
+        "one": ["Importer ", ["count"], " identifiant"],
+        "other": ["Importer ", ["count"], " identifiants"]
+      }
+    ]
+  ],
+  "4286c7ee9b28dc2d": "Importé",
+  "1390cab991910a7d": "Déjà enregistré",
+  "0726e77a857315de": "L’importation depuis t3fill nécessite un hôte macOS.",
+  "0f6f01e9f61fdf0b": "Cet identifiant t3fill n’a pas de nom d’utilisateur.",
+  "db603652c8fa6d97": "L’accès au trousseau a été refusé.",
+  "df21d112d8bcbcdc": "Le mot de passe de cet identifiant t3fill est introuvable.",
+  "622e458a0effc392": "Impossible de lire cet identifiant dans le trousseau.",
+  "b238b658e8269139": "Impossible d’enregistrer l’identifiant. Réessayez.",
+  "51d67704d118e4d3": "Choisissez les identifiants à copier dans T3 Code. Vos identifiants t3fill restent en place.",
+  "b9621f01c48c2820": "Impossible d’importer les identifiants. Réessayez.",
   "d359c0e820b71a1f": "Point de terminaison des traces",
   "e3c9ceb7fbf1f7e7": "Point de terminaison des métriques",
   "92331a279d905231": "Point de terminaison des journaux",
@@ -21776,7 +21799,6 @@
   "d147da2eb1172649": ["Luminosité de ", ["label"]],
   "acf04563f65f2f57": ["Luminosité ", ["value"], " %"],
   "9c015d3d034316cb": "Utilisez les flèches pour ajuster la valeur active. Maintenez Shift pour des pas plus grands. Utilisez Home et End pour le minimum et le maximum. Appuyez sur Tab pour passer de la saturation à la luminosité.",
-  "d1e37949be64f38d": "Fermer",
   "38f796092bf8ccab": "Fermer",
   "01b207e2441ffb52": "Afficher la barre latérale",
   "5cf7212ba26f2046": "Redimensionner la barre latérale",

@@ -4,6 +4,7 @@ import {
   normalizePreviewLoginOrigin,
   type EnvironmentId,
   type PreviewLogin,
+  type T3fillLoginEntry,
 } from "@t3tools/contracts";
 import * as Redacted from "effect/Redacted";
 import { AsyncResult } from "effect/reactivity";
@@ -40,6 +41,7 @@ import { Label } from "../ui/label";
 import { Spinner } from "../ui/spinner";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { T3fillImportDialog } from "./T3fillImportDialog";
 
 export function PreviewLoginsSettings() {
   const gt = useGT();
@@ -56,6 +58,7 @@ export function PreviewLoginsSettings() {
     <EnvironmentLoginsSettings
       key={environment.environmentId}
       environmentId={environment.environmentId}
+      supportsT3fillImport={environment.serverConfig?.previewT3fillImport === true}
       sectionId={index === 0 ? "browser-logins" : undefined}
       title={
         environments.length === 1 ? gt`Logins` : gt`Logins on ${{ environment: environment.label }}`
@@ -66,15 +69,18 @@ export function PreviewLoginsSettings() {
 
 type LoginAction =
   | { readonly kind: "add" }
-  | { readonly kind: "edit" | "remove"; readonly login: PreviewLogin };
+  | { readonly kind: "edit" | "remove"; readonly login: PreviewLogin }
+  | { readonly kind: "import"; readonly entries: ReadonlyArray<T3fillLoginEntry> };
 
 function EnvironmentLoginsSettings({
   environmentId,
   sectionId,
+  supportsT3fillImport,
   title,
 }: {
   readonly environmentId: EnvironmentId;
   readonly sectionId?: string | undefined;
+  readonly supportsT3fillImport: boolean;
   readonly title: string;
 }) {
   const gt = useGT();
@@ -83,9 +89,18 @@ function EnvironmentLoginsSettings({
   const canAdd = useAtomValue(previewEnvironment.addLogin.permissionAtom(environmentId));
   const canEdit = useAtomValue(previewEnvironment.updateLogin.permissionAtom(environmentId));
   const canRemove = useAtomValue(previewEnvironment.removeLogin.permissionAtom(environmentId));
+  const canImport = useAtomValue(
+    previewEnvironment.importT3fillLogins.permissionAtom(environmentId),
+  );
   const logins = useEnvironmentQuery(
     canRead ? previewEnvironment.logins({ environmentId, input: {} }) : null,
   );
+  const t3fill = useEnvironmentQuery(
+    canRead && supportsT3fillImport
+      ? previewEnvironment.t3fillLogins({ environmentId, input: {} })
+      : null,
+  );
+  const t3fillEntries = t3fill.data?.available ? t3fill.data.entries : [];
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
 
   return (
@@ -93,14 +108,25 @@ function EnvironmentLoginsSettings({
       id={sectionId}
       title={title}
       headerAction={
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!canAdd}
-          onClick={() => setAction({ kind: "add" })}
-        >
-          <T>Add login</T>
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {canImport && t3fillEntries.length > 0 ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAction({ kind: "import", entries: t3fillEntries })}
+            >
+              <T>Import from t3fill</T>
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canAdd}
+            onClick={() => setAction({ kind: "add" })}
+          >
+            <T>Add login</T>
+          </Button>
+        </div>
       }
     >
       {!canRead ? (
@@ -166,7 +192,14 @@ function EnvironmentLoginsSettings({
           />
         ))
       )}
-      {action?.kind === "remove" ? (
+      {action?.kind === "import" ? (
+        <T3fillImportDialog
+          environmentId={environmentId}
+          entries={action.entries}
+          allowed={canImport}
+          onClose={() => setAction(null)}
+        />
+      ) : action?.kind === "remove" ? (
         <DeleteLoginDialog
           environmentId={environmentId}
           login={action.login}

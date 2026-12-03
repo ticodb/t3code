@@ -17614,6 +17614,7 @@
     " werden gelöscht."
   ],
   "471f9e173197854b": "Verbinde dich mit einer Umgebung, die gespeicherte Anmeldedaten unterstützt.",
+  "d74251cd40861130": "Aus t3fill importieren",
   "3ab22d7f1ab923e3": "Anmeldedaten hinzufügen",
   "deba4ad6b6138baf": "Diese Verbindung darf keine gespeicherten Anmeldedaten verwalten.",
   "b1851e8275e85c11": "Gespeicherte Anmeldedaten konnten nicht geladen werden.",
@@ -20039,6 +20040,27 @@
   "a899361f5deb3476": "Beliebige lokale Dateien",
   "8c92f29a2b29adb5": "Nicht committete Änderungen",
   "deb572d6e83f3818": "Bearbeitete versionierte Dateien",
+  "d1e37949be64f38d": "Schließen",
+  "b081ad04d5fadb16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Anmeldung importieren"],
+        "other": [["count"], " Anmeldungen importieren"]
+      }
+    ]
+  ],
+  "4286c7ee9b28dc2d": "Importiert",
+  "1390cab991910a7d": "Bereits gespeichert",
+  "0726e77a857315de": "Der Import aus t3fill erfordert einen macOS-Host.",
+  "0f6f01e9f61fdf0b": "Für diese t3fill-Anmeldung fehlt der Benutzername.",
+  "db603652c8fa6d97": "Der Zugriff auf den Schlüsselbund wurde verweigert.",
+  "df21d112d8bcbcdc": "Das Passwort für diese t3fill-Anmeldung wurde nicht gefunden.",
+  "622e458a0effc392": "Diese Anmeldung konnte nicht aus dem Schlüsselbund gelesen werden.",
+  "b238b658e8269139": "Die Anmeldung konnte nicht gespeichert werden. Versuche es erneut.",
+  "51d67704d118e4d3": "Wähle aus, welche Anmeldungen du nach T3 Code kopieren möchtest. Deine t3fill-Anmeldungen bleiben erhalten.",
+  "b9621f01c48c2820": "Die Anmeldungen konnten nicht importiert werden. Versuche es erneut.",
   "d359c0e820b71a1f": "Traces-Endpunkt",
   "e3c9ceb7fbf1f7e7": "Metriken-Endpunkt",
   "92331a279d905231": "Logs-Endpunkt",
@@ -21746,7 +21768,6 @@
   "d147da2eb1172649": ["Helligkeit von ", ["label"]],
   "acf04563f65f2f57": ["Helligkeit ", ["value"], " %"],
   "9c015d3d034316cb": "Verwende die Pfeiltasten, um den fokussierten Wert anzupassen. Halte Shift für größere Schritte. Pos1 und Ende setzen Minimum und Maximum. Mit Tab wechselst du zwischen Sättigung und Helligkeit.",
-  "d1e37949be64f38d": "Schließen",
   "38f796092bf8ccab": "Schließen",
   "01b207e2441ffb52": "Seitenleiste einblenden",
   "5cf7212ba26f2046": "Seitenleiste skalieren",

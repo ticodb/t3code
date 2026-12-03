@@ -17570,6 +17570,7 @@
     " serão excluídas."
   ],
   "471f9e173197854b": "Conecte-se a um ambiente que ofereça suporte a credenciais salvas.",
+  "d74251cd40861130": "Importar do t3fill",
   "3ab22d7f1ab923e3": "Adicionar credenciais",
   "deba4ad6b6138baf": "Esta conexão não tem permissão para gerenciar credenciais salvas.",
   "b1851e8275e85c11": "Não foi possível carregar as credenciais salvas.",
@@ -19992,6 +19993,28 @@
   "a899361f5deb3476": "Quaisquer arquivos locais",
   "8c92f29a2b29adb5": "Alterações sem commit",
   "deb572d6e83f3818": "Arquivos rastreados editados",
+  "d1e37949be64f38d": "Fechar",
+  "b081ad04d5fadb16": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Importar ", ["count"], " logins"],
+        "one": ["Importar ", ["count"], " login"],
+        "other": ["Importar ", ["count"], " logins"]
+      }
+    ]
+  ],
+  "4286c7ee9b28dc2d": "Importado",
+  "1390cab991910a7d": "Já salvo",
+  "0726e77a857315de": "Para importar do t3fill, o host precisa executar o macOS.",
+  "0f6f01e9f61fdf0b": "Este login do t3fill não tem nome de usuário.",
+  "db603652c8fa6d97": "O acesso às Chaves foi negado.",
+  "df21d112d8bcbcdc": "Não foi possível encontrar a senha deste login do t3fill.",
+  "622e458a0effc392": "Não foi possível ler este login nas Chaves.",
+  "b238b658e8269139": "Não foi possível salvar o login. Tente novamente.",
+  "51d67704d118e4d3": "Escolha os logins que deseja copiar para o T3 Code. Seus logins do t3fill continuarão onde estão.",
+  "b9621f01c48c2820": "Não foi possível importar os logins. Tente novamente.",
   "d359c0e820b71a1f": "Endpoint de traces",
   "e3c9ceb7fbf1f7e7": "Endpoint de métricas",
   "92331a279d905231": "Endpoint de logs",
@@ -21674,7 +21697,6 @@
   "d147da2eb1172649": ["Brilho de ", ["label"]],
   "acf04563f65f2f57": ["Brilho ", ["value"], "%"],
   "9c015d3d034316cb": "Use as setas para ajustar o valor em foco. Segure Shift para passos maiores. Use Home e End para o mínimo e o máximo. Pressione Tab para alternar entre saturação e brilho.",
-  "d1e37949be64f38d": "Fechar",
   "38f796092bf8ccab": "Fechar",
   "01b207e2441ffb52": "Mostrar barra lateral",
   "5cf7212ba26f2046": "Redimensionar barra lateral",
