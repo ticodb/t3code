@@ -1,6 +1,4 @@
 {
-  "f6f27d2ebdf5cb5a": "Question cards",
-  "79496c718c2d20fc": "Agents ask what they need from you as cards you answer by clicking. When off, they ask in plain text.",
   "58340a699c9ec941": "Side chat",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread on ", ["machine"]],
@@ -2783,6 +2781,7 @@
   "d3136d981487784d": "Your DNS or firewall may be blocking T3 Connect. Try another network, such as a different Wi-Fi or mobile data.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
+  "31a327baa2162c67": "Reopening questions is unavailable on this environment.",
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Enter the full owner/repository name.",
@@ -3198,6 +3197,34 @@
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
   "16fdda75ed209332": "The environment has no session.",
   "73697a9ce78c8797": "The source environment is not connected.",
+  "8a8dcbd4db7b9024": ["Card ", ["n"]],
+  "262ad34f88759a4d": ["Question ", ["n"], " of ", ["total"]],
+  "8add4081e25298b3": "Answered",
+  "3621b68bdaed7854": "Skipped",
+  "21fed156edf56502": "Open",
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " question"],
+        "other": [["n"], " questions"]
+      }
+    ]
+  ],
+  "6da5b998d4b9c78d": "Answer to send",
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Send ", ["n"], " answer"],
+        "other": ["Send ", ["n"], " answers"]
+      }
+    ]
+  ],
+  "54675aea857ac955": [["card"], ": answer every question to send it"],
+  "4da1c3182f0243aa": ["Sends ", ["n"], " messages, one per card"],
   "a4737907fab5726a": "The folder for threads without a project has not reached this device yet. Try again.",
   "6a34c0d17c259cc9": "No project",
   "c4b7304c1507325a": [
@@ -5331,6 +5358,16 @@
       }
     ]
   ],
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Dismissed ", ["count"], " question"],
+        "other": ["Dismissed ", ["count"], " questions"]
+      }
+    ]
+  ],
   "49b406b255637447": "Preview limited to files under 50 MB.",
   "ad271893f311ae30": "This archive contains more than 2,048 entries.",
   "81cddad25a0e45f4": "An archive path is too long to preview.",
@@ -5653,6 +5690,7 @@
   "c77fb2068a5a56ec": "Providers",
   "bc8eac5a8919c85d": "Maintenance",
   "09c824c2dfe2fb8c": "Notifications",
+  "5fe9c8f3a4175a57": "Roles",
   "b9048fe222bb7936": "About",
   "92d06a062c5b5236": "Add Environment",
   "816a5b426cba009e": "Archive",
@@ -7598,6 +7636,7 @@
   "e5303c69b96c06dc": "Review changes",
   "d06b4f34bb41ab30": "Copy PR link or thread",
   "ee6c5844f9bfa854": "Share with guest",
+  "37217296b2d03faf": "Move to project…",
   "338147cdb95ab166": "Continue on another machine",
   "4e5476e3ca5fb3ab": ["New thread · ", ["environment"]],
   "f101ed3586e8039c": "Close command palette",
@@ -7640,6 +7679,7 @@
   "b7dc7d87177ab427": "The project was created but has not reached this device yet. It will appear in the project list once the connection catches up.",
   "f547f83be0bbe900": "Created without a first commit",
   "9311d191093f2b50": ["Could not create the ", ["provider"], " repository"],
+  "3b89afbe41e33667": "Folder path",
   "ea5758af01cd62b9": "Start or reconnect an environment before adding a project.",
   "e0d8f72e5eb2c0a9": [["provider"], " repository"],
   "50202720d8a9c7b6": "Clone from a remote URL",
@@ -7663,6 +7703,9 @@
   "47d6ff1f1ce9259b": "Create project",
   "773b27e0db18f18e": "Add existing project",
   "ba013365eeb16a3c": "Open a folder or clone a repository",
+  "a2b6a9bf7a33afb7": "Change project folder",
+  "e7bd97e7e42f893c": "Choose a workspace folder",
+  "39db243430e8a76e": "Use folder",
   "a0f6a0dbc5d114e1": "A message is still waiting to send from this device. Send or discard it first.",
   "36ece9a6a959f73c": "Could not start the clone.",
   "314c0ce228e82d6e": "Clone destination",
@@ -9268,6 +9311,10 @@
   "785d723afe13e35d": "Check for updates",
   "a6fb12d3c1a0859c": "Retry update",
   "72dea87608e4858d": ["Update to ", ["version"]],
+  "627cb15ba38afc2b": "Logins",
+  "617063b5546dae28": "Could not load saved logins.",
+  "d18d085ee287b5c4": "Loading logins",
+  "695024bd161907ef": "No logins yet. Add them on desktop or web",
   "b752d257b98e76e8": "Git repository",
   "bf3283f05a785a2d": "Folder",
   "e9e59cea46148bff": "Missing",
@@ -9574,6 +9621,11 @@
     },
     " on the sign-in page."
   ],
+  "91f782c6268111ee": "PM",
+  "3ce0179b0a9e5c69": "No providers available",
+  "1a4a8e845b1c3a17": "Select a project with a checkout on a connected environment.",
+  "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
+  "cab169cc97af2bf8": "Edit roles on desktop or web.",
   "b10ae6065e6c2f3f": "Unavailable on this platform",
   "776b57ff6b80a04d": "Search settings",
   "851798a4c85015c2": "Checking",
@@ -9747,14 +9799,25 @@
   "edb858c509e59378": "Finished paragraphs",
   "4049cded13bd35e9": "Show each paragraph or code block as it completes.",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "1a4a8e845b1c3a17": "Select a project with a checkout on a connected environment.",
-  "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
+  "254a0df29d26ca17": "Mixed",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " role"],
+        "other": [["count"], " roles"]
+      }
+    ]
+  ],
   "8a0d63098b57730b": "Default workspace",
   "87116d3aa4641da2": "Default permissions",
   "6e01051c277edcf0": "Response streaming",
   "080216bcb7953282": "Preview browser",
   "cc274ca68179cb42": "Agent browser access",
   "f10b70ce3d236ea6": "Allow agents to use the in-app preview browser.",
+  "f6f27d2ebdf5cb5a": "Question cards",
+  "79496c718c2d20fc": "Agents ask what they need from you as cards you answer by clicking. When off, they ask in plain text.",
   "b6bcd5a674924f68": "Pull requests",
   "e2c145d54ad3df58": "Remove agent credits when merging",
   "a3fb8ed4e97fd182": "Remove recognized agent credits from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.",
@@ -10168,6 +10231,7 @@
   "fd51645cde0e6cce": "working section",
   "f5de81fe9637381f": "new threads",
   "5622387b1ada1068": "last project",
+  "c0eaf0b8b284c44e": "roles",
   "c51b91f33e09ec5c": "default workspace",
   "732ee0e54c1a3a7a": "default permissions",
   "5b391681a87cebb2": "access",
@@ -10307,6 +10371,7 @@
   "a931b140eb11a189": "Exited",
   "3dd825618f648e2b": "Error",
   "d541200967925ba0": "Not started",
+  "85f940b320ac55cf": "Ask as questions",
   "d8253f319a36de54": "ChatGPT token sharing is active",
   "38686ba99bc82e59": "ChatGPT sharing is on",
   "7aa72bb35c3ece19": "Eligible usage uses your ChatGPT plan. Credit settings and limits are managed in ChatGPT.",
@@ -10724,6 +10789,10 @@
     ]
   ],
   "14e81fc5c0d311d9": "Collapse user input",
+  "91a8423785716104": "All questions",
+  "b81daff902d87761": "Previous question",
+  "5df4ae7aee07f400": "Next question",
+  "d433f36c4e38f6b9": "Dismiss all",
   "3e6dabf84db3ba18": "Submit answers",
   "fab1b6c87b210073": "Dismiss without answering",
   "4a498d0b15b91d52": "User input needed",
@@ -10862,6 +10931,7 @@
   "9c285087ff3b7120": "Edit task",
   "2269639b96d04225": "Could not start task",
   "63163a401eaea6cc": "Your prompt was kept in the project draft.",
+  "68e0659cf15860dd": "Could not send message",
   "ad38faa02e661207": "Turn stopped; the agent is still shutting down",
   "2340ea100bf80a50": "Turn stopped; the agent process kept running",
   "411fb2e2b165a38c": [
@@ -10907,6 +10977,7 @@
   "2d70e3b344c65591": "The conversation couldn't be displayed",
   "84f4cf2931251360": "Send feedback to decline this request",
   "071b8c1c6ac06f60": "Send a message to decline and redirect the agent",
+  "4cf9f622f256004d": "Workspace folder missing",
   "3931dd33281646aa": "Starting the task…",
   "1e4799a24780496c": "Copy prompt link",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
@@ -11265,6 +11336,16 @@
   ],
   "ad759f5617a56aad": "Its thread is not available yet",
   "2a61b633ec5035a5": "No agents yet",
+  "16b4c53c12aac779": "Choose folder",
+  "73ec94623d406aa9": "Continue without project",
+  "82bae19370780d87": "Check again",
+  "498701a5b08b60f0": "Move thread to project",
+  "fcd156036dc2d6e9": "Could not change the workspace.",
+  "6984eaf8ef935d1e": "Move thread",
+  "0ee67c40e79362f8": "Workspace folder missing",
+  "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
+  "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
+  "6837963e9a802a65": "Current folder",
   "d78f456d2f703d4b": ["Resumes ", ["date"], "."],
   "d9bd02973d2041d5": ["Reset ", ["date"], "."],
   "08dda9f2f412fd4b": ["Resets ", ["date"], "."],
@@ -11482,6 +11563,7 @@
   "3c857a9759c68dc6": "Regenerating…",
   "a63790d180d14271": "Regenerate title",
   "dcdf040dcbb09692": "Retry workspace preparation",
+  "9f25feb90583ab95": "Reopen",
   "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
   "1879b8ed43369156": "Usage limit reached.",
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
@@ -11513,6 +11595,7 @@
       }
     ]
   ],
+  "185833e2b8d0dce2": "Could not reopen the question.",
   "e7588632064e0364": "Copied",
   "83be7aade7ff6360": "Signed in",
   "ec21b232e0eacd4a": "Sign in",
@@ -12604,84 +12687,5 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "37217296b2d03faf": "Move to project…",
-  "3b89afbe41e33667": "Folder path",
-  "a2b6a9bf7a33afb7": "Change project folder",
-  "e7bd97e7e42f893c": "Choose a workspace folder",
-  "39db243430e8a76e": "Use folder",
-  "4cf9f622f256004d": "Workspace folder missing",
-  "16b4c53c12aac779": "Choose folder",
-  "73ec94623d406aa9": "Continue without project",
-  "82bae19370780d87": "Check again",
-  "498701a5b08b60f0": "Move thread to project",
-  "fcd156036dc2d6e9": "Could not change the workspace.",
-  "6984eaf8ef935d1e": "Move thread",
-  "0ee67c40e79362f8": "Workspace folder missing",
-  "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
-  "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
-  "6837963e9a802a65": "Current folder",
-  "5fe9c8f3a4175a57": "Roles",
-  "254a0df29d26ca17": "Mixed",
-  "d3097bc9d1671772": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " role"],
-        "other": [["count"], " roles"]
-      }
-    ]
-  ],
-  "91f782c6268111ee": "PM",
-  "3ce0179b0a9e5c69": "No providers available",
-  "cab169cc97af2bf8": "Edit roles on desktop or web.",
-  "c0eaf0b8b284c44e": "roles",
-  "91a8423785716104": "All questions",
-  "d433f36c4e38f6b9": "Dismiss all",
-  "6da5b998d4b9c78d": "Answer to send",
-  "8add4081e25298b3": "Answered",
-  "3621b68bdaed7854": "Skipped",
-  "21fed156edf56502": "Open",
-  "5df4ae7aee07f400": "Next question",
-  "b81daff902d87761": "Previous question",
-  "8a8dcbd4db7b9024": ["Card ", ["n"]],
-  "262ad34f88759a4d": ["Question ", ["n"], " of ", ["total"]],
-  "745a242d435e8efd": [
-    [
-      "n",
-      "plural",
-      {
-        "one": [["n"], " question"],
-        "other": [["n"], " questions"]
-      }
-    ]
-  ],
-  "25a5c52091784941": [
-    [
-      "n",
-      "plural",
-      {
-        "one": ["Send ", ["n"], " answer"],
-        "other": ["Send ", ["n"], " answers"]
-      }
-    ]
-  ],
-  "4da1c3182f0243aa": ["Sends ", ["n"], " messages, one per card"],
-  "54675aea857ac955": [["card"], ": answer every question to send it"],
-  "31a327baa2162c67": "Reopening questions is unavailable on this environment.",
-  "78d8394b95312e38": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Dismissed ", ["count"], " question"],
-        "other": ["Dismissed ", ["count"], " questions"]
-      }
-    ]
-  ],
-  "9f25feb90583ab95": "Reopen",
-  "185833e2b8d0dce2": "Could not reopen the question.",
-  "85f940b320ac55cf": "Ask as questions",
-  "68e0659cf15860dd": "Could not send message"
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

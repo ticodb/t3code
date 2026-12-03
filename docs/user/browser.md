@@ -17,6 +17,14 @@ Configure defaults in **Settings → Browser**:
 - **Viewport, zoom & appearance**: Set **Default browser viewport** (fill, freeform, or phone/tablet presets with portrait/landscape rotation), **Default browser zoom**, and **Default browser appearance** (system/light/dark).
 - **Links & search**: Configure **Open links in** and **Search engine**.
 
+## Save a login
+
+On desktop or web, open **Settings → Browser → Logins** and choose **Add login** for the environment where you use the preview browser. Enter the website's address, including `https://` or `http://` and any custom port. For example, use `https://app.example.com` for `https://app.example.com/sign-in`.
+
+Enter the username and password, and add a label if you want to distinguish accounts for the same site. Turn on **Also match subdomains** if you want the login to cover subdomains of that website.
+
+Choose **Edit** to change a login. Leave the password field empty to keep the saved password. Choose **Delete** and confirm to remove the login and its password from the environment. On mobile, open **Settings → Environments** and select the environment to see its saved logins.
+
 ## Pick elements, annotate, and record
 
 - **Element picker & annotations**: Pick elements or annotate regions on the page to attach them directly into the composer as inline context chips.

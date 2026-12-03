@@ -1,8 +1,14 @@
-import { HtmlPreviewColor, WS_METHODS, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  HtmlPreviewColor,
+  WS_METHODS,
+  type EnvironmentId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import type { HtmlRenderTheme } from "@t3tools/shared/htmlRender";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -20,6 +26,15 @@ export function createPreviewEnvironmentAtoms<R, E>(
 ) {
   const lifecycleScheduler = createAtomCommandScheduler();
   const statusScheduler = createAtomCommandScheduler();
+  const logins = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:preview:logins",
+    tag: WS_METHODS.previewLoginsList,
+    idleTtlMs: 0,
+  });
+  const refreshLogins = (
+    { environmentId }: { readonly environmentId: EnvironmentId },
+    registry: AtomRegistry.AtomRegistry,
+  ) => Effect.sync(() => registry.refresh(logins({ environmentId, input: {} })));
   const htmlPreviewTheme = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
     label: "environment-data:preview:html-theme",
     tag: WS_METHODS.subscribeHtmlPreviewTheme,
@@ -31,6 +46,22 @@ export function createPreviewEnvironmentAtoms<R, E>(
       JSON.stringify([environmentId, input.threadId]),
   };
   return {
+    logins,
+    addLogin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:add-login",
+      tag: WS_METHODS.previewLoginsAdd,
+      onSuccess: refreshLogins,
+    }),
+    updateLogin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:update-login",
+      tag: WS_METHODS.previewLoginsUpdate,
+      onSuccess: refreshLogins,
+    }),
+    removeLogin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:remove-login",
+      tag: WS_METHODS.previewLoginsRemove,
+      onSuccess: refreshLogins,
+    }),
     htmlPreviewTheme: (ref: ScopedThreadRef | null, theme: HtmlRenderTheme) =>
       ref === null
         ? idleHtmlPreviewTheme

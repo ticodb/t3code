@@ -29,6 +29,7 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as RpcTest from "effect/rpc/RpcTest";
 
@@ -165,6 +166,54 @@ describe("RPC scope middleware", () => {
     }),
   );
 });
+
+it.effect("requires provider management permission before any preview login RPC handler runs", () =>
+  Effect.gen(function* () {
+    const methods = [
+      WS_METHODS.previewLoginsList,
+      WS_METHODS.previewLoginsAdd,
+      WS_METHODS.previewLoginsUpdate,
+      WS_METHODS.previewLoginsRemove,
+    ] as const;
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof methods)[number]> =>
+          !(methods as ReadonlyArray<string>).includes(tag),
+      ),
+    );
+    const failIfCalled = () => Effect.die("The handler ran without login management permission.");
+    const client = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.merge(
+          group.toLayer({
+            [WS_METHODS.previewLoginsList]: failIfCalled,
+            [WS_METHODS.previewLoginsAdd]: failIfCalled,
+            [WS_METHODS.previewLoginsUpdate]: failIfCalled,
+            [WS_METHODS.previewLoginsRemove]: failIfCalled,
+          }),
+          RpcAuthorization.layer([AuthOrchestrationReadScope, AuthSettingsWriteScope]),
+        ),
+      ),
+    );
+    const id = "7f8b20bd-4e7f-4c15-b5b8-c0a59e028b6c";
+    for (const call of [
+      client[WS_METHODS.previewLoginsList]({}),
+      client[WS_METHODS.previewLoginsAdd]({
+        origin: "https://app.example.com",
+        username: "developer",
+        password: Redacted.make("fixture-password"),
+        matchSubdomains: false,
+      }),
+      client[WS_METHODS.previewLoginsUpdate]({ id }),
+      client[WS_METHODS.previewLoginsRemove]({ id }),
+    ]) {
+      expect(yield* call.pipe(Effect.flip)).toMatchObject({
+        _tag: "EnvironmentAuthorizationError",
+        requiredPermission: AuthProvidersManageScope,
+      });
+    }
+  }).pipe(Effect.scoped),
+);
 
 it.effect("allows issue reads but requires a source-control grant before commenting", () =>
   Effect.gen(function* () {

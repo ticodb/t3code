@@ -1,6 +1,4 @@
 {
-  "f6f27d2ebdf5cb5a": "Frågekort",
-  "79496c718c2d20fc": "Agenter ställer frågor i kort som du kan svara på med ett klick. När funktionen är avstängd ställer de frågor i vanlig text.",
   "58340a699c9ec941": "Sidochatt",
   "ee478f4526b4ca8f": "Tråd",
   "e059497cb4d3306a": ["Tråd på ", ["machine"]],
@@ -2838,6 +2836,7 @@
   "d3136d981487784d": "Din DNS eller brandvägg kanske blockerar T3 Connect. Prova ett annat nätverk, till exempel ett annat wifi eller mobildata.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
+  "31a327baa2162c67": "Det går inte att öppna frågor igen i den här miljön.",
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Ange hela namnet ägare/repo.",
@@ -3254,6 +3253,34 @@
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
   "16fdda75ed209332": "Miljön har ingen session.",
   "73697a9ce78c8797": "Källmiljön är inte ansluten.",
+  "8a8dcbd4db7b9024": ["Kort ", ["n"]],
+  "262ad34f88759a4d": ["Fråga ", ["n"], " av ", ["total"]],
+  "8add4081e25298b3": "Besvarad",
+  "3621b68bdaed7854": "Överhoppad",
+  "21fed156edf56502": "Öppen",
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " fråga"],
+        "other": [["n"], " frågor"]
+      }
+    ]
+  ],
+  "6da5b998d4b9c78d": "Svara för att skicka",
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Skicka ", ["n"], " svar"],
+        "other": ["Skicka ", ["n"], " svar"]
+      }
+    ]
+  ],
+  "54675aea857ac955": [["card"], ": svara på alla frågor för att skicka kortet"],
+  "4da1c3182f0243aa": ["Skickar ", ["n"], " meddelanden, ett per kort"],
   "a4737907fab5726a": "Mappen för trådar utan projekt har inte nått den här enheten än. Försök igen.",
   "6a34c0d17c259cc9": "Inget projekt",
   "c4b7304c1507325a": [
@@ -5407,6 +5434,16 @@
       }
     ]
   ],
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fråga avfärdades"],
+        "other": [["count"], " frågor avfärdades"]
+      }
+    ]
+  ],
   "49b406b255637447": "Förhandsvisning är begränsad till filer under 50 MB.",
   "ad271893f311ae30": "Det här arkivet innehåller fler än 2 048 poster.",
   "81cddad25a0e45f4": "En sökväg i arkivet är för lång för att förhandsvisas.",
@@ -5732,6 +5769,7 @@
   "c77fb2068a5a56ec": "Leverantörer",
   "bc8eac5a8919c85d": "Underhåll",
   "09c824c2dfe2fb8c": "Aviseringar",
+  "5fe9c8f3a4175a57": "Roller",
   "b9048fe222bb7936": "Om",
   "92d06a062c5b5236": "Lägg till miljö",
   "816a5b426cba009e": "Arkiv",
@@ -7696,6 +7734,7 @@
   "e5303c69b96c06dc": "Granska ändringar",
   "d06b4f34bb41ab30": "Kopiera PR-länk eller tråd",
   "ee6c5844f9bfa854": "Dela med en gäst",
+  "37217296b2d03faf": "Flytta till projekt…",
   "338147cdb95ab166": "Fortsätt på en annan dator",
   "4e5476e3ca5fb3ab": ["Ny tråd · ", ["environment"]],
   "f101ed3586e8039c": "Stäng kommandopaletten",
@@ -7738,6 +7777,7 @@
   "b7dc7d87177ab427": "Projektet skapades men har inte nått den här enheten än. Det visas i projektlistan när anslutningen har kommit ikapp.",
   "f547f83be0bbe900": "Skapat utan en första commit",
   "9311d191093f2b50": ["Kunde inte skapa ", ["provider"], "-repot"],
+  "3b89afbe41e33667": "Sökväg till mappen",
   "ea5758af01cd62b9": "Starta eller återanslut en miljö innan du lägger till ett projekt.",
   "e0d8f72e5eb2c0a9": [["provider"], "-repo"],
   "50202720d8a9c7b6": "Klona från en fjärr-URL",
@@ -7761,6 +7801,9 @@
   "47d6ff1f1ce9259b": "Skapa projekt",
   "773b27e0db18f18e": "Lägg till befintligt projekt",
   "ba013365eeb16a3c": "Öppna en mapp eller klona ett repo",
+  "a2b6a9bf7a33afb7": "Byt projektmapp",
+  "e7bd97e7e42f893c": "Välj en arbetsmapp",
+  "39db243430e8a76e": "Använd mapp",
   "a0f6a0dbc5d114e1": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller kasta det först.",
   "36ece9a6a959f73c": "Det gick inte att starta kloningen.",
   "314c0ce228e82d6e": "Mål för kloning",
@@ -9349,6 +9392,10 @@
   "785d723afe13e35d": "Sök efter uppdateringar",
   "a6fb12d3c1a0859c": "Försök uppdatera igen",
   "72dea87608e4858d": ["Uppdatera till ", ["version"]],
+  "627cb15ba38afc2b": "Inloggningar",
+  "617063b5546dae28": "Det gick inte att läsa in sparade inloggningar.",
+  "d18d085ee287b5c4": "Läser in inloggningar",
+  "695024bd161907ef": "Inga inloggningar än. Lägg till dem i skrivbords- eller webbappen.",
   "b752d257b98e76e8": "Git-repo",
   "bf3283f05a785a2d": "Mapp",
   "e9e59cea46148bff": "Saknas",
@@ -9669,6 +9716,11 @@
     },
     " på inloggningssidan."
   ],
+  "91f782c6268111ee": "PM",
+  "3ce0179b0a9e5c69": "Inga leverantörer tillgängliga",
+  "1a4a8e845b1c3a17": "Välj ett projekt med en utcheckning i en ansluten miljö.",
+  "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
+  "cab169cc97af2bf8": "Redigera roller i datorappen eller på webben.",
   "b10ae6065e6c2f3f": "Inte tillgängligt på den här plattformen",
   "776b57ff6b80a04d": "Sök i inställningar",
   "851798a4c85015c2": "Kontrollerar",
@@ -9845,14 +9897,25 @@
   "edb858c509e59378": "Färdiga stycken",
   "4049cded13bd35e9": "Visa varje stycke eller kodblock när det är klart.",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "1a4a8e845b1c3a17": "Välj ett projekt med en utcheckning i en ansluten miljö.",
-  "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
+  "254a0df29d26ca17": "Blandat",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " roll"],
+        "other": [["count"], " roller"]
+      }
+    ]
+  ],
   "8a0d63098b57730b": "Standardarbetsyta",
   "87116d3aa4641da2": "Standardbehörigheter",
   "6e01051c277edcf0": "Strömning av svar",
   "080216bcb7953282": "Förhandsvisningswebbläsare",
   "cc274ca68179cb42": "Agenters webbläsaråtkomst",
   "f10b70ce3d236ea6": "Låt agenter använda förhandsvisningswebbläsaren i appen.",
+  "f6f27d2ebdf5cb5a": "Frågekort",
+  "79496c718c2d20fc": "Agenter ställer frågor i kort som du kan svara på med ett klick. När funktionen är avstängd ställer de frågor i vanlig text.",
   "b6bcd5a674924f68": "Pull requests",
   "e2c145d54ad3df58": "Ta bort agentmedförfattare vid merge",
   "a3fb8ed4e97fd182": "Ta bort igenkända agentmedförfattare från merge- och squash-meddelanden hos värdar som stöder det, och behåll mänskliga medförfattare. Gäller även automatisk merge. Gäller inte merge-köer, stack-merges och befintliga commits.",
@@ -10267,6 +10330,7 @@
   "fd51645cde0e6cce": "avsnittet arbetar",
   "f5de81fe9637381f": "nya trådar",
   "5622387b1ada1068": "senaste projekt",
+  "c0eaf0b8b284c44e": "roller",
   "c51b91f33e09ec5c": "standardarbetsyta",
   "732ee0e54c1a3a7a": "standardbehörigheter",
   "5b391681a87cebb2": "åtkomst",
@@ -10408,6 +10472,7 @@
   "a931b140eb11a189": "Avslutad",
   "3dd825618f648e2b": "Fel",
   "d541200967925ba0": "Inte startad",
+  "85f940b320ac55cf": "Ställ som frågor",
   "d8253f319a36de54": "Tokendelning med ChatGPT är aktiv",
   "38686ba99bc82e59": "ChatGPT-delning är på",
   "7aa72bb35c3ece19": "Berättigad användning använder ditt ChatGPT-abonnemang. Kreditinställningar och gränser hanteras i ChatGPT.",
@@ -10827,6 +10892,10 @@
     ]
   ],
   "14e81fc5c0d311d9": "Fäll ihop användarindata",
+  "91a8423785716104": "Alla frågor",
+  "b81daff902d87761": "Föregående fråga",
+  "5df4ae7aee07f400": "Nästa fråga",
+  "d433f36c4e38f6b9": "Avfärda alla",
   "3e6dabf84db3ba18": "Skicka svar",
   "fab1b6c87b210073": "Stäng utan att svara",
   "4a498d0b15b91d52": "Användarindata krävs",
@@ -10966,6 +11035,7 @@
   "9c285087ff3b7120": "Redigera uppgift",
   "2269639b96d04225": "Kunde inte starta uppgiften",
   "63163a401eaea6cc": "Din prompt behölls i projektutkastet.",
+  "68e0659cf15860dd": "Det gick inte att skicka meddelandet",
   "ad38faa02e661207": "Omgången stoppades; agenten håller fortfarande på att stängas av",
   "2340ea100bf80a50": "Omgången stoppades; agentprocessen fortsatte att köras",
   "411fb2e2b165a38c": [
@@ -11011,6 +11081,7 @@
   "2d70e3b344c65591": "Konversationen kunde inte visas",
   "84f4cf2931251360": "Skicka feedback för att avböja den här begäran",
   "071b8c1c6ac06f60": "Skicka ett meddelande för att avböja och styra om agenten",
+  "4cf9f622f256004d": "Arbetsmappen saknas",
   "3931dd33281646aa": "Startar uppgiften…",
   "1e4799a24780496c": "Kopiera promptlänk",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
@@ -11371,6 +11442,16 @@
   ],
   "ad759f5617a56aad": "Dess tråd är inte tillgänglig än",
   "2a61b633ec5035a5": "Inga agenter än",
+  "16b4c53c12aac779": "Välj mapp",
+  "73ec94623d406aa9": "Fortsätt utan projekt",
+  "82bae19370780d87": "Kontrollera igen",
+  "498701a5b08b60f0": "Flytta tråden till ett projekt",
+  "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
+  "6984eaf8ef935d1e": "Flytta tråd",
+  "0ee67c40e79362f8": "Arbetsmappen saknas",
+  "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
+  "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
+  "6837963e9a802a65": "Nuvarande mapp",
   "d78f456d2f703d4b": ["Återupptas ", ["date"], "."],
   "d9bd02973d2041d5": ["Återställdes ", ["date"], "."],
   "08dda9f2f412fd4b": ["Återställs ", ["date"], "."],
@@ -11586,6 +11667,7 @@
   "3c857a9759c68dc6": "Genererar om…",
   "a63790d180d14271": "Generera om titel",
   "dcdf040dcbb09692": "Försök förbereda arbetsytan igen",
+  "9f25feb90583ab95": "Öppna igen",
   "6c7a46304d5a10a9": ["Användningsgränsen har nåtts. Försök igen efter ", ["resetTime"], "."],
   "1879b8ed43369156": "Användningsgränsen har nåtts.",
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
@@ -11617,6 +11699,7 @@
       }
     ]
   ],
+  "185833e2b8d0dce2": "Det gick inte att öppna frågan igen.",
   "e7588632064e0364": "Kopierat",
   "83be7aade7ff6360": "Inloggad",
   "ec21b232e0eacd4a": "Logga in",
@@ -12683,84 +12766,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "37217296b2d03faf": "Flytta till projekt…",
-  "3b89afbe41e33667": "Sökväg till mappen",
-  "a2b6a9bf7a33afb7": "Byt projektmapp",
-  "e7bd97e7e42f893c": "Välj en arbetsmapp",
-  "39db243430e8a76e": "Använd mapp",
-  "4cf9f622f256004d": "Arbetsmappen saknas",
-  "16b4c53c12aac779": "Välj mapp",
-  "73ec94623d406aa9": "Fortsätt utan projekt",
-  "82bae19370780d87": "Kontrollera igen",
-  "498701a5b08b60f0": "Flytta tråden till ett projekt",
-  "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
-  "6984eaf8ef935d1e": "Flytta tråd",
-  "0ee67c40e79362f8": "Arbetsmappen saknas",
-  "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
-  "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
-  "6837963e9a802a65": "Nuvarande mapp",
-  "5fe9c8f3a4175a57": "Roller",
-  "254a0df29d26ca17": "Blandat",
-  "d3097bc9d1671772": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " roll"],
-        "other": [["count"], " roller"]
-      }
-    ]
-  ],
-  "91f782c6268111ee": "PM",
-  "3ce0179b0a9e5c69": "Inga leverantörer tillgängliga",
-  "cab169cc97af2bf8": "Redigera roller i datorappen eller på webben.",
-  "c0eaf0b8b284c44e": "roller",
-  "91a8423785716104": "Alla frågor",
-  "d433f36c4e38f6b9": "Avfärda alla",
-  "6da5b998d4b9c78d": "Svara för att skicka",
-  "8add4081e25298b3": "Besvarad",
-  "3621b68bdaed7854": "Överhoppad",
-  "21fed156edf56502": "Öppen",
-  "5df4ae7aee07f400": "Nästa fråga",
-  "b81daff902d87761": "Föregående fråga",
-  "8a8dcbd4db7b9024": ["Kort ", ["n"]],
-  "262ad34f88759a4d": ["Fråga ", ["n"], " av ", ["total"]],
-  "745a242d435e8efd": [
-    [
-      "n",
-      "plural",
-      {
-        "one": [["n"], " fråga"],
-        "other": [["n"], " frågor"]
-      }
-    ]
-  ],
-  "25a5c52091784941": [
-    [
-      "n",
-      "plural",
-      {
-        "one": ["Skicka ", ["n"], " svar"],
-        "other": ["Skicka ", ["n"], " svar"]
-      }
-    ]
-  ],
-  "4da1c3182f0243aa": ["Skickar ", ["n"], " meddelanden, ett per kort"],
-  "54675aea857ac955": [["card"], ": svara på alla frågor för att skicka kortet"],
-  "31a327baa2162c67": "Det går inte att öppna frågor igen i den här miljön.",
-  "78d8394b95312e38": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fråga avfärdades"],
-        "other": [["count"], " frågor avfärdades"]
-      }
-    ]
-  ],
-  "9f25feb90583ab95": "Öppna igen",
-  "185833e2b8d0dce2": "Det gick inte att öppna frågan igen.",
-  "85f940b320ac55cf": "Ställ som frågor",
-  "68e0659cf15860dd": "Det gick inte att skicka meddelandet"
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

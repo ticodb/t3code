@@ -361,6 +361,13 @@ import {
   PreviewSessionSnapshot,
 } from "./preview.ts";
 import {
+  PreviewLogin,
+  PreviewLoginAddInput,
+  PreviewLoginError,
+  PreviewLoginRemoveInput,
+  PreviewLoginUpdateInput,
+} from "./previewLogins.ts";
+import {
   DeviceActionInput,
   DeviceCloseInput,
   DeviceConfigureInput,
@@ -588,6 +595,10 @@ export const WS_METHODS = {
   previewClose: "preview.close",
   previewList: "preview.list",
   previewClearProfile: "preview.clearProfile",
+  previewLoginsList: "previewLogins.list",
+  previewLoginsAdd: "previewLogins.add",
+  previewLoginsUpdate: "previewLogins.update",
+  previewLoginsRemove: "previewLogins.remove",
   previewReportProfiles: "preview.reportProfiles",
   previewReportStatus: "preview.reportStatus",
   previewStopLocalServer: "preview.stopLocalServer",
@@ -2132,6 +2143,30 @@ const WsPreviewClearProfileRpc = Rpc.make(WS_METHODS.previewClearProfile, {
   error: Schema.Union([PreviewClearProfileError, EnvironmentAuthorizationError]),
 });
 
+const WsPreviewLoginsListRpc = Rpc.make(WS_METHODS.previewLoginsList, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(PreviewLogin),
+  error: Schema.Union([PreviewLoginError, EnvironmentAuthorizationError]),
+});
+
+const WsPreviewLoginsAddRpc = Rpc.make(WS_METHODS.previewLoginsAdd, {
+  payload: PreviewLoginAddInput,
+  success: PreviewLogin,
+  error: Schema.Union([PreviewLoginError, EnvironmentAuthorizationError]),
+});
+
+const WsPreviewLoginsUpdateRpc = Rpc.make(WS_METHODS.previewLoginsUpdate, {
+  payload: PreviewLoginUpdateInput,
+  success: PreviewLogin,
+  error: Schema.Union([PreviewLoginError, EnvironmentAuthorizationError]),
+});
+
+const WsPreviewLoginsRemoveRpc = Rpc.make(WS_METHODS.previewLoginsRemove, {
+  payload: PreviewLoginRemoveInput,
+  success: Schema.Void,
+  error: Schema.Union([PreviewLoginError, EnvironmentAuthorizationError]),
+});
+
 const WsPreviewReportProfilesRpc = Rpc.make(WS_METHODS.previewReportProfiles, {
   payload: PreviewReportProfilesInput,
   error: EnvironmentAuthorizationError,
@@ -2829,6 +2864,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewCloseRpc,
   WsPreviewListRpc,
   WsPreviewClearProfileRpc,
+  WsPreviewLoginsListRpc,
+  WsPreviewLoginsAddRpc,
+  WsPreviewLoginsUpdateRpc,
+  WsPreviewLoginsRemoveRpc,
   WsPreviewReportProfilesRpc,
   WsPreviewReportStatusRpc,
   WsSubscribePreviewEventsRpc,

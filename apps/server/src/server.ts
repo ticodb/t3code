@@ -178,6 +178,8 @@ import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as AuthHttp from "./auth/http.ts";
 import * as ReplayMarkers from "./auth/replayMarkers.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import * as PreviewLogins from "./preview/PreviewLogins.ts";
+import * as PreviewLoginSecrets from "./preview/PreviewLoginSecrets.ts";
 import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts";
 import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
 import * as RelayDeliveryProof from "./scheduledTasks/RelayDeliveryProof.ts";
@@ -560,6 +562,7 @@ const layerTerminal = TerminalManager.layer(
 const layerPreview = Layer.empty.pipe(
   Layer.provideMerge(PreviewTunnel.layer),
   Layer.provideMerge(PreviewManager.layer),
+  Layer.provideMerge(PreviewLogins.layer.pipe(Layer.provide(PreviewLoginSecrets.layer))),
   Layer.provideMerge(layerPortScanner),
 );
 

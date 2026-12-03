@@ -1,0 +1,204 @@
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import {
+  normalizePreviewLoginOrigin,
+  PreviewLogin,
+  PreviewLoginError,
+  type PreviewLoginAddInput,
+  type PreviewLoginUpdateInput,
+} from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+
+import * as ServerConfig from "../config.ts";
+import * as PreviewLoginSecrets from "./PreviewLoginSecrets.ts";
+
+const SavedLogins = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Struct({
+      login: PreviewLogin,
+      secretLocation: PreviewLoginSecrets.LoginSecretLocation,
+    }),
+  ),
+);
+type SavedLogin = (typeof SavedLogins.Type)[number];
+const decodeLogins = Schema.decodeEffect(SavedLogins);
+const encodeLogins = Schema.encodeEffect(SavedLogins);
+
+export class PreviewLogins extends Context.Service<
+  PreviewLogins,
+  {
+    readonly list: Effect.Effect<ReadonlyArray<PreviewLogin>, PreviewLoginError>;
+    readonly add: (input: PreviewLoginAddInput) => Effect.Effect<PreviewLogin, PreviewLoginError>;
+    readonly update: (
+      input: PreviewLoginUpdateInput,
+    ) => Effect.Effect<PreviewLogin, PreviewLoginError>;
+    readonly remove: (loginId: string) => Effect.Effect<void, PreviewLoginError>;
+    /** Server-internal only. The returned credential must stay out of RPCs and agent tools. */
+    readonly readPassword: (
+      loginId: string,
+    ) => Effect.Effect<Redacted.Redacted<string> | undefined, PreviewLoginError>;
+  }
+>()("t3/preview/PreviewLogins") {}
+
+const make = Effect.gen(function* () {
+  const config = yield* ServerConfig.ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const random = yield* SecureRandom.SecureRandom;
+  const secrets = yield* PreviewLoginSecrets.PreviewLoginSecrets;
+  const storeContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const lock = yield* Semaphore.make(1);
+  const filePath = path.join(config.stateDir, "preview-logins.json");
+  const read = fs.readFileString(filePath).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === "NotFound",
+      () => Effect.succeed("[]"),
+    ),
+    Effect.flatMap(decodeLogins),
+    Effect.mapError(() => new PreviewLoginError({ reason: "metadata" })),
+  );
+  const persist = Effect.fn("PreviewLogins.persist")(
+    function* (entries: ReadonlyArray<SavedLogin>) {
+      const contents = yield* encodeLogins(entries);
+      yield* writeFileStringAtomically({ filePath, contents }).pipe(
+        Effect.provideContext(storeContext),
+      );
+    },
+    Effect.mapError(() => new PreviewLoginError({ reason: "metadata" })),
+  );
+
+  const normalizeOrigin = (address: string) => {
+    const origin = normalizePreviewLoginOrigin(address);
+    return origin === null
+      ? Effect.fail(new PreviewLoginError({ reason: "invalidOrigin" }))
+      : Effect.succeed(origin);
+  };
+
+  const list = Effect.fn("PreviewLogins.list")(function* () {
+    return (yield* read).map(({ login }) => login);
+  }, lock.withPermit);
+
+  const add = Effect.fn("PreviewLogins.add")(
+    function* (input: PreviewLoginAddInput) {
+      const origin = yield* normalizeOrigin(input.origin);
+      if (Redacted.value(input.password) === "") {
+        return yield* new PreviewLoginError({ reason: "missingPassword" });
+      }
+      const entries = yield* read;
+      const id = yield* random
+        .uuidV4()
+        .pipe(Effect.mapError(() => new PreviewLoginError({ reason: "metadata" })));
+      const login: PreviewLogin = {
+        id,
+        origin,
+        username: input.username,
+        ...(input.label === undefined ? {} : { label: input.label }),
+        matchSubdomains: input.matchSubdomains,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        lastUsedAt: null,
+      };
+      const secretLocation = yield* secrets.write(login, input.password);
+      yield* persist([...entries, { login, secretLocation }]).pipe(
+        Effect.onError(() =>
+          secrets.remove(login, secretLocation).pipe(Effect.ignore({ log: true })),
+        ),
+      );
+      return login;
+    },
+    Effect.uninterruptible,
+    lock.withPermit,
+  );
+
+  const update = Effect.fn("PreviewLogins.update")(
+    function* (input: PreviewLoginUpdateInput) {
+      const entries = yield* read;
+      const current = entries.find(({ login }) => login.id === input.id);
+      if (!current) return yield* new PreviewLoginError({ reason: "notFound" });
+      const { label: oldLabel, ...previous } = current.login;
+      const label = input.label === undefined ? oldLabel : input.label;
+      const login: PreviewLogin = {
+        ...previous,
+        origin: input.origin === undefined ? previous.origin : yield* normalizeOrigin(input.origin),
+        username: input.username ?? previous.username,
+        ...(label == null ? {} : { label }),
+        matchSubdomains: input.matchSubdomains ?? previous.matchSubdomains,
+      };
+      if (input.password !== undefined && Redacted.value(input.password) === "") {
+        return yield* new PreviewLoginError({ reason: "missingPassword" });
+      }
+      const saveUpdated = (secretLocation: SavedLogin["secretLocation"]) =>
+        persist(entries.map((entry) => (entry === current ? { login, secretLocation } : entry)));
+
+      if (current.secretLocation === "keychain" && login.origin !== previous.origin) {
+        const password = input.password ?? (yield* secrets.read(previous, "keychain"));
+        if (password === undefined)
+          return yield* new PreviewLoginError({ reason: "missingPassword" });
+        const secretLocation = yield* secrets.write(login, password);
+        yield* saveUpdated(secretLocation).pipe(
+          Effect.onError(() =>
+            secrets.remove(login, secretLocation).pipe(Effect.ignore({ log: true })),
+          ),
+        );
+        yield* secrets
+          .remove(previous, "keychain")
+          .pipe(
+            Effect.onError(() =>
+              persist(entries).pipe(
+                Effect.andThen(secrets.remove(login, secretLocation)),
+                Effect.ignore({ log: true }),
+              ),
+            ),
+          );
+      } else {
+        yield* saveUpdated(current.secretLocation);
+        if (input.password !== undefined) {
+          yield* secrets
+            .write(login, input.password, current.secretLocation)
+            .pipe(Effect.onError(() => persist(entries).pipe(Effect.ignore({ log: true }))));
+        }
+      }
+      return login;
+    },
+    Effect.uninterruptible,
+    lock.withPermit,
+  );
+
+  const remove = Effect.fn("PreviewLogins.remove")(
+    function* (loginId: string) {
+      const entries = yield* read;
+      const current = entries.find(({ login }) => login.id === loginId);
+      if (!current) return;
+      const { login, secretLocation } = current;
+      const password = yield* secrets.read(login, secretLocation);
+      yield* secrets.remove(login, secretLocation);
+      yield* persist(entries.filter((entry) => entry !== current)).pipe(
+        Effect.onError(() =>
+          password === undefined
+            ? Effect.void
+            : secrets.write(login, password, secretLocation).pipe(Effect.ignore({ log: true })),
+        ),
+      );
+    },
+    Effect.uninterruptible,
+    lock.withPermit,
+  );
+
+  const readPassword = Effect.fn("PreviewLogins.readPassword")(function* (loginId: string) {
+    const current = (yield* read).find(({ login }) => login.id === loginId);
+    return current === undefined
+      ? undefined
+      : yield* secrets.read(current.login, current.secretLocation);
+  }, lock.withPermit);
+
+  return PreviewLogins.of({ list: list(), add, update, remove, readPassword });
+});
+
+export const layer = Layer.effect(PreviewLogins, make);

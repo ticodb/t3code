@@ -1,6 +1,4 @@
 {
-  "f6f27d2ebdf5cb5a": "Tarjetas de preguntas",
-  "79496c718c2d20fc": "Los agentes te piden lo que necesitan en tarjetas que puedes responder con un clic. Si desactivas esta opción, preguntan en texto.",
   "58340a699c9ec941": "Chat lateral",
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
@@ -2845,6 +2843,7 @@
   "d3136d981487784d": "Puede que tu DNS o tu firewall estén bloqueando T3 Connect. Prueba con otra red, como otra Wi-Fi o datos móviles.",
   "6fe2a1d2cdd2b639": "Puede que esté sobrecargado, en reposo o fuera de la red.",
   "94bf1f38fc8b649e": [["host"], " no confirmó el mensaje en 60 segundos."],
+  "31a327baa2162c67": "No se pueden reabrir preguntas en este entorno.",
   "43f8b64a91308514": "URL de Git",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Introduce el nombre completo propietario/repositorio.",
@@ -3279,6 +3278,34 @@
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
   "16fdda75ed209332": "El entorno no tiene sesión.",
   "73697a9ce78c8797": "El entorno de origen no está conectado.",
+  "8a8dcbd4db7b9024": ["Tarjeta ", ["n"]],
+  "262ad34f88759a4d": ["Pregunta ", ["n"], " de ", ["total"]],
+  "8add4081e25298b3": "Respondida",
+  "3621b68bdaed7854": "Omitida",
+  "21fed156edf56502": "Pendiente",
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " pregunta"],
+        "other": [["n"], " preguntas"]
+      }
+    ]
+  ],
+  "6da5b998d4b9c78d": "Responde para enviar",
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Enviar ", ["n"], " respuesta"],
+        "other": ["Enviar ", ["n"], " respuestas"]
+      }
+    ]
+  ],
+  "54675aea857ac955": [["card"], ": responde todas las preguntas para enviarla"],
+  "4da1c3182f0243aa": ["Envía ", ["n"], " mensajes, uno por tarjeta"],
   "a4737907fab5726a": "La carpeta de hilos sin proyecto aún no ha llegado a este dispositivo. Inténtalo de nuevo.",
   "6a34c0d17c259cc9": "Sin proyecto",
   "c4b7304c1507325a": [
@@ -5436,6 +5463,16 @@
       }
     ]
   ],
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se descartó ", ["count"], " pregunta"],
+        "other": ["Se descartaron ", ["count"], " preguntas"]
+      }
+    ]
+  ],
   "49b406b255637447": "Vista previa limitada a archivos de menos de 50 MB.",
   "ad271893f311ae30": "Este archivo comprimido contiene más de 2048 entradas.",
   "81cddad25a0e45f4": "Una ruta del archivo comprimido es demasiado larga para previsualizarla.",
@@ -5771,6 +5808,7 @@
   "c77fb2068a5a56ec": "Proveedores",
   "bc8eac5a8919c85d": "Mantenimiento",
   "09c824c2dfe2fb8c": "Notificaciones",
+  "5fe9c8f3a4175a57": "Roles",
   "b9048fe222bb7936": "Acerca de",
   "92d06a062c5b5236": "Añadir entorno",
   "816a5b426cba009e": "Archivados",
@@ -7758,6 +7796,7 @@
   "e5303c69b96c06dc": "Revisar cambios",
   "d06b4f34bb41ab30": "Copiar enlace de la PR o hilo",
   "ee6c5844f9bfa854": "Compartir con un invitado",
+  "37217296b2d03faf": "Mover a un proyecto…",
   "338147cdb95ab166": "Continuar en otra máquina",
   "4e5476e3ca5fb3ab": ["Nuevo hilo · ", ["environment"]],
   "f101ed3586e8039c": "Cerrar paleta de comandos",
@@ -7800,6 +7839,7 @@
   "b7dc7d87177ab427": "El proyecto se creó, pero aún no ha llegado a este dispositivo. Aparecerá en la lista de proyectos cuando la conexión se ponga al día.",
   "f547f83be0bbe900": "Creado sin un primer commit",
   "9311d191093f2b50": ["No se pudo crear el repositorio de ", ["provider"]],
+  "3b89afbe41e33667": "Ruta de la carpeta",
   "ea5758af01cd62b9": "Inicia o vuelve a conectar un entorno antes de añadir un proyecto.",
   "e0d8f72e5eb2c0a9": ["Repositorio de ", ["provider"]],
   "50202720d8a9c7b6": "Clonar desde una URL remota",
@@ -7823,6 +7863,9 @@
   "47d6ff1f1ce9259b": "Crear proyecto",
   "773b27e0db18f18e": "Añadir proyecto existente",
   "ba013365eeb16a3c": "Abre una carpeta o clona un repositorio",
+  "a2b6a9bf7a33afb7": "Cambiar la carpeta del proyecto",
+  "e7bd97e7e42f893c": "Elegir una carpeta de trabajo",
+  "39db243430e8a76e": "Usar esta carpeta",
   "a0f6a0dbc5d114e1": "Todavía hay un mensaje pendiente de envío en este dispositivo. Envíalo o descártalo primero.",
   "36ece9a6a959f73c": "No se pudo iniciar la clonación.",
   "314c0ce228e82d6e": "Destino del clon",
@@ -9435,6 +9478,10 @@
   "785d723afe13e35d": "Buscar actualizaciones",
   "a6fb12d3c1a0859c": "Reintentar actualización",
   "72dea87608e4858d": ["Actualizar a ", ["version"]],
+  "627cb15ba38afc2b": "Credenciales",
+  "617063b5546dae28": "No se pudieron cargar las credenciales guardadas.",
+  "d18d085ee287b5c4": "Cargando credenciales",
+  "695024bd161907ef": "Aún no hay credenciales. Añádelas en la aplicación de escritorio o web.",
   "b752d257b98e76e8": "Repositorio Git",
   "bf3283f05a785a2d": "Carpeta",
   "e9e59cea46148bff": "No encontrada",
@@ -9755,6 +9802,11 @@
     },
     " en la página de inicio de sesión."
   ],
+  "91f782c6268111ee": "PM",
+  "3ce0179b0a9e5c69": "No hay proveedores disponibles",
+  "1a4a8e845b1c3a17": "Selecciona un proyecto con un checkout en un entorno conectado.",
+  "3df28e6504fad0c4": "Usa el filtro de arriba para seleccionar un entorno conectado.",
+  "cab169cc97af2bf8": "Edita los roles en la aplicación de escritorio o en la web.",
   "b10ae6065e6c2f3f": "No disponible en esta plataforma",
   "776b57ff6b80a04d": "Buscar ajustes",
   "851798a4c85015c2": "Comprobando",
@@ -9931,14 +9983,25 @@
   "edb858c509e59378": "Párrafos terminados",
   "4049cded13bd35e9": "Muestra cada párrafo o bloque de código cuando está completo.",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "1a4a8e845b1c3a17": "Selecciona un proyecto con un checkout en un entorno conectado.",
-  "3df28e6504fad0c4": "Usa el filtro de arriba para seleccionar un entorno conectado.",
+  "254a0df29d26ca17": "Varios",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " rol"],
+        "other": [["count"], " roles"]
+      }
+    ]
+  ],
   "8a0d63098b57730b": "Espacio de trabajo predeterminado",
   "87116d3aa4641da2": "Permisos predeterminados",
   "6e01051c277edcf0": "Streaming de respuestas",
   "080216bcb7953282": "Navegador de vista previa",
   "cc274ca68179cb42": "Acceso de agentes al navegador",
   "f10b70ce3d236ea6": "Permite que los agentes usen el navegador de vista previa de la app.",
+  "f6f27d2ebdf5cb5a": "Tarjetas de preguntas",
+  "79496c718c2d20fc": "Los agentes te piden lo que necesitan en tarjetas que puedes responder con un clic. Si desactivas esta opción, preguntan en texto.",
   "b6bcd5a674924f68": "Pull requests",
   "e2c145d54ad3df58": "Quitar créditos de agentes al fusionar",
   "a3fb8ed4e97fd182": "Quita los créditos de agentes reconocidos de los mensajes de fusión y squash en los hosts compatibles, manteniendo a los coautores humanos. Incluye la fusión automática. Excluye las colas de fusión, las fusiones de pilas y los commits existentes.",
@@ -10361,6 +10424,7 @@
   "fd51645cde0e6cce": "sección en curso",
   "f5de81fe9637381f": "nuevos hilos",
   "5622387b1ada1068": "último proyecto",
+  "c0eaf0b8b284c44e": "roles",
   "c51b91f33e09ec5c": "espacio de trabajo predeterminado",
   "732ee0e54c1a3a7a": "permisos predeterminados",
   "5b391681a87cebb2": "acceso",
@@ -10502,6 +10566,7 @@
   "a931b140eb11a189": "Finalizada",
   "3dd825618f648e2b": "Error",
   "d541200967925ba0": "Sin iniciar",
+  "85f940b320ac55cf": "Pedir que las haga como preguntas",
   "d8253f319a36de54": "El uso compartido de tokens de ChatGPT está activo",
   "38686ba99bc82e59": "El uso compartido de ChatGPT está activado",
   "7aa72bb35c3ece19": "El uso apto se descuenta de tu plan de ChatGPT. Los ajustes de créditos y los límites se gestionan en ChatGPT.",
@@ -10920,6 +10985,10 @@
     ]
   ],
   "14e81fc5c0d311d9": "Contraer la entrada del usuario",
+  "91a8423785716104": "Todas las preguntas",
+  "b81daff902d87761": "Pregunta anterior",
+  "5df4ae7aee07f400": "Siguiente pregunta",
+  "d433f36c4e38f6b9": "Descartar todo",
   "3e6dabf84db3ba18": "Enviar respuestas",
   "fab1b6c87b210073": "Descartar sin responder",
   "4a498d0b15b91d52": "Se necesita una respuesta del usuario",
@@ -11059,6 +11128,7 @@
   "9c285087ff3b7120": "Editar tarea",
   "2269639b96d04225": "No se pudo iniciar la tarea",
   "63163a401eaea6cc": "Tu prompt se conservó en el borrador del proyecto.",
+  "68e0659cf15860dd": "No se pudo enviar el mensaje",
   "ad38faa02e661207": "Turno detenido; el agente aún se está cerrando",
   "2340ea100bf80a50": "Turno detenido; el proceso del agente siguió ejecutándose",
   "411fb2e2b165a38c": [
@@ -11104,6 +11174,7 @@
   "2d70e3b344c65591": "No se pudo mostrar la conversación",
   "84f4cf2931251360": "Envía comentarios para rechazar esta solicitud",
   "071b8c1c6ac06f60": "Envía un mensaje para rechazar y redirigir al agente",
+  "4cf9f622f256004d": "Falta la carpeta de trabajo",
   "3931dd33281646aa": "Iniciando la tarea…",
   "1e4799a24780496c": "Copiar enlace del prompt",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
@@ -11464,6 +11535,16 @@
   ],
   "ad759f5617a56aad": "Su hilo aún no está disponible",
   "2a61b633ec5035a5": "Aún no hay agentes",
+  "16b4c53c12aac779": "Elegir carpeta",
+  "73ec94623d406aa9": "Continuar sin proyecto",
+  "82bae19370780d87": "Volver a comprobar",
+  "498701a5b08b60f0": "Mover el hilo a un proyecto",
+  "fcd156036dc2d6e9": "No se pudo cambiar el espacio de trabajo.",
+  "6984eaf8ef935d1e": "Mover hilo",
+  "0ee67c40e79362f8": "Falta la carpeta de trabajo",
+  "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
+  "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
+  "6837963e9a802a65": "Carpeta actual",
   "d78f456d2f703d4b": ["Se reanuda ", ["date"], "."],
   "d9bd02973d2041d5": ["Se restableció ", ["date"], "."],
   "08dda9f2f412fd4b": ["Se restablece ", ["date"], "."],
@@ -11684,6 +11765,7 @@
   "3c857a9759c68dc6": "Regenerando…",
   "a63790d180d14271": "Regenerar título",
   "dcdf040dcbb09692": "Reintentar la preparación del espacio de trabajo",
+  "9f25feb90583ab95": "Reabrir",
   "6c7a46304d5a10a9": [
     "Se alcanzó el límite de uso. Vuelve a intentarlo después de ",
     ["resetTime"],
@@ -11719,6 +11801,7 @@
       }
     ]
   ],
+  "185833e2b8d0dce2": "No se pudo reabrir la pregunta.",
   "e7588632064e0364": "Copiado",
   "83be7aade7ff6360": "Sesión iniciada",
   "ec21b232e0eacd4a": "Iniciar sesión",
@@ -12818,84 +12901,5 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "37217296b2d03faf": "Mover a un proyecto…",
-  "3b89afbe41e33667": "Ruta de la carpeta",
-  "a2b6a9bf7a33afb7": "Cambiar la carpeta del proyecto",
-  "e7bd97e7e42f893c": "Elegir una carpeta de trabajo",
-  "39db243430e8a76e": "Usar esta carpeta",
-  "4cf9f622f256004d": "Falta la carpeta de trabajo",
-  "16b4c53c12aac779": "Elegir carpeta",
-  "73ec94623d406aa9": "Continuar sin proyecto",
-  "82bae19370780d87": "Volver a comprobar",
-  "498701a5b08b60f0": "Mover el hilo a un proyecto",
-  "fcd156036dc2d6e9": "No se pudo cambiar el espacio de trabajo.",
-  "6984eaf8ef935d1e": "Mover hilo",
-  "0ee67c40e79362f8": "Falta la carpeta de trabajo",
-  "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
-  "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
-  "6837963e9a802a65": "Carpeta actual",
-  "5fe9c8f3a4175a57": "Roles",
-  "254a0df29d26ca17": "Varios",
-  "d3097bc9d1671772": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " rol"],
-        "other": [["count"], " roles"]
-      }
-    ]
-  ],
-  "91f782c6268111ee": "PM",
-  "3ce0179b0a9e5c69": "No hay proveedores disponibles",
-  "cab169cc97af2bf8": "Edita los roles en la aplicación de escritorio o en la web.",
-  "c0eaf0b8b284c44e": "roles",
-  "91a8423785716104": "Todas las preguntas",
-  "d433f36c4e38f6b9": "Descartar todo",
-  "6da5b998d4b9c78d": "Responde para enviar",
-  "8add4081e25298b3": "Respondida",
-  "3621b68bdaed7854": "Omitida",
-  "21fed156edf56502": "Pendiente",
-  "5df4ae7aee07f400": "Siguiente pregunta",
-  "b81daff902d87761": "Pregunta anterior",
-  "8a8dcbd4db7b9024": ["Tarjeta ", ["n"]],
-  "262ad34f88759a4d": ["Pregunta ", ["n"], " de ", ["total"]],
-  "745a242d435e8efd": [
-    [
-      "n",
-      "plural",
-      {
-        "one": [["n"], " pregunta"],
-        "other": [["n"], " preguntas"]
-      }
-    ]
-  ],
-  "25a5c52091784941": [
-    [
-      "n",
-      "plural",
-      {
-        "one": ["Enviar ", ["n"], " respuesta"],
-        "other": ["Enviar ", ["n"], " respuestas"]
-      }
-    ]
-  ],
-  "4da1c3182f0243aa": ["Envía ", ["n"], " mensajes, uno por tarjeta"],
-  "54675aea857ac955": [["card"], ": responde todas las preguntas para enviarla"],
-  "31a327baa2162c67": "No se pueden reabrir preguntas en este entorno.",
-  "78d8394b95312e38": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se descartó ", ["count"], " pregunta"],
-        "other": ["Se descartaron ", ["count"], " preguntas"]
-      }
-    ]
-  ],
-  "9f25feb90583ab95": "Reabrir",
-  "185833e2b8d0dce2": "No se pudo reabrir la pregunta.",
-  "85f940b320ac55cf": "Pedir que las haga como preguntas",
-  "68e0659cf15860dd": "No se pudo enviar el mensaje"
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

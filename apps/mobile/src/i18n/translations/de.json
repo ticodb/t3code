@@ -1,6 +1,4 @@
 {
-  "f6f27d2ebdf5cb5a": "Fragekarten",
-  "79496c718c2d20fc": "Agenten fragen über Karten nach, die du per Klick beantworten kannst. Ist die Funktion aus, fragen sie im Chat als Text.",
   "58340a699c9ec941": "Nebenchat",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread auf ", ["machine"]],
@@ -2863,6 +2861,7 @@
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
+  "31a327baa2162c67": "Fragen können in dieser Umgebung nicht erneut geöffnet werden.",
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Gib den vollständigen Namen im Format Besitzer/Repository ein.",
@@ -3320,6 +3319,34 @@
   "87bf9917a9349f91": [["hours"], " Std. ", ["minutes"], " Min."],
   "16fdda75ed209332": "Die Umgebung hat keine Sitzung.",
   "73697a9ce78c8797": "Die Quellumgebung ist nicht verbunden.",
+  "8a8dcbd4db7b9024": ["Karte ", ["n"]],
+  "262ad34f88759a4d": ["Frage ", ["n"], " von ", ["total"]],
+  "8add4081e25298b3": "Beantwortet",
+  "3621b68bdaed7854": "Übersprungen",
+  "21fed156edf56502": "Offen",
+  "745a242d435e8efd": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " Frage"],
+        "other": [["n"], " Fragen"]
+      }
+    ]
+  ],
+  "6da5b998d4b9c78d": "Antwort eingeben",
+  "25a5c52091784941": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["n"], " Antwort senden"],
+        "other": [["n"], " Antworten senden"]
+      }
+    ]
+  ],
+  "54675aea857ac955": [["card"], ": Beantworte alle Fragen, um die Karte zu senden"],
+  "4da1c3182f0243aa": ["Sendet ", ["n"], " Nachrichten, eine pro Karte"],
   "a4737907fab5726a": "Der Ordner für Threads ohne Projekt ist noch nicht auf diesem Gerät angekommen. Versuche es erneut.",
   "6a34c0d17c259cc9": "Kein Projekt",
   "c4b7304c1507325a": [
@@ -5495,6 +5522,16 @@
       }
     ]
   ],
+  "78d8394b95312e38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Frage verworfen"],
+        "other": [["count"], " Fragen verworfen"]
+      }
+    ]
+  ],
   "49b406b255637447": "Vorschau nur für Dateien unter 50 MB.",
   "ad271893f311ae30": "Dieses Archiv enthält mehr als 2.048 Einträge.",
   "81cddad25a0e45f4": "Ein Pfad im Archiv ist zu lang für die Vorschau.",
@@ -5825,6 +5862,7 @@
   "c77fb2068a5a56ec": "Anbieter",
   "bc8eac5a8919c85d": "Wartung",
   "09c824c2dfe2fb8c": "Benachrichtigungen",
+  "5fe9c8f3a4175a57": "Rollen",
   "b9048fe222bb7936": "Info",
   "92d06a062c5b5236": "Umgebung hinzufügen",
   "816a5b426cba009e": "Archiv",
@@ -7824,6 +7862,7 @@
   "e5303c69b96c06dc": "Änderungen prüfen",
   "d06b4f34bb41ab30": "PR-Link oder Thread kopieren",
   "ee6c5844f9bfa854": "Mit Gast teilen",
+  "37217296b2d03faf": "In ein Projekt verschieben…",
   "338147cdb95ab166": "Auf einem anderen Rechner fortsetzen",
   "4e5476e3ca5fb3ab": ["Neuer Thread · ", ["environment"]],
   "f101ed3586e8039c": "Befehlspalette schließen",
@@ -7866,6 +7905,7 @@
   "b7dc7d87177ab427": "Das Projekt wurde erstellt, ist aber noch nicht auf diesem Gerät angekommen. Es erscheint in der Projektliste, sobald die Verbindung aufgeholt hat.",
   "f547f83be0bbe900": "Ohne ersten Commit erstellt",
   "9311d191093f2b50": ["Das ", ["provider"], "-Repository konnte nicht erstellt werden"],
+  "3b89afbe41e33667": "Ordnerpfad",
   "ea5758af01cd62b9": "Starte eine Umgebung oder verbinde sie erneut, bevor du ein Projekt hinzufügst.",
   "e0d8f72e5eb2c0a9": [["provider"], "-Repository"],
   "50202720d8a9c7b6": "Von einer Remote-URL klonen",
@@ -7889,6 +7929,9 @@
   "47d6ff1f1ce9259b": "Projekt erstellen",
   "773b27e0db18f18e": "Vorhandenes Projekt hinzufügen",
   "ba013365eeb16a3c": "Einen Ordner öffnen oder ein Repository klonen",
+  "a2b6a9bf7a33afb7": "Projektordner ändern",
+  "e7bd97e7e42f893c": "Arbeitsordner auswählen",
+  "39db243430e8a76e": "Ordner verwenden",
   "a0f6a0dbc5d114e1": "Auf diesem Gerät wartet noch eine Nachricht auf den Versand. Sende oder verwirf sie zuerst.",
   "36ece9a6a959f73c": "Das Klonen konnte nicht gestartet werden.",
   "314c0ce228e82d6e": "Klonziel",
@@ -9449,6 +9492,10 @@
   "785d723afe13e35d": "Nach Updates suchen",
   "a6fb12d3c1a0859c": "Update wiederholen",
   "72dea87608e4858d": ["Auf ", ["version"], " aktualisieren"],
+  "627cb15ba38afc2b": "Anmeldedaten",
+  "617063b5546dae28": "Gespeicherte Anmeldedaten konnten nicht geladen werden.",
+  "d18d085ee287b5c4": "Anmeldedaten werden geladen",
+  "695024bd161907ef": "Noch keine Anmeldedaten. Füge sie in der Desktop- oder Web-App hinzu.",
   "b752d257b98e76e8": "Git-Repository",
   "bf3283f05a785a2d": "Ordner",
   "e9e59cea46148bff": "Fehlt",
@@ -9767,6 +9814,11 @@
     },
     " auf der Anmeldeseite ein."
   ],
+  "91f782c6268111ee": "PM",
+  "3ce0179b0a9e5c69": "Keine Anbieter verfügbar",
+  "1a4a8e845b1c3a17": "Wähle ein Projekt mit einem Checkout in einer verbundenen Umgebung.",
+  "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
+  "cab169cc97af2bf8": "Bearbeite Rollen in der Desktop-App oder im Web.",
   "b10ae6065e6c2f3f": "Auf dieser Plattform nicht verfügbar",
   "776b57ff6b80a04d": "Einstellungen durchsuchen",
   "851798a4c85015c2": "Wird geprüft",
@@ -9943,14 +9995,25 @@
   "edb858c509e59378": "Fertige Absätze",
   "4049cded13bd35e9": "Jeden Absatz oder Codeblock anzeigen, sobald er vollständig ist.",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "1a4a8e845b1c3a17": "Wähle ein Projekt mit einem Checkout in einer verbundenen Umgebung.",
-  "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
+  "254a0df29d26ca17": "Gemischt",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Rolle"],
+        "other": [["count"], " Rollen"]
+      }
+    ]
+  ],
   "8a0d63098b57730b": "Standard-Arbeitsbereich",
   "87116d3aa4641da2": "Standardberechtigungen",
   "6e01051c277edcf0": "Antwort-Streaming",
   "080216bcb7953282": "Vorschau-Browser",
   "cc274ca68179cb42": "Browserzugriff für Agenten",
   "f10b70ce3d236ea6": "Agenten den In-App-Vorschau-Browser nutzen lassen.",
+  "f6f27d2ebdf5cb5a": "Fragekarten",
+  "79496c718c2d20fc": "Agenten fragen über Karten nach, die du per Klick beantworten kannst. Ist die Funktion aus, fragen sie im Chat als Text.",
   "b6bcd5a674924f68": "Pull Requests",
   "e2c145d54ad3df58": "Agenten-Credits beim Mergen entfernen",
   "a3fb8ed4e97fd182": "Erkannte Agenten-Credits aus Merge- und Squash-Nachrichten entfernen, sofern der Host das unterstützt; menschliche Co-Autoren bleiben erhalten. Gilt auch für Auto-Merge. Ausgenommen sind Merge-Queues, Stack-Merges und bestehende Commits.",
@@ -10374,6 +10437,7 @@
   "fd51645cde0e6cce": "bereich in arbeit",
   "f5de81fe9637381f": "neue threads",
   "5622387b1ada1068": "letztes projekt",
+  "c0eaf0b8b284c44e": "Rollen",
   "c51b91f33e09ec5c": "standard-arbeitsbereich",
   "732ee0e54c1a3a7a": "standardberechtigungen",
   "5b391681a87cebb2": "zugriff",
@@ -10519,6 +10583,7 @@
   "a931b140eb11a189": "Beendet",
   "3dd825618f648e2b": "Fehler",
   "d541200967925ba0": "Nicht gestartet",
+  "85f940b320ac55cf": "Als Fragen stellen",
   "d8253f319a36de54": "ChatGPT-Token-Freigabe ist aktiv",
   "38686ba99bc82e59": "ChatGPT-Freigabe ist an",
   "7aa72bb35c3ece19": "Berechtigte Nutzung läuft über deinen ChatGPT-Tarif. Guthabeneinstellungen und Limits werden in ChatGPT verwaltet.",
@@ -10939,6 +11004,10 @@
     ]
   ],
   "14e81fc5c0d311d9": "Benutzereingabe einklappen",
+  "91a8423785716104": "Alle Fragen",
+  "b81daff902d87761": "Vorherige Frage",
+  "5df4ae7aee07f400": "Nächste Frage",
+  "d433f36c4e38f6b9": "Alle verwerfen",
   "3e6dabf84db3ba18": "Antworten senden",
   "fab1b6c87b210073": "Ohne Antwort schließen",
   "4a498d0b15b91d52": "Benutzereingabe erforderlich",
@@ -11088,6 +11157,7 @@
   "9c285087ff3b7120": "Aufgabe bearbeiten",
   "2269639b96d04225": "Aufgabe konnte nicht gestartet werden",
   "63163a401eaea6cc": "Dein Prompt wurde im Projektentwurf behalten.",
+  "68e0659cf15860dd": "Nachricht konnte nicht gesendet werden",
   "ad38faa02e661207": "Runde gestoppt; der Agent wird noch beendet",
   "2340ea100bf80a50": "Runde gestoppt; der Agentenprozess läuft weiter",
   "411fb2e2b165a38c": [
@@ -11141,6 +11211,7 @@
   "2d70e3b344c65591": "Die Unterhaltung konnte nicht angezeigt werden",
   "84f4cf2931251360": "Sende Feedback, um diese Anfrage abzulehnen",
   "071b8c1c6ac06f60": "Sende eine Nachricht, um abzulehnen und den Agenten umzulenken",
+  "4cf9f622f256004d": "Arbeitsordner fehlt",
   "3931dd33281646aa": "Aufgabe wird gestartet…",
   "1e4799a24780496c": "Prompt-Link kopieren",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " Tokens"],
@@ -11501,6 +11572,16 @@
   ],
   "ad759f5617a56aad": "Sein Thread ist noch nicht verfügbar",
   "2a61b633ec5035a5": "Noch keine Agenten",
+  "16b4c53c12aac779": "Ordner auswählen",
+  "73ec94623d406aa9": "Ohne Projekt fortfahren",
+  "82bae19370780d87": "Erneut prüfen",
+  "498701a5b08b60f0": "Thread in ein Projekt verschieben",
+  "fcd156036dc2d6e9": "Der Arbeitsordner konnte nicht geändert werden.",
+  "6984eaf8ef935d1e": "Thread verschieben",
+  "0ee67c40e79362f8": "Arbeitsordner fehlt",
+  "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
+  "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
+  "6837963e9a802a65": "Aktueller Ordner",
   "d78f456d2f703d4b": ["Wird am ", ["date"], " fortgesetzt."],
   "d9bd02973d2041d5": ["Wurde am ", ["date"], " zurückgesetzt."],
   "08dda9f2f412fd4b": ["Wird am ", ["date"], " zurückgesetzt."],
@@ -11724,6 +11805,7 @@
   "3c857a9759c68dc6": "Wird neu erzeugt…",
   "a63790d180d14271": "Titel neu erzeugen",
   "dcdf040dcbb09692": "Vorbereitung des Arbeitsbereichs wiederholen",
+  "9f25feb90583ab95": "Wieder öffnen",
   "6c7a46304d5a10a9": ["Nutzungslimit erreicht. Versuche es nach ", ["resetTime"], " erneut."],
   "1879b8ed43369156": "Nutzungslimit erreicht.",
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
@@ -11755,6 +11837,7 @@
       }
     ]
   ],
+  "185833e2b8d0dce2": "Frage konnte nicht erneut geöffnet werden.",
   "e7588632064e0364": "Kopiert",
   "83be7aade7ff6360": "Angemeldet",
   "ec21b232e0eacd4a": "Anmelden",
@@ -12853,84 +12936,5 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "37217296b2d03faf": "In ein Projekt verschieben…",
-  "3b89afbe41e33667": "Ordnerpfad",
-  "a2b6a9bf7a33afb7": "Projektordner ändern",
-  "e7bd97e7e42f893c": "Arbeitsordner auswählen",
-  "39db243430e8a76e": "Ordner verwenden",
-  "4cf9f622f256004d": "Arbeitsordner fehlt",
-  "16b4c53c12aac779": "Ordner auswählen",
-  "73ec94623d406aa9": "Ohne Projekt fortfahren",
-  "82bae19370780d87": "Erneut prüfen",
-  "498701a5b08b60f0": "Thread in ein Projekt verschieben",
-  "fcd156036dc2d6e9": "Der Arbeitsordner konnte nicht geändert werden.",
-  "6984eaf8ef935d1e": "Thread verschieben",
-  "0ee67c40e79362f8": "Arbeitsordner fehlt",
-  "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
-  "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
-  "6837963e9a802a65": "Aktueller Ordner",
-  "5fe9c8f3a4175a57": "Rollen",
-  "254a0df29d26ca17": "Gemischt",
-  "d3097bc9d1671772": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Rolle"],
-        "other": [["count"], " Rollen"]
-      }
-    ]
-  ],
-  "91f782c6268111ee": "PM",
-  "3ce0179b0a9e5c69": "Keine Anbieter verfügbar",
-  "cab169cc97af2bf8": "Bearbeite Rollen in der Desktop-App oder im Web.",
-  "c0eaf0b8b284c44e": "Rollen",
-  "91a8423785716104": "Alle Fragen",
-  "d433f36c4e38f6b9": "Alle verwerfen",
-  "6da5b998d4b9c78d": "Antwort eingeben",
-  "8add4081e25298b3": "Beantwortet",
-  "3621b68bdaed7854": "Übersprungen",
-  "21fed156edf56502": "Offen",
-  "5df4ae7aee07f400": "Nächste Frage",
-  "b81daff902d87761": "Vorherige Frage",
-  "8a8dcbd4db7b9024": ["Karte ", ["n"]],
-  "262ad34f88759a4d": ["Frage ", ["n"], " von ", ["total"]],
-  "745a242d435e8efd": [
-    [
-      "n",
-      "plural",
-      {
-        "one": [["n"], " Frage"],
-        "other": [["n"], " Fragen"]
-      }
-    ]
-  ],
-  "25a5c52091784941": [
-    [
-      "n",
-      "plural",
-      {
-        "one": [["n"], " Antwort senden"],
-        "other": [["n"], " Antworten senden"]
-      }
-    ]
-  ],
-  "4da1c3182f0243aa": ["Sendet ", ["n"], " Nachrichten, eine pro Karte"],
-  "54675aea857ac955": [["card"], ": Beantworte alle Fragen, um die Karte zu senden"],
-  "31a327baa2162c67": "Fragen können in dieser Umgebung nicht erneut geöffnet werden.",
-  "78d8394b95312e38": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Frage verworfen"],
-        "other": [["count"], " Fragen verworfen"]
-      }
-    ]
-  ],
-  "9f25feb90583ab95": "Wieder öffnen",
-  "185833e2b8d0dce2": "Frage konnte nicht erneut geöffnet werden.",
-  "85f940b320ac55cf": "Als Fragen stellen",
-  "68e0659cf15860dd": "Nachricht konnte nicht gesendet werden"
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }

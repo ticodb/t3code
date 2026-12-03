@@ -1220,6 +1220,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "browser-profiles",
   },
   {
+    id: "browser-logins",
+    title: msg("Logins"),
+    to: "/settings/browser",
+    searchTerms: [msg("saved passwords website credentials sign in preview")],
+  },
+  {
     id: "browser-default-viewport",
     title: msg("Default browser viewport"),
     to: "/settings/browser",
