@@ -251,24 +251,86 @@ describe("announcing resolved thread requests", () => {
     return { events, [Symbol.dispose]: unsubscribe };
   }
 
+  it.each(["answered", "removed"] as const)(
+    "keeps drafts through dismiss and reopen until %s",
+    (end) => {
+      const key = userInputDraftKey(environmentId, threadId, first);
+      const answer = { selectedOptionValues: ["picked"] };
+      let drafts: Record<string, typeof answer> = { [key]: answer };
+      using _subscription = {
+        [Symbol.dispose]: onThreadRequestsResolved(({ retainedDraftRequestIds }) => {
+          drafts = pruneResolvedUserInputDrafts(
+            drafts,
+            environmentId,
+            threadId,
+            retainedDraftRequestIds,
+          );
+        }),
+      };
+      const announce = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
+      const request = {
+        id: first,
+        kind: "user_input",
+        responseCapability: { type: "message" },
+        status: "pending",
+      } as const;
+      const dismissed = { ...request, status: "resolved", decision: "cancel" } as const;
+      announce([request]);
+      announce([dismissed]);
+      expect(drafts[key]).toBe(answer);
+      announce([request]);
+      expect(drafts[key]).toBe(answer);
+      if (end === "answered") {
+        announce([{ ...request, status: "resolved", answers: { question: "picked" } }]);
+      } else {
+        announce([dismissed]);
+        announce([]);
+      }
+      expect(drafts[key]).toBeUndefined();
+    },
+  );
+
   it("announces the first projection, then only when a request leaves pending", () => {
     using recorder = record();
     const announce = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
 
-    const pending = (id: RuntimeRequestId) => ({ id, status: "pending" as const });
+    const pending = (id: RuntimeRequestId) => ({
+      id,
+      status: "pending" as const,
+      kind: "user_input" as const,
+      responseCapability: { type: "message" as const },
+    });
     announce([pending(first)]);
     announce([pending(first), pending(second)]);
     announce([pending(first), pending(second)]);
-    announce([{ id: first, status: "cancelled" }, pending(second)]);
+    announce([{ ...pending(first), status: "cancelled" }, pending(second)]);
     announce([
-      { id: first, status: "cancelled" },
-      { id: second, status: "resolved" },
+      { ...pending(first), status: "cancelled" },
+      { ...pending(second), status: "resolved" },
     ]);
 
     expect(recorder.events).toEqual([
-      { environmentId, threadId, pendingRequestIds: [first], unansweredRequestIds: [] },
-      { environmentId, threadId, pendingRequestIds: [second], unansweredRequestIds: [first] },
-      { environmentId, threadId, pendingRequestIds: [], unansweredRequestIds: [first] },
+      {
+        environmentId,
+        threadId,
+        pendingRequestIds: [first],
+        retainedDraftRequestIds: [first],
+        unansweredRequestIds: [],
+      },
+      {
+        environmentId,
+        threadId,
+        pendingRequestIds: [second],
+        retainedDraftRequestIds: [second],
+        unansweredRequestIds: [first],
+      },
+      {
+        environmentId,
+        threadId,
+        pendingRequestIds: [],
+        retainedDraftRequestIds: [],
+        unansweredRequestIds: [first],
+      },
     ]);
   });
 });

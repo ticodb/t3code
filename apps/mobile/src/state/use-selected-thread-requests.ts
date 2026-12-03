@@ -43,7 +43,7 @@ import {
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
-import { environmentThreadDetails, threadEnvironment } from "./threads";
+import { threadEnvironment } from "./threads";
 import {
   flattenPendingUserInputQuestions,
   planPendingUserInputResponses,
@@ -111,11 +111,11 @@ function setUserInputDraftCustomAnswer(
   });
 }
 
-/** Drops a thread's answer and attachment drafts for every request outside `pendingRequestIds`. */
+/** Drops a thread's answer and attachment drafts for every request outside `retainedDraftRequestIds`. */
 function pruneResolvedRequestDrafts(
   environmentId: EnvironmentId,
   threadId: ThreadId,
-  pendingRequestIds: ReadonlyArray<RuntimeRequestId>,
+  retainedDraftRequestIds: ReadonlyArray<RuntimeRequestId>,
   unansweredRequestIds: ReadonlyArray<RuntimeRequestId> = [],
 ): void {
   const drafts = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
@@ -123,7 +123,7 @@ function pruneResolvedRequestDrafts(
     drafts,
     environmentId,
     threadId,
-    pendingRequestIds,
+    retainedDraftRequestIds,
   );
   if (prunedDrafts !== drafts) appAtomRegistry.set(userInputDraftsByRequestKeyAtom, prunedDrafts);
 
@@ -134,7 +134,7 @@ function pruneResolvedRequestDrafts(
   const resolved = resolvedQuestionDraftKeys(
     new Set([...Object.keys(attachmentDrafts), ...Object.keys(counts)]),
     prefix,
-    pendingRequestIds,
+    retainedDraftRequestIds,
   );
   const discard = new Set(resolvedQuestionDraftKeys(resolved, prefix, unansweredRequestIds));
   const threadKey = scopedThreadKey(environmentId, threadId);
@@ -172,33 +172,17 @@ function returnUnsentAttachmentsToThreadDraft(
 
 // Resolution can come from anywhere: another device, an interrupt, the turn
 // ending, or a reload over drafts for requests that resolved meanwhile.
-onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
-  returnUnsentAttachmentsToThreadDraft(environmentId, threadId, unansweredRequestIds);
-  pruneResolvedRequestDrafts(environmentId, threadId, pendingRequestIds, unansweredRequestIds);
-});
-
-/**
- * Drops `answeredRequestId`'s drafts as soon as the server accepts the
- * response, before the projection push that resolves it lands.
- */
-function collectAnsweredRequestDrafts(
-  environmentId: EnvironmentId,
-  threadId: ThreadId,
-  answeredRequestId: RuntimeRequestId,
-) {
-  const current = appAtomRegistry.get(
-    environmentThreadDetails.pendingRequestsAtom({ environmentId, threadId }),
-  );
-  // Missing detail is not resolution.
-  if (current === null) return;
-  pruneResolvedRequestDrafts(
-    environmentId,
-    threadId,
-    [...current.approvals, ...current.userInputs]
-      .map((request) => request.requestId)
-      .filter((requestId) => requestId !== answeredRequestId),
-  );
-}
+onThreadRequestsResolved(
+  ({ environmentId, threadId, retainedDraftRequestIds, unansweredRequestIds }) => {
+    returnUnsentAttachmentsToThreadDraft(environmentId, threadId, unansweredRequestIds);
+    pruneResolvedRequestDrafts(
+      environmentId,
+      threadId,
+      retainedDraftRequestIds,
+      unansweredRequestIds,
+    );
+  },
+);
 
 export function useSelectedThreadRequests() {
   const respondToApproval = useAtomCommand(
@@ -421,7 +405,7 @@ export function useSelectedThreadRequests() {
         })),
       );
     }
-    const result = await respondToUserInput({
+    return respondToUserInput({
       environmentId: selectedThreadShell.environmentId,
       input: {
         threadId: selectedThreadShell.id,
@@ -432,14 +416,6 @@ export function useSelectedThreadRequests() {
           : {}),
       },
     });
-    if (result._tag === "Success") {
-      collectAnsweredRequestDrafts(
-        selectedThreadShell.environmentId,
-        selectedThreadShell.id,
-        card.requestId,
-      );
-    }
-    return result;
   };
 
   const onSubmitUserInput = () =>
@@ -447,21 +423,13 @@ export function useSelectedThreadRequests() {
 
   const dismissCard = async (requestId: RuntimeRequestId) => {
     if (!selectedThreadShell) return;
-    const result = await dismissUserInput({
+    return dismissUserInput({
       environmentId: selectedThreadShell.environmentId,
       input: {
         threadId: selectedThreadShell.id,
         requestId,
       },
     });
-    if (result._tag === "Success") {
-      collectAnsweredRequestDrafts(
-        selectedThreadShell.environmentId,
-        selectedThreadShell.id,
-        requestId,
-      );
-    }
-    return result;
   };
 
   const onDismissUserInput = (requestId?: RuntimeRequestId) =>

@@ -278,8 +278,22 @@ it.each([
   const closeQuestion = () => {
     appAtomRegistry.set(requests, { approvals: [], userInputs: [] });
     const announce = makeThreadRequestsResolvedAnnouncer(thread.environmentId, thread.threadId);
-    announce([{ id: requestId, status: "pending" }]);
-    announce([{ id: requestId, status: "cancelled" }]);
+    announce([
+      {
+        id: requestId,
+        status: "pending",
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      },
+    ]);
+    announce([
+      {
+        id: requestId,
+        status: "cancelled",
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      },
+    ]);
   };
   if (edit === "question-close") closeQuestion();
   let slotsDuringSerialization: number | undefined;

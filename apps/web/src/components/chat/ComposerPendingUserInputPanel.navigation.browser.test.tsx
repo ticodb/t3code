@@ -286,8 +286,18 @@ it("isolates drafts by environment, thread and request and discards only resolve
       environmentId,
       threadRef.threadId,
     )([
-      { id: RuntimeRequestId.make("first"), status: "resolved" },
-      { id: RuntimeRequestId.make("second"), status: "pending" },
+      {
+        id: RuntimeRequestId.make("first"),
+        status: "resolved",
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      },
+      {
+        id: RuntimeRequestId.make("second"),
+        status: "pending",
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      },
     ]),
   );
   for (const [index, scope] of scopes.entries()) {

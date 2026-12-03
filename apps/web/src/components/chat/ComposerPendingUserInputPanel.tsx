@@ -7,7 +7,7 @@ import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import {
   normalizeSelectedOptionValues,
-  pendingUserInputCardLabel,
+  pendingUserInputHeaderCardLabel,
   pendingUserInputGroupLabel,
   pendingUserInputSendHints,
   pendingUserInputSendLabel,
@@ -190,6 +190,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     setShowOverview(false);
     onJump(index);
   };
+  const headerCardLabel = pendingUserInputHeaderCardLabel(activeStep, multipleCards, m);
   const status = multipleQuestions
     ? steps.map((step) => pendingUserInputStepStatus(step, draftsByCard, navigation, m))
     : [];
@@ -208,17 +209,17 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
         <span
           className={cn(
             "min-w-0 text-muted-foreground",
-            isCollapsed || multipleCards ? "max-w-1/2 truncate" : "wrap-anywhere",
+            isCollapsed || headerCardLabel ? "max-w-1/2 truncate" : "wrap-anywhere",
           )}
           dir={textDirection(activeQuestion.header)}
         >
           {activeQuestion.header}
         </span>
-        {multipleCards ? (
+        {headerCardLabel ? (
           <>
             <ComposerBanner.Separator />
             <span className="min-w-0 truncate text-muted-foreground" dir="auto">
-              {pendingUserInputCardLabel(activeStep, m)}
+              {headerCardLabel}
             </span>
           </>
         ) : null}

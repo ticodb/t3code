@@ -36,7 +36,7 @@ import {
   activeUserInputStepIndex,
   isPendingUserInputOptionSelected,
   moveToUserInputStep,
-  pendingUserInputCardLabel,
+  pendingUserInputHeaderCardLabel,
   pendingUserInputGroupLabel,
   pendingUserInputSendHints,
   pendingUserInputSendLabel,
@@ -64,7 +64,7 @@ export interface PendingUserInputCardProps {
   readonly maxHeight: DerivedValue<number>;
   readonly collapsed: boolean;
   readonly onToggleCollapsed: () => void;
-  readonly onStopThread?: () => void;
+  readonly onStopThread?: (() => void) | undefined;
   readonly cardProgress: SharedValue<number>;
   readonly cardCoverage: SharedValue<number>;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
@@ -203,6 +203,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
 
   if (!activeStep || !prompt) return null;
   const { question } = activeStep;
+  const headerCardLabel = pendingUserInputHeaderCardLabel(activeStep, multipleCards, m);
   const draft = draftsByCard.get(prompt.requestId)?.[question.id];
   const status = multipleQuestions
     ? steps.map((step) => pendingUserInputStepStatus(step, draftsByCard, navigation, m))
@@ -220,7 +221,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
       icon="stop.fill"
       variant="danger"
-      className="h-9 w-9"
       disabled={!props.canOperateThread}
       onPress={props.onStopThread}
     />
@@ -290,21 +290,14 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           className="flex-1 flex-row items-start gap-2"
         >
           <View className="flex-1 gap-2.5">
-            {multipleQuestions ? (
-              <Text numberOfLines={2} className="font-t3-bold text-base text-foreground">
-                {question.header}
-                {multipleCards ? ` · ${pendingUserInputCardLabel(activeStep, m)}` : ""}
-              </Text>
-            ) : (
-              <>
-                <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-                  <T>User input needed</T>
-                </Text>
-                <Text className="font-t3-bold text-lg text-foreground">
-                  <T>Fill in the pending answers</T>
-                </Text>
-              </>
-            )}
+            <Text
+              numberOfLines={2}
+              className="font-t3-bold text-base text-foreground"
+              style={proseDirectionStyle(question.header, setDirection)}
+            >
+              {question.header}
+              {headerCardLabel ? ` · ${headerCardLabel}` : ""}
+            </Text>
           </View>
           <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
             <SymbolView
@@ -324,7 +317,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           </Text>
           <Button
             label={gt`All questions`}
-            size="compact"
             tone={overview ? "secondary" : "text"}
             onPress={() => setShowOverview(!overview)}
           />
@@ -352,7 +344,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   accessibilityLabel={`${pendingUserInputStepLabel(index + 1, questionCount, m)} · ${status[index]?.label}`}
                   onPress={() => jump(index)}
                   className={cn(
-                    "h-9 w-8 items-center justify-center rounded-md active:bg-subtle",
+                    "h-[44px] w-[44px] items-center justify-center rounded-md active:bg-subtle",
                     step.questionIndex === 0 && index > 0 && "ml-2",
                   )}
                 >
@@ -426,14 +418,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               </Text>
             ) : null}
             <View className="gap-2 pt-1">
-              {!multipleQuestions ? (
-                <Text
-                  className="font-t3-bold text-xs uppercase tracking-[1px] text-foreground-muted"
-                  style={proseDirectionStyle(question.header, setDirection)}
-                >
-                  {question.header}
-                </Text>
-              ) : null}
               {prompt.context ? (
                 <QuestionText markdown={prompt.context} {...markdownProps} />
               ) : null}
@@ -551,7 +535,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                 label={gt`Dismiss all`}
                 icon="xmark"
                 tone="text"
-                size="compact"
                 disabled={isResponding || !props.canOperateThread}
                 onPress={() => void props.onDismiss()}
               />

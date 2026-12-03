@@ -181,6 +181,14 @@ it("steps through and sends two cards, and shows every question in the overview"
   const pip = (index: number) =>
     screen.getByRole("button", { name: new RegExp(`^Question ${index} of 9 ·`) });
   await expect.element(count(1)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Rollout", exact: true })).toBeVisible();
+  if (import.meta.env.VITE_CAPTURE_QUESTION_STEPPER === "header") {
+    await commands.resetPointer();
+    await screen.getByTestId("question-stepper").screenshot({
+      path: "../../../../../.t3/question-stepper-header-light.png",
+      animations: "disabled",
+    });
+  }
   await expect.element(screen.getByRole("button", { name: "Answer to send" })).toBeDisabled();
   expect(screen.container.querySelectorAll("[data-question-step]")).toHaveLength(9);
   expect(parseFloat(getComputedStyle(pip(6).element()).marginInlineStart)).toBeGreaterThan(0);
@@ -201,6 +209,7 @@ it("steps through and sends two cards, and shows every question in the overview"
   await pip(5).click();
   await screen.getByRole("button", { name: "Next question" }).click();
   await expect.element(count(6)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /Monitoring.*Card 2/ })).toBeVisible();
   await userEvent.keyboard("1");
   await expect.element(pip(6)).toHaveAttribute("data-question-step", "answered");
   await screen.getByRole("button", { name: "Previous question" }).click();

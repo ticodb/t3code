@@ -311,6 +311,7 @@ export interface ThreadDetailScreenProps {
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
+  readonly onStopUserInputRun?: () => void;
   /** Present while the thread's queue is held. */
   readonly onResumeQueue: (() => Promise<void>) | null;
   readonly missingWorkspace?: ReturnType<typeof useMissingWorkspace>;
@@ -1933,7 +1934,7 @@ function ThreadDetailBody(
                             maxHeight={pendingUserInputMaxHeight}
                             collapsed={userInputCollapsed}
                             onToggleCollapsed={handleToggleUserInputCollapsed}
-                            onStopThread={props.onStopThread}
+                            onStopThread={props.onStopUserInputRun}
                             cardProgress={userInputCardProgress}
                             cardCoverage={userInputCardCoverage}
                             onLayout={

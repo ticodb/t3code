@@ -21,8 +21,16 @@ vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   View: ({ children }: Children) => <div>{children}</div>,
   ScrollView: ({ children }: Children) => <div>{children}</div>,
-  Pressable: ({ children, onPress }: Children & { onPress?: () => void }) => (
-    <div onClick={onPress}>{children}</div>
+  Pressable: (
+    props: Children & {
+      onPress?: () => void;
+      accessibilityLabel?: string;
+      className?: string;
+    },
+  ) => (
+    <div onClick={props.onPress} aria-label={props.accessibilityLabel} className={props.className}>
+      {props.children}
+    </div>
   ),
 }));
 vi.mock("react-native-reanimated", () => {
@@ -40,8 +48,10 @@ vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: Children) => <span>{children}</span>,
 }));
-vi.mock("../../components/ui/ControlPill", () => ({ ControlPill: () => null }));
-vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
+vi.mock("../../components/ui/useAndroidControlSizing", () => ({
+  useAndroidControlSizing: () => ({ smallIconSize: 16 }),
+}));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("./QuestionAttachments", () => ({ QuestionAttachments: () => null }));
 vi.mock("../files/FileMarkdownPreview", () => ({
   useMarkdownPreviewStyles: () => ({ nativeTextStyle: {} }),
@@ -74,7 +84,11 @@ vi.mock("@react-navigation/native", () => ({
 
 import { PendingUserInputCard } from "./PendingUserInputCard";
 
-function setup(questionMarkdown: string, context?: string) {
+function setup(
+  questionMarkdown: string,
+  context?: string,
+  stepper?: { onStopThread?: () => void },
+) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   harness.navigate = [];
   harness.openedUrls = [];
@@ -96,7 +110,14 @@ function setup(questionMarkdown: string, context?: string) {
       },
     ],
   };
-  const steps = flattenPendingUserInputQuestions([pendingUserInput]);
+  const steps = flattenPendingUserInputQuestions(
+    stepper
+      ? [
+          { ...pendingUserInput, dismissible: true },
+          { ...pendingUserInput, dismissible: true, requestId: "request-2" as RuntimeRequestId },
+        ]
+      : [pendingUserInput],
+  );
   const draftsByCard = new Map();
   const container = document.createElement("div");
   const root = createRoot(container);
@@ -118,6 +139,7 @@ function setup(questionMarkdown: string, context?: string) {
         cardCoverage={{ value: 0, set: () => {} } as never}
         collapsed={false}
         onToggleCollapsed={() => {}}
+        onStopThread={stepper?.onStopThread}
         onSelectOption={() => {}}
         onChangeCustomAnswer={() => {}}
         onSubmit={async () => {}}
@@ -126,6 +148,7 @@ function setup(questionMarkdown: string, context?: string) {
     ),
   );
   return {
+    container,
     async pressLink(label: string) {
       const link = [...container.querySelectorAll("button")].find(
         (button) => button.textContent === label,
@@ -164,4 +187,20 @@ it("opens a workspace file link from the card context", async () => {
       { environmentId: "env-1", threadId: "thread-1", path: ["docs", "retry-plan.md"], line: "3" },
     ],
   ]);
+});
+
+it("gives stepper controls 44-point targets and only renders Stop with an active stop action", () => {
+  using running = setup("Choose a rollout", undefined, { onStopThread: () => {} });
+  const target = (label: string) =>
+    running.container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+  const dot = running.container.querySelector<HTMLElement>('[aria-label^="Question 1 of 2"]')!;
+  expect([...dot.classList]).toEqual(expect.arrayContaining(["h-[44px]", "w-[44px]"]));
+  expect([...target("Stop").classList]).toEqual(expect.arrayContaining(["h-[44px]", "w-[44px]"]));
+  for (const label of ["All questions", "Dismiss all"]) {
+    expect(target(label).classList.contains("min-h-[44px]")).toBe(true);
+    expect(target(label).classList.contains("px-6")).toBe(true);
+  }
+
+  using idle = setup("Choose a rollout", undefined, {});
+  expect(idle.container.querySelector('[aria-label="Stop"]')).toBeNull();
 });

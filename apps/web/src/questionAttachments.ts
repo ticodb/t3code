@@ -223,34 +223,42 @@ function returnUnsentAnswersToThreadDraft(
 // Resolution can come from anywhere: another device, an interrupt, the turn
 // ending, or a reload over drafts for requests resolved meanwhile. One listener,
 // so unsent answers and their chips are read before their drafts are pruned.
-onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
-  returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
-  usePendingUserInputAnswers.setState(
-    (existing) =>
-      pruneResolvedUserInputDrafts(existing, environmentId, threadId, pendingRequestIds),
-    true,
-  );
-  const navigationKey = userInputDraftKey(environmentId, threadId, undefined);
-  usePendingUserInputNavigation.setState((existing) => {
-    const navigation = existing[navigationKey];
-    if (!navigation) return existing;
-    const next = { ...existing };
-    if (pendingRequestIds.length === 0) {
-      delete next[navigationKey];
-    } else {
-      next[navigationKey] = {
-        active:
-          navigation.active && pendingRequestIds.includes(navigation.active.requestId)
-            ? navigation.active
-            : undefined,
-        skipped: Object.fromEntries(
-          Object.entries(navigation.skipped ?? {}).filter(([, id]) =>
-            pendingRequestIds.includes(id),
+onThreadRequestsResolved(
+  ({
+    environmentId,
+    threadId,
+    pendingRequestIds,
+    retainedDraftRequestIds,
+    unansweredRequestIds,
+  }) => {
+    returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
+    usePendingUserInputAnswers.setState(
+      (existing) =>
+        pruneResolvedUserInputDrafts(existing, environmentId, threadId, retainedDraftRequestIds),
+      true,
+    );
+    const navigationKey = userInputDraftKey(environmentId, threadId, undefined);
+    usePendingUserInputNavigation.setState((existing) => {
+      const navigation = existing[navigationKey];
+      if (!navigation) return existing;
+      const next = { ...existing };
+      if (pendingRequestIds.length === 0) {
+        delete next[navigationKey];
+      } else {
+        next[navigationKey] = {
+          active:
+            navigation.active && pendingRequestIds.includes(navigation.active.requestId)
+              ? navigation.active
+              : undefined,
+          skipped: Object.fromEntries(
+            Object.entries(navigation.skipped ?? {}).filter(([, id]) =>
+              pendingRequestIds.includes(id),
+            ),
           ),
-        ),
-      };
-    }
-    return next;
-  }, true);
-  pruneResolvedQuestionAttachmentDrafts(environmentId, threadId, pendingRequestIds);
-});
+        };
+      }
+      return next;
+    }, true);
+    pruneResolvedQuestionAttachmentDrafts(environmentId, threadId, retainedDraftRequestIds);
+  },
+);

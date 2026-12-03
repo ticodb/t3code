@@ -182,7 +182,14 @@ it.each(["available", "full", "duplicate"] as const)(
     makeThreadRequestsResolvedAnnouncer(
       environmentId,
       threadId,
-    )([{ id: requestId, status: "cancelled" }]);
+    )([
+      {
+        id: requestId,
+        status: "cancelled",
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      },
+    ]);
     if (capacity !== "available") {
       expect(holdSend(send)).toBe(true);
     }

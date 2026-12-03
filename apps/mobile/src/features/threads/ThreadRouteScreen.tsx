@@ -1414,6 +1414,9 @@ function ThreadRouteContent(
         onRemoveDraftImage={composer.onRemoveDraftImage}
         serverConfig={serverConfig}
         onStopThread={handleRequestStopThread}
+        {...(composer.interruptibleRunId !== null
+          ? { onStopUserInputRun: handleRequestStopThread }
+          : {})}
         missingWorkspace={missingWorkspace}
         onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
         onSendMessage={composer.onSendMessage}

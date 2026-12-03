@@ -425,8 +425,10 @@ export function resolvedQuestionDraftKeys(
 export interface ThreadRequestsResolved {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  /** Every request the thread still waits on; drafts for any other request are stale. */
+  /** Every request the thread still waits on. */
   readonly pendingRequestIds: ReadonlyArray<RuntimeRequestId>;
+  /** Pending requests and dismissed cards that can be reopened. */
+  readonly retainedDraftRequestIds: ReadonlyArray<RuntimeRequestId>;
   /** Requests that closed without an answer (cancelled or expired), so typed drafts were never sent. */
   readonly unansweredRequestIds: ReadonlyArray<RuntimeRequestId>;
 }
@@ -458,35 +460,56 @@ function notifyThreadRequestsResolved(event: ThreadRequestsResolved): void {
   }
 }
 
+type DraftRuntimeRequest = Pick<
+  OrchestrationV2ThreadProjection["runtimeRequests"][number],
+  "id" | "status" | "kind" | "responseCapability" | "decision" | "answers"
+>;
+
 /**
- * Tracks one thread's announced pending requests. Feed it the runtime requests
- * of each authoritative projection; it notifies on the first one and whenever an
- * announced request is no longer pending. New requests alone stay quiet.
+ * Announce when a request leaves pending or when a dismissed card is removed.
+ * A reopened card keeps its drafts and rejoins the pending set.
  */
 export function makeThreadRequestsResolvedAnnouncer(
   environmentId: EnvironmentId,
   threadId: ThreadId,
 ) {
-  let announced: ReadonlySet<RuntimeRequestId> | null = null;
-  return (
-    runtimeRequests: ReadonlyArray<
-      Pick<OrchestrationV2ThreadProjection["runtimeRequests"][number], "id" | "status">
-    >,
-  ) => {
-    const pendingRequestIds = runtimeRequests.flatMap((request) =>
-      request.status === "pending" ? [request.id] : [],
-    );
-    const pending = new Set(pendingRequestIds);
-    const resolvedSome = announced === null || [...announced].some((id) => !pending.has(id));
-    announced = pending;
+  let previousRequests: ReadonlyArray<DraftRuntimeRequest> | undefined;
+  let previousPending = new Set<RuntimeRequestId>();
+  let previousRetained = new Set<RuntimeRequestId>();
+  return (runtimeRequests: ReadonlyArray<DraftRuntimeRequest>) => {
+    if (runtimeRequests === previousRequests) return;
+    const pending = new Set<RuntimeRequestId>();
+    const retained = new Set<RuntimeRequestId>();
+    const unansweredRequestIds: RuntimeRequestId[] = [];
+    for (const request of runtimeRequests) {
+      if (request.status === "pending") {
+        pending.add(request.id);
+        retained.add(request.id);
+      } else if (
+        request.status === "resolved" &&
+        request.kind === "user_input" &&
+        request.responseCapability.type === "message" &&
+        request.answers === undefined &&
+        (request.decision === "cancel" || request.decision === "decline")
+      ) {
+        retained.add(request.id);
+      } else if (request.status === "cancelled" || request.status === "expired") {
+        unansweredRequestIds.push(request.id);
+      }
+    }
+    const resolvedSome =
+      previousRequests === undefined ||
+      [...previousPending].some((id) => !pending.has(id)) ||
+      [...previousRetained].some((id) => !retained.has(id));
+    previousRequests = runtimeRequests;
+    previousPending = pending;
+    previousRetained = retained;
     if (!resolvedSome) return;
-    const unansweredRequestIds = runtimeRequests.flatMap((request) =>
-      request.status === "cancelled" || request.status === "expired" ? [request.id] : [],
-    );
     notifyThreadRequestsResolved({
       environmentId,
       threadId,
-      pendingRequestIds,
+      pendingRequestIds: [...pending],
+      retainedDraftRequestIds: [...retained],
       unansweredRequestIds,
     });
   };

@@ -7,6 +7,7 @@ import {
   flattenPendingUserInputQuestions,
   moveToUserInputStep,
   pendingUserInputStepStatus,
+  pendingUserInputHeaderCardLabel,
   planPendingUserInputResponses,
   sendReadyUserInputCards,
   isPendingUserInputOptionSelected,
@@ -340,6 +341,13 @@ describe("pending user input stepper", () => {
     expect(new Set(steps.map(({ key }) => key)).size).toBe(steps.length);
     expect(steps[2]?.card.context).toBe(askUserCard.context);
     expect(steps[2]?.contextLabel).toBe("From retry plan and README.md");
+  });
+
+  it("only adds a card number to the header for a contextless card among several cards", () => {
+    const [contextless, , withContext] = flattenPendingUserInputQuestions([askUserCard, codexCard]);
+    expect(pendingUserInputHeaderCardLabel(contextless!, false)).toBeNull();
+    expect(pendingUserInputHeaderCardLabel(contextless!, true)).toBe("Card 1");
+    expect(pendingUserInputHeaderCardLabel(withContext!, true)).toBeNull();
   });
 
   it("sends one response per ready card in order and holds partially answered Codex cards", async () => {

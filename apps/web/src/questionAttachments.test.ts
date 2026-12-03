@@ -149,8 +149,13 @@ it("clears attachment drafts for requests the thread resolved, wherever they wer
     environmentId,
     threadId,
   )([
-    { id: pending, status: "pending" },
-    { id: resolved, status: "resolved" },
+    { id: pending, status: "pending", kind: "user_input", responseCapability: { type: "message" } },
+    {
+      id: resolved,
+      status: "resolved",
+      kind: "user_input",
+      responseCapability: { type: "message" },
+    },
   ]);
 
   expect(store.getComposerDraft(keep)?.prompt).toBe("Answer context");
@@ -212,7 +217,10 @@ it.each(["cancelled", "expired"] as const)(
       },
     });
 
-    makeThreadRequestsResolvedAnnouncer(environmentId, threadId)([{ id: request, status }]);
+    makeThreadRequestsResolvedAnnouncer(
+      environmentId,
+      threadId,
+    )([{ id: request, status, kind: "user_input", responseCapability: { type: "message" } }]);
 
     expect(store.getComposerDraft({ environmentId, threadId })).toMatchObject({
       prompt: `Earlier draft\n\n${answer}\n\nAlso this`,
@@ -255,8 +263,13 @@ it.each(["cancelled", "expired"] as const)(
       environmentId,
       threadId,
     )([
-      { id: unanswered, status },
-      { id: answered, status: "resolved" },
+      { id: unanswered, status, kind: "user_input", responseCapability: { type: "message" } },
+      {
+        id: answered,
+        status: "resolved",
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      },
     ]);
 
     expect(getPreparingComposerImages(target).map(({ id }) => id)).toEqual([

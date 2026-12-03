@@ -687,8 +687,13 @@ it.each(["cancelled", "expired"] as const)(
       environmentId,
       threadId,
     )([
-      { id: unanswered, status },
-      { id: answered, status: "resolved" },
+      { id: unanswered, status, kind: "user_input", responseCapability: { type: "message" } },
+      {
+        id: answered,
+        status: "resolved",
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      },
     ]);
     expect(state.appendAttachments).toHaveBeenCalledWith(
       "secondary:thread",

@@ -362,8 +362,16 @@ function pendingUserInputStepAnswer(
   return answer === draft?.customAnswer?.trim() ? answer : optionLabel(answer);
 }
 
-export function pendingUserInputCardLabel(step: PendingUserInputStep, resolve: M = mFallback) {
+function pendingUserInputCardLabel(step: PendingUserInputStep, resolve: M = mFallback) {
   return step.contextLabel || resolve(msg`Card ${{ n: step.cardIndex + 1 }}`);
+}
+
+export function pendingUserInputHeaderCardLabel(
+  step: PendingUserInputStep,
+  multipleCards: boolean,
+  resolve: M = mFallback,
+) {
+  return multipleCards && !step.card.context ? pendingUserInputCardLabel(step, resolve) : null;
 }
 
 export function pendingUserInputStepLabel(n: number, total: number, resolve: M = mFallback) {
