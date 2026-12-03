@@ -31,6 +31,7 @@ import {
 } from "../../../attachmentStore.ts";
 import { resolveAttachmentRelativePath } from "../../../attachmentPaths.ts";
 import * as ServerConfig from "../../../config.ts";
+import { PreviewLoginApproval } from "../../../preview/PreviewLoginApproval.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
@@ -254,6 +255,30 @@ const handlers = {
         ...(toolIcon ? { toolIcon } : {}),
       })),
     ),
+  ),
+  preview_fill_login: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.requireThreadMcpCapability("preview");
+      const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
+      const approvals = yield* PreviewLoginApproval;
+      const { tabId } = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "status",
+        input: {},
+        ...(input.tabId === undefined ? {} : { tabId: input.tabId }),
+      });
+      if (tabId === null)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Open the site's sign-in page in the preview browser first.",
+        });
+      return yield* approvals.requestFill({
+        threadId: scope.thread.threadId,
+        providerInstanceId: scope.thread.providerInstanceId,
+        tabId,
+        username: input.username,
+      });
+    }),
   ),
   preview_wait_for: McpToolAccess.readsAsCaller((input) =>
     invokeTargeted<object>("waitFor", input, input.timeoutMs),

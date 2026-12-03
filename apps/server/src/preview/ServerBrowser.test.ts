@@ -3193,6 +3193,15 @@ it.live(
         expect((yield* logins.list)[0]?.lastUsedAt).toBeNull();
 
         yield* go(`${origin}/sign-in`);
+        expect(
+          yield* browser
+            .fillLogin({ ...target, loginId: added.id }, logins, {
+              origin: otherOrigin,
+              revision: logins.revision(added.id),
+              isValid: () => true,
+            })
+            .pipe(Effect.flip),
+        ).toMatchObject({ reason: "originMismatch", origin: otherOrigin });
         expect(yield* matching()).toEqual([
           { id: added.id, username: "saved user", label: origin },
         ]);

@@ -387,6 +387,12 @@ export interface ServerBrowserViewer {
 
 export type ProfileReporter = (input: PreviewReportProfilesInput) => Effect.Effect<void>;
 
+interface LoginApproval {
+  readonly origin: string;
+  readonly revision: number;
+  readonly isValid: () => boolean;
+}
+
 export class ServerBrowser extends Context.Service<
   ServerBrowser,
   {
@@ -422,7 +428,11 @@ export class ServerBrowser extends Context.Service<
     readonly fillLogin: (
       input: PreviewFillLoginInput,
       logins: PreviewLogins["Service"],
+      approval?: LoginApproval,
     ) => Effect.Effect<PreviewFillLoginResult, PreviewFillLoginError | PreviewLoginError>;
+    readonly loginOrigin: (
+      input: Pick<PreviewFillLoginInput, "threadId" | "tabId">,
+    ) => Effect.Effect<string | null, PreviewFillLoginError>;
     readonly matchingLogins: (
       input: PreviewMatchingLoginsInput,
       logins: PreviewLogins["Service"],
@@ -2142,17 +2152,38 @@ const make = Effect.gen(function* () {
       .map(({ id, label, username, origin }) => ({ id, username, label: label ?? origin }));
   });
 
+  const loginOrigin = Effect.fn("ServerBrowser.loginOrigin")(function* (
+    input: Pick<PreviewFillLoginInput, "threadId" | "tabId">,
+  ) {
+    const tab = yield* loginTab(input);
+    return normalizePreviewLoginOrigin(tab.page.url());
+  });
+
   const fillLogin = Effect.fn("ServerBrowser.fillLogin")(function* (
     input: PreviewFillLoginInput,
     logins: PreviewLogins["Service"],
+    approval?: LoginApproval,
   ) {
     const tab = yield* loginTab(input);
     const result = yield* Effect.tryPromise({
-      try: () =>
+      try: (signal) =>
         tab.control.system(async () => {
+          const checkApproval = () => {
+            if (
+              signal.aborted ||
+              (approval !== undefined &&
+                (!approval.isValid() || logins.revision(input.loginId) !== approval.revision))
+            )
+              throw new PreviewFillLoginError({ reason: "approvalExpired" });
+          };
+          checkApproval();
           if (tab.dialog) throw new PreviewFillLoginError({ reason: "fillFailed" });
           const origin = normalizePreviewLoginOrigin(tab.page.url()) ?? "";
-          const saved = await runPromise(Effect.result(logins.readForFill(input.loginId, origin)));
+          if (approval !== undefined && approval.origin !== origin)
+            throw new PreviewFillLoginError({ reason: "originMismatch", origin: approval.origin });
+          const saved = await runPromise(
+            Effect.result(logins.readForFill(input.loginId, origin, approval?.revision)),
+          );
           if (saved._tag === "Failure") throw saved.failure;
           const { login, password } = saved.success;
           const protect = async () => {
@@ -2168,6 +2199,7 @@ const make = Effect.gen(function* () {
           };
           return withCaptureLock(tab, () =>
             fillLoginForm(tab.cdp, origin, login, password, protect, () => {
+              checkApproval();
               if (tab.closing || normalizePreviewLoginOrigin(tab.page.url()) !== origin)
                 throw new PreviewFillLoginError({ reason: "originMismatch", origin: login.origin });
               const filled = tab.filledLogins;
@@ -4190,6 +4222,7 @@ const make = Effect.gen(function* () {
   return ServerBrowser.of({
     attachViewer,
     fillLogin,
+    loginOrigin,
     matchingLogins,
     clearProfile,
     profileReporter,

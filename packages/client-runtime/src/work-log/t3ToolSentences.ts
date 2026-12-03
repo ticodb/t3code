@@ -802,6 +802,23 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
+    "Request\nRequesting\nRequested\nbrowser sign-in",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Requesting browser sign-in",
+            completed: "Requested browser sign-in",
+            failed: "Failed to request browser sign-in",
+            declined: "Declined to request browser sign-in",
+            stopped: "Stopped requesting browser sign-in",
+            other: "Requesting browser sign-in",
+          },
+        )}`,
+    },
+  ],
+  [
     "Open\nOpening\nOpened\na page in the preview browser",
     {
       detail: ({ status }: { status: string }) =>

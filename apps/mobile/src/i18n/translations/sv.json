@@ -12834,5 +12834,38 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Webbläsarinloggning begärd",
+        "declined": "Begäran om webbläsarinloggning avvisad",
+        "failed": "Det gick inte att begära webbläsarinloggning",
+        "inProgress": "Begär webbläsarinloggning",
+        "other": "Begär webbläsarinloggning",
+        "stopped": "Begäran om webbläsarinloggning stoppad"
+      }
+    ]
+  ],
+  "4643c14d2d3b7c2e": ["Inloggningsuppgifter ifyllda för ", ["origin"]],
+  "6174c079c14bfb0a": ["Det gick inte att fylla i inloggningsuppgifterna för ", ["origin"]],
+  "1c0e356eddb36246": ["Inloggningsbegäran för ", ["origin"], " har stängts"],
+  "45ec551dd6f87dc5": ["Inloggning begärd för ", ["origin"]],
+  "8536069d4c980298": ["Inloggning som ", ["username"], " tillåten i den här tråden"],
+  "a15e0aac21474bcd": "Återkalla tillstånd",
+  "8626cb27c027d835": "Det gick inte att återkalla inloggningstillståndet. Försök igen.",
+  "b1b0e64473eb6c4c": ["Logga in på ", ["origin"], "?"],
+  "6d1d7bca1f8732f7": "Din agent vill fylla i sparade inloggningsuppgifter och logga in.",
+  "7e15bd703ae67744": [
+    "Din agent vill fylla i inloggningsuppgifterna för ",
+    ["username"],
+    " och logga in."
+  ],
+  "60022726e61c4ac8": "Sparade inloggningsuppgifter",
+  "7d560f0ddbfd3f1b": "Fyll i och logga in",
+  "53ba69bbc26f9ad6": "Tillåt i den här tråden",
+  "4ff23412c77844d6": "Fyll inte i",
+  "b304774f2bcda798": "Det gick inte att skicka ditt beslut. Försök igen."
 }

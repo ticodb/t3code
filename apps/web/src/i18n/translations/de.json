@@ -4631,6 +4631,20 @@
       }
     ]
   ],
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Browser-Anmeldung angefragt",
+        "declined": "Browser-Anmeldeanfrage abgelehnt",
+        "failed": "Browser-Anmeldung konnte nicht angefragt werden",
+        "inProgress": "Browser-Anmeldung wird angefragt",
+        "other": "Browser-Anmeldung wird angefragt",
+        "stopped": "Browser-Anmeldeanfrage gestoppt"
+      }
+    ]
+  ],
   "88cacc5c1b6fb239": [
     [
       "status",
@@ -10134,6 +10148,25 @@
   "c49793ad30124210": "Panel maximieren",
   "624adfca6a962529": ["Panelgröße wiederherstellen (", ["shortcut"], ")"],
   "045ede436cff0fe1": ["Panel maximieren (", ["shortcut"], ")"],
+  "4643c14d2d3b7c2e": ["Anmeldedaten für ", ["origin"], " ausgefüllt"],
+  "6174c079c14bfb0a": ["Anmeldedaten für ", ["origin"], " konnten nicht ausgefüllt werden"],
+  "1c0e356eddb36246": ["Anmeldeanfrage für ", ["origin"], " geschlossen"],
+  "45ec551dd6f87dc5": ["Anmeldung bei ", ["origin"], " angefragt"],
+  "8536069d4c980298": ["In diesem Thread als ", ["username"], " erlaubt"],
+  "a15e0aac21474bcd": "Erlaubnis widerrufen",
+  "8626cb27c027d835": "Die Anmeldeerlaubnis konnte nicht widerrufen werden. Versuche es erneut.",
+  "b1b0e64473eb6c4c": ["Bei ", ["origin"], " anmelden?"],
+  "6d1d7bca1f8732f7": "Dein Agent möchte gespeicherte Anmeldedaten eingeben und sich anmelden.",
+  "7e15bd703ae67744": [
+    "Dein Agent möchte die Anmeldedaten für ",
+    ["username"],
+    " eingeben und sich anmelden."
+  ],
+  "60022726e61c4ac8": "Gespeicherte Anmeldedaten",
+  "7d560f0ddbfd3f1b": "Ausfüllen und anmelden",
+  "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
+  "4ff23412c77844d6": "Nicht ausfüllen",
+  "b304774f2bcda798": "Deine Entscheidung konnte nicht gesendet werden. Versuche es erneut.",
   "6235ffd3f9e6e53e": "Die Zwischenablage-API ist beim Kopieren des Plans nicht verfügbar.",
   "b2087513c8c98673": "Der Plan konnte nicht in die Zwischenablage kopiert werden.",
   "4ec45d8f95fdcfe2": "Plan konnte nicht kopiert werden",

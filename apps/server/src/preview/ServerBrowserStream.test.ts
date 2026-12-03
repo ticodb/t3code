@@ -102,6 +102,7 @@ it.effect.each([
     });
     const browser = ServerBrowser.ServerBrowser.of({
       fillLogin: () => Effect.die("unused"),
+      loginOrigin: () => Effect.die("unused"),
       matchingLogins: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
@@ -180,6 +181,7 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
     });
     const browser = ServerBrowser.ServerBrowser.of({
       fillLogin: () => Effect.die("unused"),
+      loginOrigin: () => Effect.die("unused"),
       matchingLogins: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
@@ -262,6 +264,7 @@ it.effect.each([
     let attachments = 0;
     const browser = ServerBrowser.ServerBrowser.of({
       fillLogin: () => Effect.die("unused"),
+      loginOrigin: () => Effect.die("unused"),
       matchingLogins: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
@@ -305,6 +308,7 @@ it.effect("serves a tab's download only to an authorized session", () =>
     const requests: Array<unknown> = [];
     const browser = ServerBrowser.ServerBrowser.of({
       fillLogin: () => Effect.die("unused"),
+      loginOrigin: () => Effect.die("unused"),
       matchingLogins: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
@@ -355,6 +359,7 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
     const answers: Array<{ chooserId: string; files: Array<{ name: string; text: string }> }> = [];
     const browser = ServerBrowser.ServerBrowser.of({
       fillLogin: () => Effect.die("unused"),
+      loginOrigin: () => Effect.die("unused"),
       matchingLogins: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
@@ -435,6 +440,7 @@ it.effect.each([
   Effect.gen(function* () {
     const browser = ServerBrowser.ServerBrowser.of({
       fillLogin: () => Effect.die("unused"),
+      loginOrigin: () => Effect.die("unused"),
       matchingLogins: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),

@@ -180,6 +180,7 @@ import * as AuthHttp from "./auth/http.ts";
 import * as ReplayMarkers from "./auth/replayMarkers.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as PreviewLogins from "./preview/PreviewLogins.ts";
+import * as PreviewLoginApproval from "./preview/PreviewLoginApproval.ts";
 import * as PreviewLoginSecrets from "./preview/PreviewLoginSecrets.ts";
 import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts";
 import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
@@ -978,6 +979,7 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),
   // The same activity instance RunExecutionService reports to, by layer memoization.
+  Layer.provide(PreviewLoginApproval.layer),
   Layer.provide(
     ServerBrowser.layer.pipe(
       Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),

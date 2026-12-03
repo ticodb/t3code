@@ -12978,5 +12978,38 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Inicio de sesión solicitado en el navegador",
+        "declined": "Solicitud de inicio de sesión en el navegador rechazada",
+        "failed": "No se pudo solicitar el inicio de sesión en el navegador",
+        "inProgress": "Solicitando inicio de sesión en el navegador",
+        "other": "Solicitando inicio de sesión en el navegador",
+        "stopped": "Solicitud de inicio de sesión en el navegador detenida"
+      }
+    ]
+  ],
+  "4643c14d2d3b7c2e": ["Credenciales rellenadas para ", ["origin"]],
+  "6174c079c14bfb0a": ["No se pudieron rellenar las credenciales para ", ["origin"]],
+  "1c0e356eddb36246": ["Solicitud de inicio de sesión cerrada para ", ["origin"]],
+  "45ec551dd6f87dc5": ["Inicio de sesión solicitado para ", ["origin"]],
+  "8536069d4c980298": ["Permitido en este hilo como ", ["username"]],
+  "a15e0aac21474bcd": "Revocar permiso",
+  "8626cb27c027d835": "No se pudo revocar el permiso para iniciar sesión. Inténtalo de nuevo.",
+  "b1b0e64473eb6c4c": ["¿Iniciar sesión en ", ["origin"], "?"],
+  "6d1d7bca1f8732f7": "Tu agente quiere rellenar unas credenciales guardadas e iniciar sesión.",
+  "7e15bd703ae67744": [
+    "Tu agente quiere rellenar las credenciales de ",
+    ["username"],
+    " e iniciar sesión."
+  ],
+  "60022726e61c4ac8": "Credenciales guardadas",
+  "7d560f0ddbfd3f1b": "Rellenar e iniciar sesión",
+  "53ba69bbc26f9ad6": "Permitir para este hilo",
+  "4ff23412c77844d6": "No rellenar",
+  "b304774f2bcda798": "No se pudo enviar tu decisión. Inténtalo de nuevo."
 }

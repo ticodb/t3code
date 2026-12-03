@@ -64,12 +64,7 @@ const cardId = TurnItemId.make("turn-item:secret-request:secret-request-record")
 const staleCardId = TurnItemId.make("turn-item:secret-request:secret-request-record:stale");
 const now = DateTime.makeUnsafe("2026-11-11T20:00:00.000Z");
 
-/**
- * A pending secret card must stay closable after a steering restart replaces the
- * run's root node: the call that opened it only ever carries the card's own node,
- * so rejecting that node wedges the card open forever.
- */
-it.effect("closes a secret card recorded under an earlier root after a steering restart", () =>
+const closesCardAfterSteering = (type: "secret_request" | "preview_login") =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -117,7 +112,11 @@ it.effect("closes a secret card recorded under an earlier root after a steering 
         providerSessionId: sessionId,
         appThreadId: threadId,
         ownerNodeId: null,
-        nativeThreadRef: { driver: adapter.driver, nativeId: "native-thread", strength: "strong" },
+        nativeThreadRef: {
+          driver: adapter.driver,
+          nativeId: "native-thread",
+          strength: "strong",
+        },
         nativeConversationHeadRef: null,
         status: "idle",
         firstRunOrdinal: 1,
@@ -190,34 +189,46 @@ it.effect("closes a secret card recorded under an earlier root after a steering 
       },
     });
 
-    const record = (commandId: string, nodeId: NodeId, turnItemId: TurnItemId) =>
-      orchestrator.dispatch({
-        type: "secret_request.record",
-        commandId: CommandId.make(commandId),
-        threadId,
-        runId,
-        nodeId,
-        turnItemId,
-        label: "Booking details",
-        reason: "To check the passenger in.",
-        secretStatus: "pending" as const,
-      });
+    const record = (commandId: string, nodeId: NodeId, turnItemId: TurnItemId, closed = false) => {
+      const base = { commandId: CommandId.make(commandId), threadId, runId, nodeId, turnItemId };
+      return type === "secret_request"
+        ? orchestrator.dispatch({
+            ...base,
+            type: "secret_request.record",
+            label: "Booking details",
+            reason: "To check the passenger in.",
+            secretStatus: closed ? "cancelled" : "pending",
+          })
+        : orchestrator.dispatch({
+            ...base,
+            type: "preview_login.record",
+            login: {
+              origin: "https://example.test",
+              logins: [],
+              username: "traveler",
+              outcome: closed ? "notApproved" : "pending",
+            },
+          });
+    };
     const readCard = (id: TurnItemId) =>
       projections
         .getThreadRecords(threadId, ["turnItems"], {
-          turnItemTypes: ["secret_request"],
+          turnItemTypes: [type],
           messageRoles: [],
         })
-        .pipe(
-          Effect.map((records) => {
-            const item = records.turnItems.find((candidate) => candidate.id === id);
-            return item?.type === "secret_request" ? item : undefined;
-          }),
-        );
+        .pipe(Effect.map((records) => records.turnItems.find((candidate) => candidate.id === id)));
 
     yield* record("secret-request-record:open", originalRoot, cardId);
     const opened = yield* readCard(cardId);
-    assert.equal(opened?.secretStatus, "pending");
+    assert.equal(opened?.status, "waiting");
+    assert.equal(
+      opened?.type === "secret_request"
+        ? opened.secretStatus
+        : opened?.type === "preview_login"
+          ? opened.login.outcome
+          : undefined,
+      "pending",
+    );
     assert.equal(opened?.providerTurnId, originalTurnId);
 
     // The user steers while the card waits: the run's root moves to a new attempt.
@@ -265,29 +276,31 @@ it.effect("closes a secret card recorded under an earlier root after a steering 
     });
 
     // The waiting call only carries the card's own node; closing must still work.
-    yield* orchestrator.dispatch({
-      type: "secret_request.record",
-      commandId: CommandId.make("secret-request-record:close"),
-      threadId,
-      runId,
-      nodeId: originalRoot,
-      turnItemId: cardId,
-      label: "Booking details",
-      reason: "To check the passenger in.",
-      secretStatus: "cancelled" as const,
-    });
+    yield* record("secret-request-record:close", originalRoot, cardId, true);
     const cancelled = yield* readCard(cardId);
-    assert.equal(cancelled?.secretStatus, "cancelled");
     assert.equal(cancelled?.status, "cancelled");
+    assert.equal(
+      cancelled?.type === "secret_request"
+        ? cancelled.secretStatus
+        : cancelled?.type === "preview_login"
+          ? cancelled.login.outcome
+          : undefined,
+      type === "secret_request" ? "cancelled" : "notApproved",
+    );
     // Closing through the card's own node keeps the identity it was asked with,
     // even though the run's active attempt has no provider turn of its own.
     assert.equal(cancelled?.nodeId, originalRoot);
     assert.equal(cancelled?.providerTurnId, originalTurnId);
 
     // A new card may not be opened under the stale root.
-    const stale = yield* Effect.flip(
+    const error = yield* Effect.flip(
       record("secret-request-record:stale-open", originalRoot, staleCardId),
     );
-    assert.match(String((stale as { cause?: unknown }).cause ?? ""), /is not the root of run/);
-  }).pipe(Effect.provide(layerTest)),
+    assert.match(String((error as { cause?: unknown }).cause ?? ""), /is not the root of run/);
+    assert.isUndefined(yield* readCard(staleCardId));
+  }).pipe(Effect.provide(layerTest));
+
+it.effect.each(["secret_request", "preview_login"] as const)(
+  "closes a %s card recorded under an earlier root after a steering restart",
+  closesCardAfterSteering,
 );

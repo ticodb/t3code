@@ -31,6 +31,14 @@ Open the website's sign-in page in the built-in browser and select the key besid
 
 Agent browser tools hide the filled password and block page scripts until the tab leaves the website's origin.
 
+### Let an agent sign in
+
+Ask your agent to sign in. If you have a saved login for the site, the agent can ask for approval in the thread. Check the website and account on the card. Choose an account if several match.
+
+Choose **Fill and sign in** to approve once, **Allow for this thread** to let the agent use that login again for this site in the same thread, or **Don't fill** to decline. The agent never receives the password.
+
+The thread shows when the agent fills a login. Choose **Stop allowing** on the approval row to revoke access. Access also ends when you archive or delete the thread, edit or delete the login, or restart the server.
+
 ## Pick elements, annotate, and record
 
 - **Element picker & annotations**: Pick elements or annotate regions on the page to attach them directly into the composer as inline context chips.

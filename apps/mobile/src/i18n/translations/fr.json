@@ -13023,5 +13023,38 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Connexion au navigateur demandée",
+        "declined": "Demande de connexion au navigateur refusée",
+        "failed": "Impossible de demander la connexion au navigateur",
+        "inProgress": "Demande de connexion au navigateur",
+        "other": "Demande de connexion au navigateur",
+        "stopped": "Demande de connexion au navigateur arrêtée"
+      }
+    ]
+  ],
+  "4643c14d2d3b7c2e": ["Identifiants renseignés pour ", ["origin"]],
+  "6174c079c14bfb0a": ["Impossible de renseigner les identifiants pour ", ["origin"]],
+  "1c0e356eddb36246": ["Demande de connexion clôturée pour ", ["origin"]],
+  "45ec551dd6f87dc5": ["Connexion demandée pour ", ["origin"]],
+  "8536069d4c980298": ["Autorisé dans ce fil en tant que ", ["username"]],
+  "a15e0aac21474bcd": "Retirer l’autorisation",
+  "8626cb27c027d835": "Impossible de retirer l’autorisation de connexion. Réessayez.",
+  "b1b0e64473eb6c4c": ["Se connecter à ", ["origin"], " ?"],
+  "6d1d7bca1f8732f7": "Votre agent souhaite renseigner des identifiants enregistrés et se connecter.",
+  "7e15bd703ae67744": [
+    "Votre agent souhaite renseigner les identifiants de ",
+    ["username"],
+    " et se connecter."
+  ],
+  "60022726e61c4ac8": "Identifiants enregistrés",
+  "7d560f0ddbfd3f1b": "Renseigner et se connecter",
+  "53ba69bbc26f9ad6": "Autoriser pour ce fil",
+  "4ff23412c77844d6": "Ne pas renseigner",
+  "b304774f2bcda798": "Impossible d’envoyer votre décision. Réessayez."
 }

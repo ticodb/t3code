@@ -5278,6 +5278,20 @@
       }
     ]
   ],
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Poproszono o zalogowanie w przeglądarce",
+        "declined": "Odrzucono prośbę o zalogowanie w przeglądarce",
+        "failed": "Nie udało się poprosić o zalogowanie w przeglądarce",
+        "inProgress": "Wysyłanie prośby o zalogowanie w przeglądarce",
+        "other": "Wysyłanie prośby o zalogowanie w przeglądarce",
+        "stopped": "Przerwano wysyłanie prośby o zalogowanie w przeglądarce"
+      }
+    ]
+  ],
   "88cacc5c1b6fb239": [
     [
       "status",
@@ -11021,6 +11035,25 @@
   "c49793ad30124210": "Zmaksymalizuj panel",
   "624adfca6a962529": ["Przywróć rozmiar panelu (", ["shortcut"], ")"],
   "045ede436cff0fe1": ["Maksymalizuj panel (", ["shortcut"], ")"],
+  "4643c14d2d3b7c2e": ["Uzupełniono dane logowania do ", ["origin"]],
+  "6174c079c14bfb0a": ["Nie udało się uzupełnić danych logowania do ", ["origin"]],
+  "1c0e356eddb36246": ["Zamknięto prośbę o zalogowanie do ", ["origin"]],
+  "45ec551dd6f87dc5": ["Prośba o zalogowanie do ", ["origin"]],
+  "8536069d4c980298": ["Zezwolono na logowanie jako ", ["username"], " w tym wątku"],
+  "a15e0aac21474bcd": "Cofnij zezwolenie",
+  "8626cb27c027d835": "Nie udało się cofnąć zgody na logowanie. Spróbuj ponownie.",
+  "b1b0e64473eb6c4c": ["Zalogować się do ", ["origin"], "?"],
+  "6d1d7bca1f8732f7": "Agent chce uzupełnić zapisane dane logowania i się zalogować.",
+  "7e15bd703ae67744": [
+    "Agent chce uzupełnić dane logowania użytkownika ",
+    ["username"],
+    " i się zalogować."
+  ],
+  "60022726e61c4ac8": "Zapisane dane logowania",
+  "7d560f0ddbfd3f1b": "Uzupełnij i zaloguj",
+  "53ba69bbc26f9ad6": "Zezwól w tym wątku",
+  "4ff23412c77844d6": "Nie uzupełniaj",
+  "b304774f2bcda798": "Nie udało się wysłać decyzji. Spróbuj ponownie.",
   "6235ffd3f9e6e53e": "Clipboard API jest niedostępne podczas kopiowania planu.",
   "b2087513c8c98673": "Nie udało się skopiować planu do schowka.",
   "4ec45d8f95fdcfe2": "Nie udało się skopiować planu",

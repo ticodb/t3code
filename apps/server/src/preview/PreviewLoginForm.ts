@@ -173,13 +173,16 @@ export async function fillLoginForm(
       await prepare(passwordId, true);
       beforePassword();
       await cdp.send("Input.insertText", { text: Redacted.value(password) });
-      const submission = await cdp.send("Runtime.callFunctionOn", {
-        objectId: passwordId,
-        functionDeclaration: SUBMIT,
-        returnByValue: true,
-      });
-      if (submission.exceptionDetails) throw new PreviewFillLoginError({ reason: "fillFailed" });
-      return { submitted: submission.result.value === true };
+      const submission = await cdp
+        .send("Runtime.callFunctionOn", {
+          objectId: passwordId,
+          functionDeclaration: SUBMIT,
+          returnByValue: true,
+        })
+        .catch(() => undefined);
+      return {
+        submitted: submission?.exceptionDetails === undefined && submission?.result.value === true,
+      };
     }
     throw new PreviewFillLoginError({ reason: "noLoginForm" });
   } finally {

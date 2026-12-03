@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, ThreadId, TrimmedNonEmptyString, TurnItemId } from "./baseSchemas.ts";
 
 export function normalizePreviewLoginOrigin(value: string): string | null {
   const address = value.trim();
@@ -79,6 +79,46 @@ export type PreviewFillLoginInput = typeof PreviewFillLoginInput.Type;
 export const PreviewFillLoginResult = Schema.Struct({ submitted: Schema.Boolean });
 export type PreviewFillLoginResult = typeof PreviewFillLoginResult.Type;
 
+export const PreviewAgentLoginCard = Schema.Struct({
+  origin: LoginOrigin,
+  logins: Schema.Array(PreviewMatchingLogin),
+  username: Schema.NullOr(TrimmedNonEmptyString),
+  outcome: Schema.Literals(["pending", "filled", "notApproved", "failed"]),
+  grantOffered: Schema.optionalKey(Schema.Literal(true)),
+});
+export type PreviewAgentLoginCard = typeof PreviewAgentLoginCard.Type;
+
+export const PreviewAgentLoginChoice = Schema.Literals(["once", "thread", "deny"]);
+export type PreviewAgentLoginChoice = typeof PreviewAgentLoginChoice.Type;
+
+export const PreviewAgentLoginRequest = Schema.Struct({
+  threadId: ThreadId,
+  requestId: TurnItemId,
+});
+export type PreviewAgentLoginRequest = typeof PreviewAgentLoginRequest.Type;
+
+export const PreviewAgentLoginAnswer = PreviewAgentLoginRequest.mapFields((fields) => ({
+  ...fields,
+  decision: PreviewAgentLoginChoice,
+  loginId: Schema.optionalKey(LoginId),
+}));
+export type PreviewAgentLoginAnswer = typeof PreviewAgentLoginAnswer.Type;
+
+export const PreviewAgentLoginState = Schema.Struct({
+  pending: Schema.Array(TurnItemId),
+  grants: Schema.Array(TurnItemId),
+});
+export type PreviewAgentLoginState = typeof PreviewAgentLoginState.Type;
+
+export const PreviewAgentLoginResult = Schema.Struct({
+  filled: Schema.Boolean,
+  submitted: Schema.Boolean,
+  origin: LoginOrigin,
+  username: Schema.NullOr(TrimmedNonEmptyString),
+  nextStep: Schema.String,
+});
+export type PreviewAgentLoginResult = typeof PreviewAgentLoginResult.Type;
+
 export class PreviewFillLoginError extends Schema.TaggedError<
   PreviewFillLoginError,
   { readonly brand: unique symbol }
@@ -89,6 +129,7 @@ export class PreviewFillLoginError extends Schema.TaggedError<
     "tabUnavailable",
     "fillFailed",
     "recording",
+    "approvalExpired",
   ]),
   origin: Schema.optionalKey(LoginOrigin),
 }) {
@@ -104,6 +145,8 @@ export class PreviewFillLoginError extends Schema.TaggedError<
         return "Stop recording before filling a login.";
       case "fillFailed":
         return "Could not fill the login. Try again.";
+      case "approvalExpired":
+        return "The login approval is no longer valid.";
     }
   }
 }

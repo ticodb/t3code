@@ -17,6 +17,8 @@ import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
 import * as PreviewLoginSecrets from "./PreviewLoginSecrets.ts";
@@ -50,6 +52,14 @@ export class PreviewLogins extends Context.Service<
   PreviewLogins,
   {
     readonly list: Effect.Effect<ReadonlyArray<PreviewLogin>, PreviewLoginError>;
+    readonly candidates: (
+      origin: string,
+    ) => Effect.Effect<
+      ReadonlyArray<{ readonly login: PreviewLogin; readonly revision: number }>,
+      PreviewLoginError
+    >;
+    readonly revision: (id: string) => number;
+    readonly changes: Stream.Stream<number>;
     readonly add: (input: PreviewLoginAddInput) => Effect.Effect<PreviewLogin, PreviewLoginError>;
     readonly update: (
       input: PreviewLoginUpdateInput,
@@ -58,6 +68,7 @@ export class PreviewLogins extends Context.Service<
     readonly readForFill: (
       loginId: string,
       origin: string,
+      expectedRevision?: number,
     ) => Effect.Effect<
       { readonly login: PreviewLogin; readonly password: Redacted.Redacted<string> },
       PreviewLoginError | PreviewFillLoginError
@@ -78,6 +89,14 @@ const make = Effect.gen(function* () {
   const secrets = yield* PreviewLoginSecrets.PreviewLoginSecrets;
   const storeContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   const lock = yield* Semaphore.make(1);
+  const revisions = new Map<string, number>();
+  const changes = yield* SubscriptionRef.make(0);
+  const revision = (id: string) => revisions.get(id) ?? 0;
+  const invalidate = (id: string) =>
+    SubscriptionRef.update(changes, (version) => {
+      revisions.set(id, version + 1);
+      return version + 1;
+    });
   const filePath = path.join(config.stateDir, "preview-logins.json");
   const read = fs.readFileString(filePath).pipe(
     Effect.catchIf(
@@ -106,6 +125,12 @@ const make = Effect.gen(function* () {
 
   const list = Effect.fn("PreviewLogins.list")(function* () {
     return (yield* read).map(({ login }) => login);
+  }, lock.withPermit);
+
+  const candidates = Effect.fn("PreviewLogins.candidates")(function* (origin: string) {
+    return (yield* read)
+      .filter(({ login }) => matchesLoginOrigin(login, origin))
+      .map(({ login }) => ({ login, revision: revision(login.id) }));
   }, lock.withPermit);
 
   const add = Effect.fn("PreviewLogins.add")(
@@ -187,6 +212,7 @@ const make = Effect.gen(function* () {
             .pipe(Effect.onError(() => persist(entries).pipe(Effect.ignore({ log: true }))));
         }
       }
+      yield* invalidate(input.id);
       return login;
     },
     Effect.uninterruptible,
@@ -208,6 +234,7 @@ const make = Effect.gen(function* () {
             : secrets.write(login, password, secretLocation).pipe(Effect.ignore({ log: true })),
         ),
       );
+      yield* invalidate(loginId);
     },
     Effect.uninterruptible,
     lock.withPermit,
@@ -223,7 +250,10 @@ const make = Effect.gen(function* () {
   const readForFill = Effect.fn("PreviewLogins.readForFill")(function* (
     loginId: string,
     origin: string,
+    expectedRevision?: number,
   ) {
+    if (expectedRevision !== undefined && revision(loginId) !== expectedRevision)
+      return yield* new PreviewFillLoginError({ reason: "approvalExpired" });
     const current = (yield* read).find(({ login }) => login.id === loginId);
     if (!current) return yield* new PreviewLoginError({ reason: "notFound" });
     if (!matchesLoginOrigin(current.login, origin))
@@ -249,6 +279,9 @@ const make = Effect.gen(function* () {
 
   return PreviewLogins.of({
     list: list(),
+    candidates,
+    revision,
+    changes: SubscriptionRef.changes(changes),
     add,
     update,
     remove,

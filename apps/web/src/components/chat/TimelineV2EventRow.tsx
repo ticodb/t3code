@@ -16,6 +16,7 @@ import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
+import { PreviewLoginCard } from "./PreviewLoginCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { subagentGroupTiming } from "./TimelineV2EventRow.logic";
 import { isDismissedQuestionCard } from "@t3tools/client-runtime/work-log/user-input";
@@ -51,6 +52,15 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
+      />
+    );
+  }
+  if (item.type === "preview_login") {
+    return (
+      <PreviewLoginCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        item={item}
+        local={visibility === "local"}
       />
     );
   }

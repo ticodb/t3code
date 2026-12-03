@@ -76,6 +76,7 @@ import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
 import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "./toolkits/preview/tools.ts";
+import { PreviewLoginApproval } from "../preview/PreviewLoginApproval.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
@@ -109,6 +110,7 @@ const client = McpSchema.McpServerClient.of({
   getClient: Effect.die("unused"),
 });
 const layerTest = McpHttpServer.layerPreviewToolkit.pipe(
+  Layer.provide(Layer.mock(PreviewLoginApproval)({})),
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provideMerge(McpToolAccessTestkit.liveThreadsLayer),
   Layer.provideMerge(PreviewAutomationBroker.layer),
@@ -724,6 +726,22 @@ it.effect("hides ask_user without the question card capability", () =>
     }).pipe(Effect.flip);
     expect(denied.message).toBe("Tool 'ask_user' not found");
   }).pipe(Effect.provide(layerRecordingTools([]))),
+);
+
+it.effect("gives agents no route to answer a saved-login approval", () =>
+  Effect.gen(function* () {
+    const selfApproval = yield* callTool("preview.agentLoginAnswer", {
+      threadId,
+      requestId: "turn-item:login-test",
+      decision: "thread",
+    }).pipe(Effect.flip);
+    expect(selfApproval.message).toContain("not found");
+    const spoofedApproval = yield* callTool("preview_fill_login", {
+      tabId: alternateTabId,
+      decision: "once",
+    }).pipe(Effect.flip);
+    expect(spoofedApproval.message).toContain('Unknown argument "decision"');
+  }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("decodes null optional arguments the way it decodes omitted ones", () => {

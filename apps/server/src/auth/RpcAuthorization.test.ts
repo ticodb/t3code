@@ -218,7 +218,12 @@ it.effect("requires provider management permission before any preview login RPC 
 
 it.effect("allows preview operators to match and fill without permission to manage logins", () =>
   Effect.gen(function* () {
-    const methods = [WS_METHODS.previewMatchingLogins, WS_METHODS.previewFillLogin] as const;
+    const methods = [
+      WS_METHODS.previewMatchingLogins,
+      WS_METHODS.previewFillLogin,
+      WS_METHODS.previewAgentLoginAnswer,
+      WS_METHODS.previewAgentLoginRevoke,
+    ] as const;
     const group = WsRpcGroup.omit(
       ...[...WsRpcGroup.requests.keys()].filter(
         (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof methods)[number]> =>
@@ -231,6 +236,8 @@ it.effect("allows preview operators to match and fill without permission to mana
     const handlers = group.toLayer({
       [WS_METHODS.previewMatchingLogins]: () => Effect.succeed([{ id, username: "developer" }]),
       [WS_METHODS.previewFillLogin]: () => Effect.succeed({ submitted: true }),
+      [WS_METHODS.previewAgentLoginAnswer]: () => Effect.succeed(true),
+      [WS_METHODS.previewAgentLoginRevoke]: () => Effect.succeed(true),
     });
     const client = yield* RpcTest.makeClient(group).pipe(
       Effect.provide(Layer.merge(handlers, RpcAuthorization.layer([AuthPreviewOperateScope]))),
@@ -241,6 +248,15 @@ it.effect("allows preview operators to match and fill without permission to mana
     expect(yield* client[WS_METHODS.previewFillLogin]({ ...tab, loginId: id })).toEqual({
       submitted: true,
     });
+    const request = { threadId: tab.threadId, requestId: TurnItemId.make("turn-item:approval") };
+    expect(
+      yield* client[WS_METHODS.previewAgentLoginAnswer]({
+        ...request,
+        decision: "once",
+        loginId: id,
+      }),
+    ).toBe(true);
+    expect(yield* client[WS_METHODS.previewAgentLoginRevoke](request)).toBe(true);
 
     const viewer = yield* RpcTest.makeClient(group).pipe(
       Effect.provide(Layer.merge(handlers, RpcAuthorization.layer([AuthOrchestrationReadScope]))),
@@ -248,6 +264,12 @@ it.effect("allows preview operators to match and fill without permission to mana
     for (const call of [
       viewer[WS_METHODS.previewMatchingLogins]({ ...tab, origin }).pipe(Effect.flip),
       viewer[WS_METHODS.previewFillLogin]({ ...tab, loginId: id }).pipe(Effect.flip),
+      viewer[WS_METHODS.previewAgentLoginAnswer]({
+        ...request,
+        decision: "once",
+        loginId: id,
+      }).pipe(Effect.flip),
+      viewer[WS_METHODS.previewAgentLoginRevoke](request).pipe(Effect.flip),
     ]) {
       expect(yield* call).toMatchObject({
         _tag: "EnvironmentAuthorizationError",

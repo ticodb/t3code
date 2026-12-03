@@ -13013,5 +13013,38 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Browser-Anmeldung angefragt",
+        "declined": "Browser-Anmeldeanfrage abgelehnt",
+        "failed": "Browser-Anmeldung konnte nicht angefragt werden",
+        "inProgress": "Browser-Anmeldung wird angefragt",
+        "other": "Browser-Anmeldung wird angefragt",
+        "stopped": "Browser-Anmeldeanfrage gestoppt"
+      }
+    ]
+  ],
+  "4643c14d2d3b7c2e": ["Anmeldedaten für ", ["origin"], " ausgefüllt"],
+  "6174c079c14bfb0a": ["Anmeldedaten für ", ["origin"], " konnten nicht ausgefüllt werden"],
+  "1c0e356eddb36246": ["Anmeldeanfrage für ", ["origin"], " geschlossen"],
+  "45ec551dd6f87dc5": ["Anmeldung bei ", ["origin"], " angefragt"],
+  "8536069d4c980298": ["In diesem Thread als ", ["username"], " erlaubt"],
+  "a15e0aac21474bcd": "Erlaubnis widerrufen",
+  "8626cb27c027d835": "Die Anmeldeerlaubnis konnte nicht widerrufen werden. Versuche es erneut.",
+  "b1b0e64473eb6c4c": ["Bei ", ["origin"], " anmelden?"],
+  "6d1d7bca1f8732f7": "Dein Agent möchte gespeicherte Anmeldedaten eingeben und sich anmelden.",
+  "7e15bd703ae67744": [
+    "Dein Agent möchte die Anmeldedaten für ",
+    ["username"],
+    " eingeben und sich anmelden."
+  ],
+  "60022726e61c4ac8": "Gespeicherte Anmeldedaten",
+  "7d560f0ddbfd3f1b": "Ausfüllen und anmelden",
+  "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
+  "4ff23412c77844d6": "Nicht ausfüllen",
+  "b304774f2bcda798": "Deine Entscheidung konnte nicht gesendet werden. Versuche es erneut."
 }

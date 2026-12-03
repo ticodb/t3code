@@ -223,6 +223,7 @@ import * as DeviceService from "./device/DeviceService.ts";
 import { remoteSshDeviceHosts } from "./device/localSshDeviceHost.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import * as PreviewLogins from "./preview/PreviewLogins.ts";
+import * as PreviewLoginApproval from "./preview/PreviewLoginApproval.ts";
 import { issueAssetUrl } from "./assets/AssetAccess.ts";
 import {
   attachmentRelativePath,
@@ -1604,6 +1605,7 @@ export const layerWsRpc = (
       );
       const previewManager = yield* PreviewManager.PreviewManager;
       const previewLogins = yield* PreviewLogins.PreviewLogins;
+      const previewLoginApproval = yield* PreviewLoginApproval.PreviewLoginApproval;
       const portDiscovery = yield* PortScanner.PortDiscovery;
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -3657,6 +3659,12 @@ export const layerWsRpc = (
         [WS_METHODS.previewClearProfile]: (input) => serverBrowser.clearProfile(input.profileId),
         [WS_METHODS.previewLoginsList]: () => previewLogins.list,
         [WS_METHODS.previewFillLogin]: (input) => serverBrowser.fillLogin(input, previewLogins),
+        [WS_METHODS.previewAgentLoginAnswer]: (input) =>
+          previewLoginApproval.answerFromClient(input),
+        [WS_METHODS.previewAgentLoginRevoke]: (input) =>
+          previewLoginApproval.revokeFromClient(input),
+        [WS_METHODS.subscribePreviewAgentLoginState]: ({ threadId }) =>
+          previewLoginApproval.changes(threadId),
         [WS_METHODS.previewMatchingLogins]: (input) =>
           serverBrowser.matchingLogins(input, previewLogins),
         [WS_METHODS.previewLoginsAdd]: (input) => previewLogins.add(input),
@@ -4012,6 +4020,7 @@ export const WS_RPC_SERVER_OPTIONS = {
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
+    const previewLoginApproval = yield* PreviewLoginApproval.PreviewLoginApproval;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
@@ -4131,6 +4140,9 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
+              Layer.provide(
+                Layer.succeed(PreviewLoginApproval.PreviewLoginApproval, previewLoginApproval),
+              ),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),

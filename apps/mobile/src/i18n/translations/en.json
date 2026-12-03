@@ -12754,5 +12754,34 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Requested browser sign-in",
+        "declined": "Declined to request browser sign-in",
+        "failed": "Failed to request browser sign-in",
+        "inProgress": "Requesting browser sign-in",
+        "other": "Requesting browser sign-in",
+        "stopped": "Stopped requesting browser sign-in"
+      }
+    ]
+  ],
+  "4643c14d2d3b7c2e": ["Filled login for ", ["origin"]],
+  "6174c079c14bfb0a": ["Could not fill login for ", ["origin"]],
+  "1c0e356eddb36246": ["Sign-in request closed for ", ["origin"]],
+  "45ec551dd6f87dc5": ["Sign-in requested for ", ["origin"]],
+  "8536069d4c980298": ["Allowed in this thread as ", ["username"]],
+  "a15e0aac21474bcd": "Stop allowing",
+  "8626cb27c027d835": "Could not revoke sign-in approval. Try again.",
+  "b1b0e64473eb6c4c": ["Sign in to ", ["origin"], "?"],
+  "6d1d7bca1f8732f7": "Your agent wants to fill a saved login and sign in.",
+  "7e15bd703ae67744": ["Your agent wants to fill the login for ", ["username"], " and sign in."],
+  "60022726e61c4ac8": "Saved login",
+  "7d560f0ddbfd3f1b": "Fill and sign in",
+  "53ba69bbc26f9ad6": "Allow for this thread",
+  "4ff23412c77844d6": "Don't fill",
+  "b304774f2bcda798": "Could not send your decision. Try again."
 }

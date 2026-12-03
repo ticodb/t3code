@@ -12964,5 +12964,38 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Login solicitado no navegador",
+        "declined": "Solicitação de login no navegador recusada",
+        "failed": "Não foi possível solicitar o login no navegador",
+        "inProgress": "Solicitando login no navegador",
+        "other": "Solicitando login no navegador",
+        "stopped": "Solicitação de login no navegador interrompida"
+      }
+    ]
+  ],
+  "4643c14d2d3b7c2e": ["Dados de login preenchidos para ", ["origin"]],
+  "6174c079c14bfb0a": ["Não foi possível preencher os dados de login para ", ["origin"]],
+  "1c0e356eddb36246": ["Solicitação de login encerrada para ", ["origin"]],
+  "45ec551dd6f87dc5": ["Login solicitado para ", ["origin"]],
+  "8536069d4c980298": ["Permitido nesta conversa como ", ["username"]],
+  "a15e0aac21474bcd": "Revogar permissão",
+  "8626cb27c027d835": "Não foi possível revogar a permissão de login. Tente novamente.",
+  "b1b0e64473eb6c4c": ["Entrar em ", ["origin"], "?"],
+  "6d1d7bca1f8732f7": "Seu agente quer preencher os dados de login salvos e entrar.",
+  "7e15bd703ae67744": [
+    "Seu agente quer preencher os dados de login de ",
+    ["username"],
+    " e entrar."
+  ],
+  "60022726e61c4ac8": "Login salvo",
+  "7d560f0ddbfd3f1b": "Preencher e entrar",
+  "53ba69bbc26f9ad6": "Permitir nesta conversa",
+  "4ff23412c77844d6": "Não preencher",
+  "b304774f2bcda798": "Não foi possível enviar sua decisão. Tente novamente."
 }

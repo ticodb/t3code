@@ -52,6 +52,11 @@ export function createPreviewEnvironmentAtoms<R, E>(
     tag: WS_METHODS.subscribeHtmlPreviewTheme,
     idleTtlMs: 0,
   });
+  const agentLoginState = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:preview:agent-login-state",
+    tag: WS_METHODS.subscribePreviewAgentLoginState,
+    idleTtlMs: 0,
+  });
   const lifecycleConcurrency = {
     mode: "serial" as const,
     key: ({ environmentId, input }: { environmentId: string; input: { threadId: string } }) =>
@@ -63,6 +68,15 @@ export function createPreviewEnvironmentAtoms<R, E>(
     fillLogin: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:fill-login",
       tag: WS_METHODS.previewFillLogin,
+    }),
+    agentLoginState,
+    answerAgentLogin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:answer-agent-login",
+      tag: WS_METHODS.previewAgentLoginAnswer,
+    }),
+    revokeAgentLogin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:revoke-agent-login",
+      tag: WS_METHODS.previewAgentLoginRevoke,
     }),
     addLogin: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:add-login",

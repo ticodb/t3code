@@ -361,6 +361,9 @@ import {
   PreviewSessionSnapshot,
 } from "./preview.ts";
 import {
+  PreviewAgentLoginAnswer,
+  PreviewAgentLoginRequest,
+  PreviewAgentLoginState,
   PreviewFillLoginError,
   PreviewFillLoginInput,
   PreviewFillLoginResult,
@@ -603,6 +606,9 @@ export const WS_METHODS = {
   previewList: "preview.list",
   previewClearProfile: "preview.clearProfile",
   previewFillLogin: "preview.fillLogin",
+  previewAgentLoginAnswer: "preview.agentLoginAnswer",
+  previewAgentLoginRevoke: "preview.agentLoginRevoke",
+  subscribePreviewAgentLoginState: "preview.subscribeAgentLoginState",
   previewMatchingLogins: "preview.matchingLogins",
   previewLoginsList: "previewLogins.list",
   previewLoginsAdd: "previewLogins.add",
@@ -2170,6 +2176,25 @@ const WsPreviewFillLoginRpc = Rpc.make(WS_METHODS.previewFillLogin, {
   error: Schema.Union([PreviewFillLoginError, PreviewLoginError, EnvironmentAuthorizationError]),
 });
 
+const WsPreviewAgentLoginAnswerRpc = Rpc.make(WS_METHODS.previewAgentLoginAnswer, {
+  payload: PreviewAgentLoginAnswer,
+  success: Schema.Boolean,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsPreviewAgentLoginRevokeRpc = Rpc.make(WS_METHODS.previewAgentLoginRevoke, {
+  payload: PreviewAgentLoginRequest,
+  success: Schema.Boolean,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSubscribePreviewAgentLoginStateRpc = Rpc.make(WS_METHODS.subscribePreviewAgentLoginState, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: PreviewAgentLoginState,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsPreviewMatchingLoginsRpc = Rpc.make(WS_METHODS.previewMatchingLogins, {
   payload: PreviewMatchingLoginsInput,
   success: Schema.Array(PreviewMatchingLogin),
@@ -2900,6 +2925,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewListRpc,
   WsPreviewClearProfileRpc,
   WsPreviewFillLoginRpc,
+  WsPreviewAgentLoginAnswerRpc,
+  WsPreviewAgentLoginRevokeRpc,
+  WsSubscribePreviewAgentLoginStateRpc,
   WsPreviewMatchingLoginsRpc,
   WsPreviewLoginsListRpc,
   WsPreviewLoginsAddRpc,

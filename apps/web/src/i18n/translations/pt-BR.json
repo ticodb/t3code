@@ -4572,6 +4572,20 @@
       }
     ]
   ],
+  "fcdd609e0ba1e106": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Login solicitado no navegador",
+        "declined": "Solicitação de login no navegador recusada",
+        "failed": "Não foi possível solicitar o login no navegador",
+        "inProgress": "Solicitando login no navegador",
+        "other": "Solicitando login no navegador",
+        "stopped": "Solicitação de login no navegador interrompida"
+      }
+    ]
+  ],
   "88cacc5c1b6fb239": [
     [
       "status",
@@ -10074,6 +10088,25 @@
   "c49793ad30124210": "Maximizar painel",
   "624adfca6a962529": ["Restaurar tamanho do painel (", ["shortcut"], ")"],
   "045ede436cff0fe1": ["Maximizar painel (", ["shortcut"], ")"],
+  "4643c14d2d3b7c2e": ["Dados de login preenchidos para ", ["origin"]],
+  "6174c079c14bfb0a": ["Não foi possível preencher os dados de login para ", ["origin"]],
+  "1c0e356eddb36246": ["Solicitação de login encerrada para ", ["origin"]],
+  "45ec551dd6f87dc5": ["Login solicitado para ", ["origin"]],
+  "8536069d4c980298": ["Permitido nesta conversa como ", ["username"]],
+  "a15e0aac21474bcd": "Revogar permissão",
+  "8626cb27c027d835": "Não foi possível revogar a permissão de login. Tente novamente.",
+  "b1b0e64473eb6c4c": ["Entrar em ", ["origin"], "?"],
+  "6d1d7bca1f8732f7": "Seu agente quer preencher os dados de login salvos e entrar.",
+  "7e15bd703ae67744": [
+    "Seu agente quer preencher os dados de login de ",
+    ["username"],
+    " e entrar."
+  ],
+  "60022726e61c4ac8": "Login salvo",
+  "7d560f0ddbfd3f1b": "Preencher e entrar",
+  "53ba69bbc26f9ad6": "Permitir nesta conversa",
+  "4ff23412c77844d6": "Não preencher",
+  "b304774f2bcda798": "Não foi possível enviar sua decisão. Tente novamente.",
   "6235ffd3f9e6e53e": "A API da área de transferência não está disponível ao copiar o plano.",
   "b2087513c8c98673": "Falha ao copiar o plano para a área de transferência.",
   "4ec45d8f95fdcfe2": "Não foi possível copiar o plano",

@@ -776,6 +776,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.created.record":
       return command.parentThreadId;
     case "secret_request.record":
+    case "preview_login.record":
     case "user_input_request.record":
     case "link_request.record":
     case "feedback_request.record":
@@ -11798,6 +11799,79 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  const dispatchPreviewLoginRecord = Effect.fn("orchestrationV2.dispatch.previewLoginRecord")(
+    function* (
+      command: Extract<OrchestrationV2InternalCommand, { readonly type: "preview_login.record" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const { threadId, runId, nodeId, turnItemId, login } = command;
+      const projection = yield* projectionStore
+        .getRunCardRecords(threadId, runId, nodeId, "preview_login")
+        .pipe(mapDispatchError(command));
+      const run = projection.runs[0];
+      const existing = projection.turnItems.find((item) => item.id === turnItemId);
+      const fail = (cause: string) =>
+        new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause,
+        });
+      if (run === undefined) return yield* fail(`Run ${runId} was not found.`);
+      if (existing === undefined && run.rootNodeId !== nodeId)
+        return yield* fail(`Node ${nodeId} is not the root of run ${runId}.`);
+      if (
+        existing !== undefined &&
+        (existing.type !== "preview_login" ||
+          existing.runId !== runId ||
+          existing.login.outcome !== "pending")
+      )
+        return yield* fail("The sign-in request has already been resolved.");
+      const pending = login.outcome === "pending";
+      if (
+        pending &&
+        (existing !== undefined ||
+          !isActiveRun(run) ||
+          projection.thread.archivedAt !== null ||
+          projection.thread.deletedAt !== null)
+      )
+        return yield* fail("Requesting sign-in requires an active run.");
+      const now = yield* DateTime.now;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "turn-item.updated",
+        threadId,
+        runId,
+        nodeId,
+        providerInstanceId: run.providerInstanceId,
+        occurredAt: now,
+        payload: {
+          id: turnItemId,
+          threadId,
+          runId,
+          nodeId,
+          providerThreadId:
+            existing === undefined ? run.providerThreadId : existing.providerThreadId,
+          providerTurnId:
+            existing === undefined
+              ? (providerTurnForRun(projection, run)?.id ?? null)
+              : existing.providerTurnId,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
+          status: pending ? "waiting" : login.outcome === "filled" ? "completed" : "cancelled",
+          title: null,
+          startedAt: existing?.startedAt ?? now,
+          completedAt: pending ? null : now,
+          updatedAt: now,
+          type: "preview_login",
+          login,
+        },
+      });
+    },
+  );
+
   const dispatchUserInputRequestRecord = Effect.fn(
     "orchestrationV2.dispatch.userInputRequestRecord",
   )(function* (
@@ -17437,6 +17511,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "secret_request.record":
         yield* dispatchSecretRequestRecord(command, events);
+        break;
+      case "preview_login.record":
+        yield* dispatchPreviewLoginRecord(command, events);
         break;
       case "user_input_request.record":
         yield* dispatchUserInputRequestRecord(command, events);

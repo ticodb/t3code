@@ -20,6 +20,8 @@ import {
   PreviewAutomationStatus,
   PreviewAutomationTabTargetInput,
   PreviewAutomationWaitForInput,
+  PreviewAgentLoginResult,
+  TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
@@ -29,6 +31,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import { PreviewLoginApproval } from "../../../preview/PreviewLoginApproval.ts";
 
 const dependencies = [
   McpInvocationContext.McpInvocationContext,
@@ -179,6 +182,23 @@ const PreviewActTool = browserTool(
   }).annotate(Tool.Title, "Act in preview page"),
 );
 
+const PreviewFillLoginTool = browserTool(
+  Tool.make("preview_fill_login", {
+    description:
+      "Use when the user asks to sign in or the page is a sign-in form for a site with a saved login. Fills and submits the form with the user's approval. The password is never returned. If no saved login matches, ask the user to add one in Settings → Browser → Logins.",
+    parameters: Schema.Struct({
+      ...PreviewAutomationTabTargetInput.fields,
+      username: Schema.optional(TrimmedNonEmptyString).annotate({
+        description:
+          "Choose a saved login by username. Omit to let the user pick if several match.",
+      }),
+    }),
+    success: PreviewAgentLoginResult,
+    failure: PreviewToolFailure,
+    dependencies: [...dependencies, PreviewLoginApproval],
+  }).annotate(Tool.Title, "Fill saved browser login"),
+);
+
 /** Wrap non-objects: MCP requires object structuredContent, and Claude Code rejects invalid results entirely. */
 export const PreviewEvaluateResult = Schema.Struct({
   ...presentationFields,
@@ -243,6 +263,7 @@ export const PreviewToolkit = Toolkit.make(
   PreviewSetAppearanceTool,
   PreviewSnapshotTool,
   PreviewActTool,
+  PreviewFillLoginTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
   PreviewRecordingStartTool,
@@ -257,6 +278,7 @@ export const PreviewStandardToolkit = Toolkit.make(
   PreviewResizeTool,
   PreviewSetAppearanceTool,
   PreviewActTool,
+  PreviewFillLoginTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
   PreviewRecordingStartTool,
