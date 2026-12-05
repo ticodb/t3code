@@ -198,9 +198,6 @@ export async function run(
     case "navigate": {
       const { url, target } = request.input as PreviewAutomationNavigateInput;
       refs.delete(tab);
-      if (target?.kind === "back" || target?.kind === "forward" || target?.kind === "reload") {
-        return tabStatus(await call(target.kind));
-      }
       const address =
         target?.kind === "environment-port"
           ? environmentUrl(target)

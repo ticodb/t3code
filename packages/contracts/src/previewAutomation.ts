@@ -205,7 +205,6 @@ export const BrowserNavigationTarget = Schema.Union([
       }),
     ),
   }),
-  Schema.Struct({ kind: Schema.Literals(["back", "forward", "reload"]) }),
 ]);
 export type BrowserNavigationTarget = typeof BrowserNavigationTarget.Type;
 

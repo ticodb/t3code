@@ -351,11 +351,18 @@ it.live(
       yield* Fiber.join(click);
       yield* Fiber.join(pressing);
 
-      const history = yield* h
-        .tool("navigate", { target: { kind: "back" } }, tabId)
+      const navigation = yield* h
+        .tool(
+          "navigate",
+          { target: { kind: "environment-port", port: 3000, path: "/settings" } },
+          tabId,
+        )
         .pipe(Effect.forkScoped);
-      (yield* h.next("back")).reply(fakeTab);
-      yield* Fiber.join(history);
+      const go = yield* h.next("go");
+      const url = "http://localhost:3000/settings";
+      expect(go.fields).toMatchObject({ tab: "p1", url });
+      go.reply({ ...fakeTab, url });
+      expect(yield* Fiber.join(navigation)).toMatchObject({ tabId, url });
       expect(
         (yield* h.tool<object>("click", { locator: "p1.s2.e5" }).pipe(Effect.flip)).message,
       ).toBe("Take a snapshot and use one of its refs.");
