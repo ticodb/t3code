@@ -46,6 +46,7 @@ export class PreviewManager extends Context.Service<
       readonly tabId: string;
       readonly navStatus: PreviewNavStatus;
       readonly brwsrrr: BrwsrrrPreviewState;
+      readonly closedByAgent: boolean;
       readonly opened: boolean;
       readonly reveal: boolean;
     }) => Effect.Effect<void>;
@@ -300,7 +301,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
 
   const reportBrwsrrrTab: PreviewManager["Service"]["reportBrwsrrrTab"] = Effect.fn(
     "PreviewManager.reportBrwsrrrTab",
-  )(function* ({ threadId, tabId, navStatus, brwsrrr, opened, reveal }) {
+  )(function* ({ threadId, tabId, navStatus, brwsrrr, closedByAgent, opened, reveal }) {
     const updatedAt = yield* currentIsoTimestamp;
     yield* SynchronizedRef.modifyEffect(stateRef, (state) =>
       Effect.gen(function* () {
@@ -313,6 +314,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
           runtime: "server",
           headless: true,
           brwsrrr,
+          ...(closedByAgent ? { brwsrrrClosedByAgent: true } : {}),
           navStatus,
           canGoBack: false,
           canGoForward: false,

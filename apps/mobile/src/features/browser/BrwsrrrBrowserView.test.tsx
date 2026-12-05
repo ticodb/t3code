@@ -95,6 +95,17 @@ it("shows the brwsrrr picture only on screen and offers Show in brwsrrr for a Ma
     );
     expect(container.querySelector("[data-tab-id]")).not.toBeNull();
 
+    show({ state: "disconnected" });
+    expect(button("Show in brwsrrr")?.disabled).toBe(true);
+    expect(button("Stop agent")?.disabled).toBe(true);
+    expect(container.querySelector("[data-tab-id]")).not.toBeNull();
+
+    show({ state: "closed", closedByAgent: true });
+    expect(button("Show in brwsrrr")).toBeUndefined();
+    expect(button("Stop agent")).toBeUndefined();
+    expect(container.querySelector("[data-tab-id]")).toBeNull();
+    expect(container.textContent).toContain("The agent closed this tab in brwsrrr.");
+
     show({ visible: false, mac: false });
     expect(button("Show in brwsrrr")).toBeUndefined();
     expect(container.querySelector("[data-tab-id]")).toBeNull();

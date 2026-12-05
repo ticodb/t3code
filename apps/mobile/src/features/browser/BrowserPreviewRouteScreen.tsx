@@ -224,6 +224,7 @@ function BrowserPreviewScreen({
                 tabId={tab.tabId}
                 title={tab.navStatus._tag === "Idle" ? "" : tab.navStatus.title}
                 state={mirror}
+                closedByAgent={tab.brwsrrrClosedByAgent}
                 visible={focused && foreground}
                 mac={server?.environment.platform.os === "darwin"}
                 background={themeVariables["--color-sheet-solid"]}

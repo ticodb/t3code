@@ -159,6 +159,7 @@ export function ServerBrowserSurface(props: {
   readonly onFirstFrame?: () => void;
   readonly onNoFrames?: () => void;
   readonly viewOnly?: boolean;
+  readonly dimPicture?: boolean;
   readonly pictureLabel?: string;
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
@@ -177,6 +178,7 @@ export function ServerBrowserSurface(props: {
     onFirstFrame,
     onNoFrames,
     viewOnly = false,
+    dimPicture = false,
     pictureLabel,
     onViewport,
     onControl,
@@ -842,7 +844,11 @@ export function ServerBrowserSurface(props: {
           ref={canvasRef}
           role={viewOnly ? "img" : undefined}
           aria-label={pictureLabel}
-          className={cn("block size-full object-contain", !viewOnly && "touch-none")}
+          className={cn(
+            "block size-full object-contain",
+            viewOnly ? "object-top bg-background" : "touch-none",
+            dimPicture && "opacity-50",
+          )}
           onPointerDown={viewOnly ? undefined : handlePointer}
           onPointerMove={viewOnly ? undefined : handlePointer}
           onPointerUp={viewOnly ? undefined : handlePointer}

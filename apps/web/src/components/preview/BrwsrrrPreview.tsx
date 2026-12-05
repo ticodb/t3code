@@ -20,7 +20,6 @@ import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
-import { cn } from "~/lib/utils";
 import { previewEnvironment } from "~/state/preview";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { PreviewChromeRow } from "./PreviewChromeRow";
@@ -47,6 +46,15 @@ export function BrwsrrrPreview(props: {
   const canFront = useAtomValue(previewEnvironment.frontBrwsrrr.permissionAtom(environmentId));
   const canStop = useAtomValue(previewEnvironment.stopBrwsrrr.permissionAtom(environmentId));
   const { state } = props;
+  const closed = state === "closed";
+  const status =
+    state === "live"
+      ? hiddenDisplay
+        ? copy.hidden
+        : undefined
+      : closed && !props.snapshot.brwsrrrClosedByAgent
+        ? copy.missing
+        : copy[state];
 
   const reportFailure = <A, E>(result: AtomCommandResult<A, E>, title: string) => {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
@@ -82,47 +90,49 @@ export function BrwsrrrPreview(props: {
       />
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
         <p className="text-sm font-medium">{resolve(copy.picture)}</p>
-        <div className="flex flex-wrap gap-2">
-          {canFront ? (
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={state !== "live" || working}
-              onClick={async () => {
-                setWorking(true);
-                const result = await front({ environmentId, input: { threadId, tabId } });
-                if (result._tag === "Success") setHiddenDisplay(result.value === "hidden");
-                else reportFailure(result, resolve(copy.show));
-                setWorking(false);
-              }}
-            >
-              {resolve(copy.show)}
-            </Button>
-          ) : null}
-          {canStop ? (
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={state !== "live" || working}
-              onClick={async () => {
-                setWorking(true);
-                const result = await stop({ environmentId, input: { threadId } });
-                reportFailure(result, resolve(copy.stop));
-                setWorking(false);
-              }}
-            >
-              {resolve(copy.stop)}
-            </Button>
-          ) : null}
-        </div>
+        {!closed && (canFront || canStop) ? (
+          <div className="flex flex-wrap gap-2">
+            {canFront ? (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={state !== "live" || working}
+                onClick={async () => {
+                  setWorking(true);
+                  const result = await front({ environmentId, input: { threadId, tabId } });
+                  if (result._tag === "Success") setHiddenDisplay(result.value === "hidden");
+                  else reportFailure(result, resolve(copy.show));
+                  setWorking(false);
+                }}
+              >
+                {resolve(copy.show)}
+              </Button>
+            ) : null}
+            {canStop ? (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={state !== "live" || working}
+                onClick={async () => {
+                  setWorking(true);
+                  const result = await stop({ environmentId, input: { threadId } });
+                  reportFailure(result, resolve(copy.stop));
+                  setWorking(false);
+                }}
+              >
+                {resolve(copy.stop)}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {state !== "live" || hiddenDisplay ? (
-        <p role="status" className="border-b border-border px-3 py-2 text-sm text-muted-foreground">
-          {resolve(copy[state === "live" ? "hidden" : state])}
+      {status ? (
+        <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+          {resolve(status)}
         </p>
       ) : null}
-      {state !== "closed" ? (
-        <div className="relative min-h-0 flex-1">
+      {!closed ? (
+        <div className="relative min-h-0 flex-1 bg-background">
           <ServerBrowserSurface
             environmentId={environmentId}
             threadId={threadId}
@@ -130,9 +140,10 @@ export function BrwsrrrPreview(props: {
             visible={props.visible && windowVisible}
             followSize={false}
             viewOnly
+            dimPicture={state !== "live"}
             pictureLabel={resolve(copy.picture)}
             onFirstFrame={() => setPainted(true)}
-            className={cn("absolute inset-0", state !== "live" && "opacity-50")}
+            className="absolute inset-0"
           />
           {state === "live" && !painted && props.visible && windowVisible ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

@@ -74,6 +74,7 @@ export function start(configuration: PreviewStreamConfiguration) {
   document.body.style.background = configuration.background;
   const container = document.createElement("div");
   const canvas = document.createElement("canvas");
+  if (!interactive) canvas.style.objectPosition = "center top";
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", configuration.labels.page);
   const agentCursor = document.createElement("div");

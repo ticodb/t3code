@@ -69,24 +69,25 @@ export const make = Effect.fn("BrwsrrrMirror.make")(function* (options: {
   const tabs = new Map<string, MirrorTab>();
   const stoppedPictures = new Map<string, Frame>();
 
-  const publish = (tab: MirrorTab, opened = false) =>
+  const publish = (tab: MirrorTab, options?: { opened?: boolean; closedByAgent?: boolean }) =>
     manager.reportBrwsrrrTab({
       threadId: tab.threadId,
       tabId: toTabId(tab.handle),
       navStatus: tab.navStatus,
       brwsrrr: tab.state,
       reveal: tab.reveal,
-      opened,
+      opened: options?.opened ?? false,
+      closedByAgent: options?.closedByAgent ?? false,
     });
 
-  const close = Effect.fn("BrwsrrrMirror.close")(function* (tab: MirrorTab) {
+  const close = Effect.fn("BrwsrrrMirror.close")(function* (tab: MirrorTab, closedByAgent = false) {
     if (tabs.get(tab.handle) !== tab) return;
     tabs.delete(tab.handle);
     stoppedPictures.delete(tab.handle);
     tab.state = "closed";
     tab.lastFrame = undefined;
     for (const viewer of tab.viewers) Queue.offerUnsafe(viewer, { _tag: "gone" });
-    yield* publish(tab);
+    yield* publish(tab, { closedByAgent });
   });
 
   const reconcileWatch = Effect.fn("BrwsrrrMirror.reconcileWatch")(
@@ -130,7 +131,7 @@ export const make = Effect.fn("BrwsrrrMirror.make")(function* (options: {
     const output = yield* Queue.sliding<MirrorOutput>(1);
     yield* Effect.acquireRelease(
       Effect.sync(() => {
-        if (tab.state === "closed") {
+        if (tabs.get(tab.handle) !== tab) {
           Queue.offerUnsafe(output, { _tag: "gone" });
           return;
         }
@@ -181,7 +182,7 @@ export const make = Effect.fn("BrwsrrrMirror.make")(function* (options: {
     const previous = tabs.get(handle);
     if (previous && previous.threadId !== threadId) return;
     if (event.kind === "closed") {
-      if (previous) yield* close(previous);
+      if (previous) yield* close(previous, true);
       return;
     }
     const tab: MirrorTab = previous ?? {
@@ -207,7 +208,7 @@ export const make = Effect.fn("BrwsrrrMirror.make")(function* (options: {
     )
       return;
     tab.navStatus = navStatus;
-    yield* publish(tab, previous === undefined);
+    yield* publish(tab, { opened: previous === undefined });
   });
 
   const setState = Effect.fn("BrwsrrrMirror.setState")(function* (
@@ -246,7 +247,7 @@ export const make = Effect.fn("BrwsrrrMirror.make")(function* (options: {
     const tab = tabs.get(handle);
     if (!tab || tab.threadId !== threadId || (tab.reveal && !force)) return;
     tab.reveal = true;
-    yield* publish(tab, true);
+    yield* publish(tab, { opened: true });
     yield* manager.requestReveal({ threadId, tabId: toTabId(handle), force }).pipe(Effect.ignore);
   });
 

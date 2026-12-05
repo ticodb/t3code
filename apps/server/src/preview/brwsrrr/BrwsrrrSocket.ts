@@ -102,24 +102,29 @@ export class BrwsrrrSocket {
     });
   }
 
-  request(verb: string, fields: Fields, timeoutMs: number) {
+  request(verb: string, fields: Fields, timeoutMs: number, signal?: AbortSignal) {
     return new Promise<Fields>((resolve, reject) => {
+      if (signal?.aborted) return reject(new BrwsrrrWireError({ code: "stopped" }));
       if (this.#socket.destroyed) return reject(new BrwsrrrWireError({ code: "disconnected" }));
       const id = String(++this.#sequence);
       const line = JSON.stringify({ ...fields, id, verb }) + "\n";
       if (Buffer.byteLength(line) > 1024 * 1024)
         return reject(new BrwsrrrWireError({ code: "too_large" }));
       const deadline = AbortSignal.timeout(timeoutMs);
-      const expire = () => {
-        this.#pending.delete(id);
-        reject(new BrwsrrrWireError({ code: "timeout" }));
+      const cleanup = () => {
+        deadline.removeEventListener("abort", expire);
+        signal?.removeEventListener("abort", abort);
       };
+      const fail = (code: string) => {
+        this.#pending.delete(id);
+        cleanup();
+        reject(new BrwsrrrWireError({ code }));
+      };
+      const expire = () => fail("timeout");
+      const abort = () => fail("stopped");
       deadline.addEventListener("abort", expire, { once: true });
-      this.#pending.set(id, {
-        resolve,
-        reject,
-        cleanup: () => deadline.removeEventListener("abort", expire),
-      });
+      signal?.addEventListener("abort", abort, { once: true });
+      this.#pending.set(id, { resolve, reject, cleanup });
       this.#socket.write(line);
     });
   }

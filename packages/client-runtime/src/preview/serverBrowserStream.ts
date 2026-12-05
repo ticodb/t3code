@@ -22,9 +22,16 @@ export const brwsrrrPreviewLabels = {
     "Agent stopped in brwsrrr. Send a message in this thread to let it use brwsrrr again.",
   ),
   closed: msg("The agent closed this tab in brwsrrr."),
+  missing: msg("This tab is no longer open in brwsrrr."),
   disconnected: msg("brwsrrr isn't answering. The picture will come back when it does."),
 } satisfies Record<
-  Exclude<BrwsrrrPreviewState, "live"> | "picture" | "address" | "show" | "stop" | "hidden",
+  | Exclude<BrwsrrrPreviewState, "live">
+  | "picture"
+  | "address"
+  | "show"
+  | "stop"
+  | "hidden"
+  | "missing",
   string
 >;
 

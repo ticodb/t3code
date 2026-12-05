@@ -102,6 +102,10 @@ const make = Effect.gen(function* () {
   const refs = new Map<string, ReadonlyMap<string, Record<string, unknown>>>();
   const usedThreads = new Set<ThreadId>();
   const stopped = new Set<ThreadId>();
+  const running = new Map<
+    ThreadId,
+    { stop: Deferred.Deferred<never, Socket.BrwsrrrWireError>; users: number }
+  >();
   const notified = new Set<ThreadId>();
   const tabLocks = new Map<string, { lock: Semaphore.Semaphore; users: number }>();
   const pendingRelease = new Map<ThreadId, string>();
@@ -116,19 +120,71 @@ const make = Effect.gen(function* () {
   let unavailable: Unavailable | undefined = launcher.isMac ? undefined : "notMac";
   let lastEndpoint: string | undefined;
   let replaced = false;
+  let passivePairingRejected = false;
+
+  const stoppedError = new Socket.BrwsrrrWireError({ code: "stopped" });
+  const markStopped = (threadId: ThreadId) => {
+    stopped.add(threadId);
+    const work = running.get(threadId);
+    if (work) {
+      running.delete(threadId);
+      Deferred.doneUnsafe(work.stop, Effect.fail(stoppedError));
+    }
+  };
+
+  const whileRunning = <A>(threadId: ThreadId, action: Effect.Effect<A, Socket.BrwsrrrWireError>) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        if (stopped.has(threadId)) return undefined;
+        const work = running.get(threadId) ?? {
+          stop: Deferred.makeUnsafe<never, Socket.BrwsrrrWireError>(),
+          users: 0,
+        };
+        work.users++;
+        running.set(threadId, work);
+        return work;
+      }),
+      (work) =>
+        work === undefined
+          ? Effect.fail(stoppedError)
+          : Effect.raceFirst(
+              Deferred.await(work.stop),
+              action.pipe(
+                Effect.tapError((error) =>
+                  Effect.sync(() => {
+                    if (error.code === "stopped" && running.get(threadId) === work)
+                      markStopped(threadId);
+                  }),
+                ),
+              ),
+            ),
+      (work) =>
+        Effect.sync(() => {
+          if (work && --work.users === 0 && running.get(threadId) === work)
+            running.delete(threadId);
+        }),
+    );
 
   const mirror = yield* Mirror.make({
     connection: () => socket,
     stopped: (threadId) => stopped.has(threadId),
     watch: (client, verb, tab, id) =>
-      call(
-        client,
-        verb,
-        { thread: { id, title: "" }, tab, fps: verb === "watch" ? 2 : undefined, timeoutMs: 3_000 },
-        3_250,
-      ).pipe(requestSlots.withPermit),
+      whileRunning(
+        id,
+        call(
+          client,
+          verb,
+          {
+            thread: { id, title: "" },
+            tab,
+            fps: verb === "watch" ? 2 : undefined,
+            timeoutMs: 3_000,
+          },
+          3_250,
+        ).pipe(requestSlots.withPermit),
+      ),
     onView: () => {
-      if (socket === undefined) Queue.offerUnsafe(reconnect, undefined);
+      if (socket === undefined && !passivePairingRejected) Queue.offerUnsafe(reconnect, undefined);
     },
   });
 
@@ -136,6 +192,7 @@ const make = Effect.gen(function* () {
   const idleStatus = Effect.fn("BrwsrrrHost.idleStatus")(function* () {
     if (!launcher.isMac) return yield* setStatus("unsupported");
     if (!installed) return yield* setStatus("notFound");
+    if (passivePairingRejected) return yield* setStatus("notPaired");
     const remembered = yield* pairing.read.pipe(Effect.orElseSucceed(Option.none));
     yield* setStatus(Option.isSome(remembered) ? "paired" : "notPaired");
   });
@@ -227,7 +284,7 @@ const make = Effect.gen(function* () {
     timeoutMs: number,
   ) {
     return yield* Effect.tryPromise({
-      try: () => client.request(verb, fields, timeoutMs),
+      try: (signal) => client.request(verb, fields, timeoutMs, signal),
       catch: wireError,
     });
   });
@@ -250,7 +307,7 @@ const make = Effect.gen(function* () {
               socket === client &&
               typeof event.thread === "string"
             ) {
-              stopped.add(ThreadId.make(event.thread));
+              markStopped(ThreadId.make(event.thread));
             }
             if (
               [
@@ -341,7 +398,7 @@ const make = Effect.gen(function* () {
       if (socket !== client) return;
       if (reply._tag === "Failure") {
         if (reply.failure.code === "stopped") {
-          stopped.add(id);
+          markStopped(id);
           yield* mirror.setThreadState(id, "stopped");
         }
         continue;
@@ -364,9 +421,10 @@ const make = Effect.gen(function* () {
   ) {
     if (mode === "agent" && unavailable !== undefined) return yield* Effect.fail(unavailable);
     if (socket !== undefined) return socket;
+    const passive = mode === "forget" || mode === "mirror";
+    if (passive && passivePairingRejected) return yield* Effect.fail<Unavailable>("forgotten");
     const remembered = yield* pairing.read.pipe(Effect.mapError((): Unavailable => "unanswered"));
-    if ((mode === "forget" || mode === "mirror") && Option.isNone(remembered))
-      return yield* Effect.fail<Unavailable>("forgotten");
+    if (passive && Option.isNone(remembered)) return yield* Effect.fail<Unavailable>("forgotten");
     const events = yield* Queue.unbounded<Event>();
     const client = yield* openConnection(events, mode === "mirror").pipe(
       Effect.mapError((): Unavailable => "switchOff"),
@@ -389,8 +447,14 @@ const make = Effect.gen(function* () {
         ),
       );
       if (hello.paired === true) return "paired" as const;
-      if (mode === "forget" || mode === "mirror")
+      if (passive) {
+        if (hello.paired === false && hello.waiting_for_person === true) {
+          passivePairingRejected = true;
+          client.close();
+          yield* setStatus("notPaired");
+        }
         return yield* Effect.fail<Unavailable>("forgotten");
+      }
       if (hello.waiting_for_person !== true) return yield* Effect.fail<Unavailable>("unanswered");
       yield* setStatus("waiting");
       const event = yield* Effect.gen(function* () {
@@ -438,6 +502,7 @@ const make = Effect.gen(function* () {
     }
     socket = client;
     replaced = false;
+    passivePairingRejected = false;
     lastEndpoint = yield* launcher.endpoint;
     yield* setStatus(grant);
     yield* Stream.fromQueue(events).pipe(
@@ -481,8 +546,7 @@ const make = Effect.gen(function* () {
       if (!replaced && mirror.hasViewers()) Queue.offerUnsafe(reconnect, undefined);
     } else if (event.event === "stopped" && typeof event.thread === "string") {
       const threadId = ThreadId.make(event.thread);
-      stopped.add(threadId);
-      yield* mirror.setThreadState(threadId, "stopped");
+      if (stopped.has(threadId)) yield* mirror.setThreadState(threadId, "stopped");
     } else if (
       event.event === "tab" &&
       typeof event.thread === "string" &&
@@ -566,13 +630,14 @@ const make = Effect.gen(function* () {
       const timeoutMs = deadline - (yield* Clock.currentTimeMillis);
       if (timeoutMs <= 0) return yield* new Socket.BrwsrrrWireError({ code: "timeout" });
       return yield* Effect.tryPromise({
-        try: () =>
+        try: (signal) =>
           Operations.run(
             client,
             { ...request, timeoutMs },
             title,
             tabId === undefined ? undefined : Operations.fromTabId(tabId),
             refs,
+            signal,
           ),
         catch: wireError,
       });
@@ -584,7 +649,8 @@ const make = Effect.gen(function* () {
     const background =
       (open?.open ?? open?.show) === false &&
       (tabId === undefined || open?.reuseExistingTab === false);
-    const outcome = yield* Effect.result(
+    const outcome = yield* whileRunning(
+      request.threadId,
       serialized(
         tabId ?? request.threadId,
         Effect.acquireUseRelease(
@@ -598,7 +664,7 @@ const make = Effect.gen(function* () {
             }),
         ),
       ),
-    );
+    ).pipe(Effect.result);
     if (outcome._tag === "Success") {
       const show = open?.open ?? open?.show;
       if (open && open.reuseExistingTab !== false && tabId !== undefined && show !== false) {
@@ -614,8 +680,8 @@ const make = Effect.gen(function* () {
           outcome.failure.code === "switch_off" ? "switchOff" : (unavailable ?? "unanswered"),
         );
       case "stopped":
-        stopped.add(request.threadId);
-        yield* mirror.setThreadState(request.threadId, "stopped");
+        if (stopped.has(request.threadId))
+          yield* mirror.setThreadState(request.threadId, "stopped");
     }
     yield* refuse(Operations.messageFor(outcome.failure));
   });
@@ -785,23 +851,20 @@ const make = Effect.gen(function* () {
     const handle = tabId.slice(BRWSRRR_TAB_PREFIX.length);
     if (!tabId.startsWith(BRWSRRR_TAB_PREFIX) || !mirror.tabBelongsTo(handle, threadId))
       return yield* new PreviewAutomationBrwsrrrError({
-        message: "The agent closed this tab in brwsrrr.",
+        message: "This tab is no longer open in brwsrrr.",
       });
     const { client, thread } = yield* activeConnection(threadId);
-    const result = yield* call(
-      client,
-      "front",
-      { thread, tab: handle, timeoutMs: 3_000 },
-      3_250,
-    ).pipe(
-      requestSlots.withPermit,
-      Effect.retry({
-        while: (error) => error.code === "busy",
-        times: 2,
-        schedule: Schedule.spaced("150 millis"),
-      }),
-      Effect.mapError(actionError),
-    );
+    const result = yield* whileRunning(
+      threadId,
+      call(client, "front", { thread, tab: handle, timeoutMs: 3_000 }, 3_250).pipe(
+        requestSlots.withPermit,
+        Effect.retry({
+          while: (error) => error.code === "busy",
+          times: 2,
+          schedule: Schedule.spaced("150 millis"),
+        }),
+      ),
+    ).pipe(Effect.mapError(actionError));
     if (result.display === "builtin" || result.display === "hidden") return result.display;
     return yield* new PreviewAutomationBrwsrrrError({
       message: "Could not show this tab in brwsrrr.",
@@ -826,11 +889,18 @@ const make = Effect.gen(function* () {
     const canRestore = () =>
       socket === undefined &&
       !replaced &&
+      !passivePairingRejected &&
       unavailable !== "forgotten" &&
       unavailable !== "declined" &&
       mirror.hasViewers();
     while (canRestore()) {
-      const attempt = yield* sessionLock.withPermit(admit("mirror")).pipe(Effect.result);
+      const attempt = yield* sessionLock
+        .withPermit(
+          Effect.suspend(() =>
+            canRestore() ? admit("mirror") : Effect.fail<Unavailable>("forgotten"),
+          ),
+        )
+        .pipe(Effect.result);
       if (attempt._tag === "Success") {
         unavailable = undefined;
         yield* register();
@@ -877,7 +947,7 @@ const make = Effect.gen(function* () {
         (unavailable === "switchOff" || unavailable === "unanswered" || unavailable === "missing")
       ) {
         const endpoint = yield* launcher.endpoint;
-        if (endpoint !== undefined && endpoint !== lastEndpoint) {
+        if (endpoint !== undefined && (endpoint !== lastEndpoint || passivePairingRejected)) {
           lastEndpoint = endpoint;
           unavailable = undefined;
           yield* refresh("brwsrrr");

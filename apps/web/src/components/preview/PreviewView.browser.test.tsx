@@ -670,7 +670,7 @@ describe("PreviewView", () => {
   });
 });
 
-it("shows a view-only brwsrrr picture, with agent controls and a stopped message", async () => {
+it("shows the brwsrrr picture and updates the controls as the tab goes offline", async () => {
   setup();
   mocks.mirrorState = "live";
   const mirror = () => (
@@ -700,6 +700,27 @@ it("shows a view-only brwsrrr picture, with agent controls and a stopped message
     .toHaveTextContent(
       "Agent stopped in brwsrrr. Send a message in this thread to let it use brwsrrr again.",
     );
-  await expect.element(screen.getByRole("button", { name: "Stop agent" })).toBeDisabled();
-  await expect.element(screen.getByRole("img", { name: "Agent tab in brwsrrr" })).toBeVisible();
+  const expectInactiveControls = async () => {
+    await expect.element(screen.getByRole("button", { name: "Show in brwsrrr" })).toBeDisabled();
+    await expect.element(screen.getByRole("button", { name: "Stop agent" })).toBeDisabled();
+    await expect.element(screen.getByRole("img", { name: "Agent tab in brwsrrr" })).toBeVisible();
+  };
+  await expectInactiveControls();
+
+  mocks.mirrorState = "disconnected";
+  await screen.rerender(mirror());
+  await expectInactiveControls();
+
+  mocks.mirrorState = "closed";
+  await screen.rerender(mirror());
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent("This tab is no longer open in brwsrrr.");
+  await expect
+    .element(screen.getByRole("img", { name: "Agent tab in brwsrrr" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Show in brwsrrr" }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Stop agent" })).not.toBeInTheDocument();
 });

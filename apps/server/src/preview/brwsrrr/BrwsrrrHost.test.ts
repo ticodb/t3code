@@ -211,6 +211,10 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
       fields,
       event,
       disconnect: () => peer.destroy(),
+      closed: Effect.callback<void>((resume) => {
+        if (peer.closed) resume(Effect.void);
+        else peer.once("close", () => resume(Effect.void));
+      }),
       reply: (reply: Record<string, unknown> = {}) => event({ id: fields.id, ok: true, ...reply }),
     };
   });
@@ -379,22 +383,33 @@ it.live(
     }),
 );
 
-it.live("refuses requests after Stop, resumes on a user message and releases on archive", () =>
+it.live("cancels pending and queued work on Stop and accepts the first request after resume", () =>
   Effect.gen(function* () {
     const h = yield* harness(true);
+    const metadata = yield* h.manager.subscribeEvents;
     const opening = yield* h.tool("open", openRequest).pipe(Effect.forkScoped);
     (yield* h.next("hello")).reply({ paired: true });
-    (yield* h.next("open")).reply(fakeTab);
+    const open = yield* h.next("open");
+    open.event({ event: "tab", kind: "opened", thread: threadId, ...fakeTab });
+    open.reply(fakeTab);
     yield* Fiber.join(opening);
+    yield* PubSub.take(metadata);
 
-    const pressing = yield* h.tool("press", { key: "Tab" }).pipe(Effect.forkScoped);
-    const pressed = yield* h.next("press");
-    pressed.event({ event: "stopped", thread: threadId, by: "brwsrrr" });
-    pressed.reply();
-    yield* Fiber.join(pressing);
-    expect((yield* h.tool<object>("status").pipe(Effect.flip)).message).toBe(
-      "Stopped from brwsrrr. The agent's browser session ended.",
-    );
+    const waiting = yield* h
+      .tool("waitFor", { text: "Never appears" }, tabId)
+      .pipe(Effect.forkScoped);
+    const wait = yield* h.next("wait_for");
+    const queued = yield* h
+      .tool("press", { key: "Tab" }, tabId)
+      .pipe(Effect.forkScoped({ startImmediately: true }));
+    wait.event({ event: "stopped", thread: threadId, by: "brwsrrr" });
+    const stoppedResult = {
+      _tag: "Failure",
+      failure: { message: "Stopped from brwsrrr. The agent's browser session ended." },
+    };
+    expect(yield* Fiber.join(waiting).pipe(Effect.result)).toMatchObject(stoppedResult);
+    expect(yield* Fiber.join(queued).pipe(Effect.result)).toMatchObject(stoppedResult);
+    expect(yield* h.tool("status").pipe(Effect.result)).toMatchObject(stoppedResult);
 
     const sendMessage = (createdBy: "agent" | "user") =>
       Queue.offer(h.events, {
@@ -416,7 +431,14 @@ it.live("refuses requests after Stop, resumes on a user message and releases on 
     const resume = yield* h.next("resume");
     expect(resume.fields.thread).toMatchObject({ id: threadId });
     resume.reply();
-    // The archive follows the user message on the committed event stream.
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "stopped" } });
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "live" } });
+    // The old wait can reply after resume without stopping the thread again.
+    wait.reply({ ok: false, error: { code: "stopped" } });
+    const pressing = yield* h.tool("press", { key: "Tab" }, tabId).pipe(Effect.forkScoped);
+    (yield* h.next("press")).reply();
+    yield* Fiber.join(pressing);
+
     yield* Queue.offer(h.events, {
       id: EventId.make("archived"),
       threadId,
@@ -534,7 +556,9 @@ it.live("shares one mirror watch, rewatches after Stop, and closes the mirror wi
     (yield* h.next("watch")).reply();
     open.event({ event: "tab", kind: "closed", thread: threadId, tab: "p1" });
     expect(yield* Queue.take(viewer3.output)).toEqual({ _tag: "gone" });
-    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "closed" } });
+    expect(yield* PubSub.take(metadata)).toMatchObject({
+      snapshot: { brwsrrr: "closed", brwsrrrClosedByAgent: true },
+    });
   }),
 );
 
@@ -571,5 +595,47 @@ it.live("restores a viewed tab after disconnect and ignores personal tabs in the
     watching.event({ event: "frame", tab: "p1", jpeg: jpeg.toString("base64") });
     expect(yield* Queue.take(viewer.output)).toMatchObject({ data: jpeg });
     expect((yield* h.manager.list({ threadId })).sessions.map((tab) => tab.tabId)).toEqual([tabId]);
+
+    watching.disconnect();
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "disconnected" } });
+    (yield* h.next("hello")).reply({ paired: true });
+    (yield* h.next("tabs")).reply({ tabs: [] });
+    expect(yield* Queue.take(viewer.output)).toEqual({ _tag: "gone" });
+    const missing = yield* PubSub.take(metadata);
+    expect(missing).toMatchObject({ snapshot: { brwsrrr: "closed" } });
+    expect(missing).not.toHaveProperty("snapshot.brwsrrrClosedByAgent");
+  }),
+);
+
+it.live("closes a stale mirror connection and lets the next agent request pair", () =>
+  Effect.gen(function* () {
+    const h = yield* harness(true);
+    const metadata = yield* h.manager.subscribeEvents;
+    const opening = yield* h.tool("open", openRequest).pipe(Effect.forkScoped);
+    (yield* h.next("hello")).reply({ paired: true });
+    const open = yield* h.next("open");
+    open.event({ event: "tab", kind: "opened", thread: threadId, ...fakeTab });
+    open.reply(fakeTab);
+    yield* Fiber.join(opening);
+    yield* PubSub.take(metadata);
+    yield* h.host.attachViewer({ threadId, tabId });
+    (yield* h.next("watch")).reply();
+    open.disconnect();
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "disconnected" } });
+
+    const mirror = yield* h.next("hello");
+    expect(mirror.fields.token).toBe(token);
+    yield* h.host.attachViewer({ threadId, tabId });
+    mirror.reply({ paired: false, waiting_for_person: true });
+    yield* mirror.closed;
+    expect(yield* h.host.status).toBe("notPaired");
+
+    const requested = yield* h.tool("open", openRequest).pipe(Effect.forkScoped);
+    const hello = yield* h.next("hello");
+    hello.reply({ paired: false, waiting_for_person: true });
+    yield* h.waitStatus("waiting");
+    hello.event({ event: "allowed_once" });
+    (yield* h.next("open")).reply(fakeTab);
+    expect(yield* Fiber.join(requested)).toMatchObject({ tabId });
   }),
 );

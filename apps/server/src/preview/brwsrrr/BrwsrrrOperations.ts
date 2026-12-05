@@ -116,6 +116,7 @@ export async function run(
   title: string,
   tab: string | undefined,
   refs: Map<string, ReadonlyMap<string, Fields>>,
+  signal: AbortSignal,
 ) {
   const deadline = performance.now() + request.timeoutMs;
   const remaining = () => {
@@ -129,9 +130,10 @@ export async function run(
       verb,
       { thread: { id: request.threadId, title }, tab, timeoutMs, ...args },
       timeoutMs + 250,
+      signal,
     );
   };
-  const status = () => socket.request("status", {}, remaining());
+  const status = () => socket.request("status", {}, remaining(), signal);
   const latestRef = (locator: string | undefined, selector?: string) => {
     const handle = locator?.replace(/^aria-ref=/, "");
     const node = tab && handle && refs.get(tab)?.get(handle);

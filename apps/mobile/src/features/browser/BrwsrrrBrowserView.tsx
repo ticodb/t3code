@@ -23,6 +23,7 @@ export function BrwsrrrBrowserView({
   tabId,
   title,
   state,
+  closedByAgent,
   visible,
   mac,
   background,
@@ -32,6 +33,7 @@ export function BrwsrrrBrowserView({
   readonly tabId: string;
   readonly title: string;
   readonly state: BrwsrrrPreviewState;
+  readonly closedByAgent?: boolean;
   readonly visible: boolean;
   readonly mac: boolean;
   readonly background: string;
@@ -43,6 +45,15 @@ export function BrwsrrrBrowserView({
   const stop = useAtomCommand(previewEnvironment.stopBrwsrrr);
   const canFront = useAtomValue(previewEnvironment.frontBrwsrrr.permissionAtom(environmentId));
   const canStop = useAtomValue(previewEnvironment.stopBrwsrrr.permissionAtom(environmentId));
+  const closed = state === "closed";
+  const status =
+    state === "live"
+      ? hiddenDisplay
+        ? copy.hidden
+        : undefined
+      : closed && !closedByAgent
+        ? copy.missing
+        : copy[state];
 
   const reportFailure = <A, E>(result: AtomCommandResult<A, E>, title: string) => {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
@@ -52,7 +63,7 @@ export function BrwsrrrBrowserView({
   };
 
   return (
-    <View className="flex-1">
+    <View className="flex-1" style={{ backgroundColor: background }}>
       <View className="gap-2 border-b border-secondary-border px-3 py-2">
         <AppText className="text-sm font-t3-medium text-foreground">
           {resolve(copy.picture)}
@@ -62,7 +73,7 @@ export function BrwsrrrBrowserView({
             {title}
           </AppText>
         ) : null}
-        {canStop || (mac && canFront) ? (
+        {!closed && (canStop || (mac && canFront)) ? (
           <View className="flex-row flex-wrap gap-2">
             {mac && canFront ? (
               <Button
@@ -93,13 +104,16 @@ export function BrwsrrrBrowserView({
             ) : null}
           </View>
         ) : null}
-        {state !== "live" || hiddenDisplay ? (
-          <AppText accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
-            {resolve(copy[state === "live" ? "hidden" : state])}
-          </AppText>
-        ) : null}
       </View>
-      {visible && state !== "closed" ? (
+      {status ? (
+        <AppText
+          accessibilityLiveRegion="polite"
+          className="px-3 py-2 text-sm text-foreground-muted"
+        >
+          {resolve(status)}
+        </AppText>
+      ) : null}
+      {visible && !closed ? (
         <View className={state === "live" ? "flex-1" : "flex-1 opacity-50"}>
           <PreviewStreamWebView
             environmentId={environmentId}
