@@ -4,6 +4,8 @@ import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  BRWSRRR_TAB_PREFIX,
+  PreviewAutomationBrwsrrrError,
   PREVIEW_RECORDING_STOP_TIMEOUT_MS,
   PreviewAutomationRecordingTransferError,
   PreviewAutomationRecordingDesktopUpdateRequiredError,
@@ -200,13 +202,18 @@ const handlers = {
   // Models often pass a dev server as both `url` and `target`; the target knows the environment.
   preview_open: McpToolAccess.actsAsCaller(({ target, url, ...input }) =>
     Effect.gen(function* () {
-      const opened = yield* invokeTargeted<PreviewAutomationStatus>(
-        "open",
-        normalizePreviewOpenInput(
+      const opened = yield* invokeTargeted<PreviewAutomationStatus>("open", {
+        ...normalizePreviewOpenInput(
           target === undefined && url !== undefined ? { ...input, url } : input,
         ),
-      );
-      if (target === undefined || opened.tabId === null) return opened;
+        ...(target === undefined ? {} : { target }),
+      });
+      if (
+        target === undefined ||
+        opened.tabId === null ||
+        opened.tabId.startsWith(BRWSRRR_TAB_PREFIX)
+      )
+        return opened;
       return yield* invokeTargeted<PreviewAutomationStatus>("navigate", {
         target,
         tabId: opened.tabId,
@@ -271,6 +278,10 @@ const handlers = {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message: "Open the site's sign-in page in the preview browser first.",
+        });
+      if (tabId.startsWith(BRWSRRR_TAB_PREFIX))
+        return yield* new PreviewAutomationBrwsrrrError({
+          message: "Saved logins are available in the built-in browser.",
         });
       return yield* approvals.requestFill({
         threadId: scope.thread.threadId,

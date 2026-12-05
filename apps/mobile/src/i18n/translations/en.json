@@ -9863,7 +9863,6 @@
   "6e01051c277edcf0": "Response streaming",
   "080216bcb7953282": "Preview browser",
   "cc274ca68179cb42": "Agent browser access",
-  "f10b70ce3d236ea6": "Allow agents to use the in-app preview browser.",
   "f6f27d2ebdf5cb5a": "Question cards",
   "79496c718c2d20fc": "Agents ask what they need from you as cards you answer by clicking. When off, they ask in plain text.",
   "b6bcd5a674924f68": "Pull requests",
@@ -12783,5 +12782,12 @@
   "7d560f0ddbfd3f1b": "Fill and sign in",
   "53ba69bbc26f9ad6": "Allow for this thread",
   "4ff23412c77844d6": "Don't fill",
-  "b304774f2bcda798": "Could not send your decision. Try again."
+  "b304774f2bcda798": "Could not send your decision. Try again.",
+  "c62678df59fc5dff": "Paired",
+  "e8f9d3a00212d7f1": "Allowed for now",
+  "264bb25647938bf3": "Waiting for you in brwsrrr",
+  "692d4035a0873cb8": "Not paired",
+  "faa950fcf7ff2c0e": "brwsrrr not found",
+  "489ad2620663935d": "Not available on this server",
+  "8f8c74f6c0458556": "Allow agents to use browser tools."
 }

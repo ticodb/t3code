@@ -10057,7 +10057,6 @@
   "6e01051c277edcf0": "Streaming de respuestas",
   "080216bcb7953282": "Navegador de vista previa",
   "cc274ca68179cb42": "Acceso de agentes al navegador",
-  "f10b70ce3d236ea6": "Permite que los agentes usen el navegador de vista previa de la app.",
   "f6f27d2ebdf5cb5a": "Tarjetas de preguntas",
   "79496c718c2d20fc": "Los agentes te piden lo que necesitan en tarjetas que puedes responder con un clic. Si desactivas esta opción, preguntan en texto.",
   "b6bcd5a674924f68": "Pull requests",
@@ -13011,5 +13010,12 @@
   "7d560f0ddbfd3f1b": "Rellenar e iniciar sesión",
   "53ba69bbc26f9ad6": "Permitir para este hilo",
   "4ff23412c77844d6": "No rellenar",
-  "b304774f2bcda798": "No se pudo enviar tu decisión. Inténtalo de nuevo."
+  "b304774f2bcda798": "No se pudo enviar tu decisión. Inténtalo de nuevo.",
+  "c62678df59fc5dff": "Vinculado",
+  "e8f9d3a00212d7f1": "Permitido por ahora",
+  "264bb25647938bf3": "Esperando tu respuesta en brwsrrr",
+  "692d4035a0873cb8": "Sin vincular",
+  "faa950fcf7ff2c0e": "No se encontró brwsrrr",
+  "489ad2620663935d": "No disponible en este servidor",
+  "8f8c74f6c0458556": "Permitir que los agentes usen herramientas del navegador."
 }

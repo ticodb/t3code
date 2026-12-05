@@ -1,3 +1,4 @@
+import { PreviewAutomationBrwsrrrError } from "./previewAutomation.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -613,6 +614,8 @@ export const WS_METHODS = {
   previewAgentLoginRevoke: "preview.agentLoginRevoke",
   subscribePreviewAgentLoginState: "preview.subscribeAgentLoginState",
   previewMatchingLogins: "preview.matchingLogins",
+  brwsrrrPair: "brwsrrr.pair",
+  brwsrrrForget: "brwsrrr.forget",
   previewLoginsList: "previewLogins.list",
   previewLoginsAdd: "previewLogins.add",
   previewLoginsUpdate: "previewLogins.update",
@@ -2206,6 +2209,18 @@ const WsPreviewMatchingLoginsRpc = Rpc.make(WS_METHODS.previewMatchingLogins, {
   error: Schema.Union([PreviewFillLoginError, PreviewLoginError, EnvironmentAuthorizationError]),
 });
 
+const WsBrwsrrrPairRpc = Rpc.make(WS_METHODS.brwsrrrPair, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([PreviewAutomationBrwsrrrError, EnvironmentAuthorizationError]),
+});
+
+const WsBrwsrrrForgetRpc = Rpc.make(WS_METHODS.brwsrrrForget, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([PreviewAutomationBrwsrrrError, EnvironmentAuthorizationError]),
+});
+
 const WsPreviewLoginsListRpc = Rpc.make(WS_METHODS.previewLoginsList, {
   payload: Schema.Struct({}),
   success: Schema.Array(PreviewLogin),
@@ -2536,6 +2551,7 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),
     hostPressure: Schema.optional(Schema.Boolean),
+    brwsrrrStatus: Schema.optional(Schema.Boolean),
     /** Advertise client handling before the server offers /usage-limits, or older clients send it as a prompt. */
     usageLimitsCommand: Schema.optional(Schema.Boolean),
     /** Omit per-cwd provider snapshots; the client fetches its cwd through `server.refreshProviders`. */
@@ -2946,6 +2962,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewAgentLoginRevokeRpc,
   WsSubscribePreviewAgentLoginStateRpc,
   WsPreviewMatchingLoginsRpc,
+  WsBrwsrrrPairRpc,
+  WsBrwsrrrForgetRpc,
   WsPreviewLoginsListRpc,
   WsPreviewLoginsAddRpc,
   WsPreviewLoginsUpdateRpc,

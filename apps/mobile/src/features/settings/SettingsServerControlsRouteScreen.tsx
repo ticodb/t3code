@@ -1,3 +1,4 @@
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { msg, part, plural, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
@@ -413,12 +414,32 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   ))}
                 </SettingsSection>
                 <SettingsSection title={gt`Preview browser`}>
+                  {targets.map(({ environment }) => {
+                    const status = environment.serverConfig.brwsrrrStatus ?? "unsupported";
+                    const statuses = {
+                      paired: gt`Paired`,
+                      allowedOnce: gt`Allowed for now`,
+                      waiting: gt`Waiting for you in brwsrrr`,
+                      notPaired: gt`Not paired`,
+                      notFound: gt`brwsrrr not found`,
+                      unsupported: gt`Not available on this server`,
+                    };
+                    return (
+                      <ListRowLayout
+                        key={environment.environmentId}
+                        icon="globe"
+                        label="brwsrrr"
+                        description={statuses[status]}
+                        detail={targets.length > 1 ? environment.label : undefined}
+                      />
+                    );
+                  })}
                   <SettingsSwitchRow
                     icon="globe"
                     label={gt`Agent browser access`}
                     subtitle={managedSubtitle(
                       "enableAgentBrowserAccess",
-                      gt`Allow agents to use the in-app preview browser.`,
+                      gt`Allow agents to use browser tools.`,
                     )}
                     value={uniform("enableAgentBrowserAccess")}
                     disabled={disabledFor("enableAgentBrowserAccess")}

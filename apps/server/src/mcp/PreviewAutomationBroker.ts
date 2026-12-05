@@ -1,5 +1,7 @@
 import {
   PREVIEW_AUTOMATION_V1_OPERATIONS,
+  BRWSRRR_AUTOMATION_CLIENT_ID,
+  PreviewAutomationBrwsrrrError,
   PreviewAutomationClientDisconnectedError,
   PreviewAutomationControlInterruptedError,
   PreviewAutomationControlReason,
@@ -57,11 +59,16 @@ export interface PreviewAutomationInvokeInput {
 
 export interface PreviewAutomationConnectOptions {
   readonly preferred?: boolean;
+  readonly priority?: number;
+  readonly startupGraceMs?: number;
 }
 
 export class PreviewAutomationBroker extends Context.Service<
   PreviewAutomationBroker,
   {
+    readonly setPreflight: (
+      check: (input: PreviewAutomationInvokeInput) => Effect.Effect<void, PreviewAutomationError>,
+    ) => Effect.Effect<void>;
     readonly connect: (
       host: PreviewAutomationHost,
       options?: PreviewAutomationConnectOptions,
@@ -83,6 +90,8 @@ interface ClientConnection {
   readonly supportedOperations: ReadonlySet<PreviewAutomationOperation>;
   readonly focused: boolean;
   readonly preferred: boolean;
+  readonly priority: number;
+  readonly startupGraceMs: number;
   readonly liveTabs: NonNullable<PreviewAutomationHostFocus["liveTabs"]>;
   readonly focusOrder: number;
   readonly queue: Queue.Queue<PreviewAutomationStreamEvent, Cause.Done>;
@@ -228,6 +237,13 @@ const classifyResponseError = (
     cause: error,
   };
   switch (error._tag) {
+    case "PreviewAutomationBrwsrrrError":
+      if (context.clientId === BRWSRRR_AUTOMATION_CLIENT_ID) {
+        return new PreviewAutomationBrwsrrrError({
+          message: error.message.slice(0, MAX_REASON_CHARS),
+        });
+      }
+      return new PreviewAutomationExecutionError({ ...context, ...remoteDiagnostics });
     case "PreviewAutomationRecordingDesktopUpdateRequiredError":
       return new PreviewAutomationRecordingDesktopUpdateRequiredError({
         threadId: context.threadId,
@@ -364,6 +380,15 @@ const classifyResponseError = (
 
 export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
   const random = yield* SecureRandom.SecureRandom;
+  let preflight: (
+    input: PreviewAutomationInvokeInput,
+  ) => Effect.Effect<void, PreviewAutomationError> = () => Effect.void;
+  const setPreflight = Effect.fn("PreviewAutomationBroker.setPreflight")(
+    (check: typeof preflight) =>
+      Effect.sync(() => {
+        preflight = check;
+      }),
+  );
   const state = yield* SynchronizedRef.make<BrokerState>({
     clients: new Map(),
     assignments: new Map(),
@@ -424,6 +449,8 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
       supportedOperations: new Set(host.supportedOperations ?? PREVIEW_AUTOMATION_V1_OPERATIONS),
       focused: false,
       preferred: options?.preferred ?? false,
+      priority: options?.priority ?? 0,
+      startupGraceMs: options?.startupGraceMs ?? 0,
       liveTabs: [],
       focusOrder: 0,
       queue,
@@ -520,8 +547,18 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
   const invoke = Effect.fn("PreviewAutomationBroker.invoke")(function* <A = unknown>(
     input: Parameters<PreviewAutomationBroker["Service"]["invoke"]>[0],
   ): Effect.fn.Return<A, PreviewAutomationError> {
+    yield* preflight(input);
     const deferred = yield* Deferred.make<unknown, PreviewAutomationError>();
-    const route = yield* SynchronizedRef.modify(state, (current) => {
+    type Route =
+      | {
+          readonly connection: ClientConnection;
+          readonly requestId: string;
+          readonly requestContext: PreviewAutomationRequestErrorContext;
+          readonly requestSequence: number;
+        }
+      | { readonly error: PreviewAutomationBrwsrrrError }
+      | undefined;
+    const route = yield* SynchronizedRef.modify<BrokerState, Route>(state, (current) => {
       const assignments = new Map(
         Array.from(current.assignments).filter(([, assignment]) => {
           const connection = current.clients.get(assignment.clientId);
@@ -558,6 +595,7 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
                   (left, right) =>
                     Number(input.tabId !== undefined && ownsTargetTab(right)) -
                       Number(input.tabId !== undefined && ownsTargetTab(left)) ||
+                    right.priority - left.priority ||
                     Number(right.preferred) - Number(left.preferred) ||
                     Number(ownsTargetTab(right, true)) - Number(ownsTargetTab(left, true)) ||
                     Number(ownsTargetTab(right)) - Number(ownsTargetTab(left)) ||
@@ -566,7 +604,15 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
                 )[0];
       if (!connection) {
         if (!hasLiveAssignment) assignments.delete(assignmentKey);
-        return [undefined, { ...current, assignments }] as const;
+        const failure =
+          hasLiveAssignment && assignedConnection.clientId === BRWSRRR_AUTOMATION_CLIENT_ID
+            ? {
+                error: new PreviewAutomationBrwsrrrError({
+                  message: "This operation is unavailable in brwsrrr.",
+                }),
+              }
+            : undefined;
+        return [failure, { ...current, assignments }] as const;
       }
       // First open may install Chromium for ten minutes; keep it alive without replaying effects.
       const timeoutMs =
@@ -618,6 +664,7 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
         providerInstanceId: input.scope.thread.providerInstanceId,
       });
     }
+    if ("error" in route) return yield* route.error;
     const { connection, requestId, requestContext, requestSequence } = route;
     const { timeoutMs } = requestContext;
     input.onTargetTab?.(requestContext.tabId);
@@ -660,7 +707,9 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
       }
       // The browser timer starts on delivery; allow its timeout response before evicting the host.
       const responseTimeoutMs =
-        input.updateCurrentTab === false ? timeoutMs : timeoutMs + HOST_RESPONSE_GRACE_MS;
+        input.updateCurrentTab === false
+          ? timeoutMs
+          : timeoutMs + HOST_RESPONSE_GRACE_MS + connection.startupGraceMs;
       const result = yield* Deferred.await(deferred).pipe(Effect.timeoutOption(responseTimeoutMs));
       return yield* Option.match(result, {
         // The enclosing operation owns the span for this inline handler.
@@ -731,7 +780,7 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
     return result;
   });
 
-  return PreviewAutomationBroker.of({ connect, focusHost, respond, invoke });
+  return PreviewAutomationBroker.of({ setPreflight, connect, focusHost, respond, invoke });
 }).pipe(Effect.withSpan("PreviewAutomationBroker.make"));
 
 export const layer = Layer.effect(PreviewAutomationBroker, make);

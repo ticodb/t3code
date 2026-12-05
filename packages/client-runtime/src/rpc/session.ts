@@ -208,6 +208,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   // Config state merges the snapshots it fetches back in, so no subscriber needs them broadcast.
   const onDemandSnapshots = (input: ServerConfigSubscriptionInput) => ({
     ...input,
+    brwsrrrStatus: true,
     workspaceSnapshotsOnDemand: true,
   });
 

@@ -26,6 +26,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Ref from "effect/Ref";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as DesktopState from "../../app/DesktopState.ts";
 
 import * as DesktopBackendConfiguration from "../../backend/DesktopBackendConfiguration.ts";
@@ -376,11 +378,32 @@ export const showContextMenu = DesktopIpc.makeIpcMethod({
 
 export const openExternal = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.OPEN_EXTERNAL_CHANNEL,
-  payload: Schema.String,
+  payload: Schema.Union([
+    Schema.String,
+    Schema.Struct({ url: Schema.String, target: Schema.Literal("brwsrrr") }),
+  ]),
   result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.openExternal")(function* (url) {
+  handler: Effect.fn("desktop.ipc.window.openExternal")(function* (input) {
     const shell = yield* ElectronShell.ElectronShell;
-    return yield* shell.openExternal(url);
+    if (typeof input === "string") return yield* shell.openExternal(input);
+    const url = ElectronShell.parseWebExternalUrl(input.url);
+    if (Option.isNone(url)) return false;
+    if ((yield* HostProcess.Platform) === "darwin") {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const opened = yield* spawner
+        .exitCode(
+          ChildProcess.make("/usr/bin/open", ["-b", "gg.tico.brwsrrr", url.value], {
+            stdout: "ignore",
+            stderr: "ignore",
+          }),
+        )
+        .pipe(
+          Effect.map((code) => code === 0),
+          Effect.orElseSucceed(() => false),
+        );
+      if (opened) return true;
+    }
+    return yield* shell.openExternal(url.value);
   }),
 });
 

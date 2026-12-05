@@ -10069,7 +10069,6 @@
   "6e01051c277edcf0": "Antwort-Streaming",
   "080216bcb7953282": "Vorschau-Browser",
   "cc274ca68179cb42": "Browserzugriff für Agenten",
-  "f10b70ce3d236ea6": "Agenten den In-App-Vorschau-Browser nutzen lassen.",
   "f6f27d2ebdf5cb5a": "Fragekarten",
   "79496c718c2d20fc": "Agenten fragen über Karten nach, die du per Klick beantworten kannst. Ist die Funktion aus, fragen sie im Chat als Text.",
   "b6bcd5a674924f68": "Pull Requests",
@@ -13046,5 +13045,12 @@
   "7d560f0ddbfd3f1b": "Ausfüllen und anmelden",
   "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
   "4ff23412c77844d6": "Nicht ausfüllen",
-  "b304774f2bcda798": "Deine Entscheidung konnte nicht gesendet werden. Versuche es erneut."
+  "b304774f2bcda798": "Deine Entscheidung konnte nicht gesendet werden. Versuche es erneut.",
+  "c62678df59fc5dff": "Gekoppelt",
+  "e8f9d3a00212d7f1": "Vorübergehend erlaubt",
+  "264bb25647938bf3": "Wartet auf deine Antwort in brwsrrr",
+  "692d4035a0873cb8": "Nicht gekoppelt",
+  "faa950fcf7ff2c0e": "brwsrrr nicht gefunden",
+  "489ad2620663935d": "Auf diesem Server nicht verfügbar",
+  "8f8c74f6c0458556": "Agenten dürfen Browser-Tools verwenden."
 }

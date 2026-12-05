@@ -50,6 +50,10 @@ The thread shows when the agent fills a login. Choose **Stop allowing** on the a
 
 Agents can open tabs, navigate, click, type, inspect accessibility snapshots, and take screenshots using T3 Code's `preview_*` tools.
 
+On a Mac with brwsrrr installed, choose **brwsrrr** under **Settings → Browser → Agents use**. Turn on **Let coding agents use brwsrrr** in brwsrrr and answer its prompt when an agent first uses the browser. You can also choose **Pair with brwsrrr** in T3 Code settings. Choose **Built-in** to switch back.
+
+**Stop** in brwsrrr leaves the thread's tabs open. Send a new message in the thread to let the agent use them again. Archiving or settling the thread closes its brwsrrr tabs.
+
 - Toggle **Settings → Browser → Agent browser access** (per environment or project override; takes effect when the next agent session starts).
 - **Floating preview**: By default, agent-opened tabs float over chat, and closing the right panel floats its browser tab (**Settings → Browser → Auto-show floating preview**). Turn this off to open agent tabs in the right panel instead and to close the panel without a float.
 - **Take control**: Click **Take control** before interacting with an agent's tab, and release control when you want the agent to resume.

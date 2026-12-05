@@ -22368,5 +22368,16 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "c62678df59fc5dff": "Parkopplad",
+  "e8f9d3a00212d7f1": "Tillfälligt tillåtet",
+  "264bb25647938bf3": "Väntar på ditt svar i brwsrrr",
+  "692d4035a0873cb8": "Inte parkopplad",
+  "faa950fcf7ff2c0e": "brwsrrr hittades inte",
+  "489ad2620663935d": "Inte tillgängligt på den här servern",
+  "786a6d408290eaec": "Kunde inte parkoppla med brwsrrr",
+  "0c9e1c40bcdccecb": "Kunde inte ta bort parkopplingen med brwsrrr",
+  "072a2e405078d228": "Webbläsare för agenter",
+  "a583acca83e2ab82": "Parkoppla med brwsrrr",
+  "3ef2196e66d0e772": "Ta bort parkoppling med brwsrrr"
 }

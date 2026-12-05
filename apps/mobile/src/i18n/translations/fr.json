@@ -10102,7 +10102,6 @@
   "6e01051c277edcf0": "Affichage progressif des réponses",
   "080216bcb7953282": "Navigateur d’aperçu",
   "cc274ca68179cb42": "Accès des agents au navigateur",
-  "f10b70ce3d236ea6": "Autorise les agents à utiliser le navigateur d’aperçu intégré.",
   "f6f27d2ebdf5cb5a": "Cartes de questions",
   "79496c718c2d20fc": "Les agents vous posent leurs questions dans des cartes auxquelles vous pouvez répondre d’un clic. Si cette option est désactivée, ils posent leurs questions en texte simple.",
   "b6bcd5a674924f68": "Pull requests",
@@ -13056,5 +13055,12 @@
   "7d560f0ddbfd3f1b": "Renseigner et se connecter",
   "53ba69bbc26f9ad6": "Autoriser pour ce fil",
   "4ff23412c77844d6": "Ne pas renseigner",
-  "b304774f2bcda798": "Impossible d’envoyer votre décision. Réessayez."
+  "b304774f2bcda798": "Impossible d’envoyer votre décision. Réessayez.",
+  "c62678df59fc5dff": "Associé",
+  "e8f9d3a00212d7f1": "Autorisé temporairement",
+  "264bb25647938bf3": "En attente de votre réponse dans brwsrrr",
+  "692d4035a0873cb8": "Non associé",
+  "faa950fcf7ff2c0e": "brwsrrr introuvable",
+  "489ad2620663935d": "Indisponible sur ce serveur",
+  "8f8c74f6c0458556": "Autoriser les agents à utiliser les outils du navigateur."
 }

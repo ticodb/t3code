@@ -10042,7 +10042,6 @@
   "6e01051c277edcf0": "Streaming de respostas",
   "080216bcb7953282": "Navegador de pré-visualização",
   "cc274ca68179cb42": "Acesso dos agentes ao navegador",
-  "f10b70ce3d236ea6": "Permite que os agentes usem o navegador de pré-visualização do app.",
   "f6f27d2ebdf5cb5a": "Cartões de perguntas",
   "79496c718c2d20fc": "Os agentes fazem perguntas em cartões que você pode responder com um clique. Quando a opção está desativada, eles perguntam em texto simples.",
   "b6bcd5a674924f68": "Pull requests",
@@ -12997,5 +12996,12 @@
   "7d560f0ddbfd3f1b": "Preencher e entrar",
   "53ba69bbc26f9ad6": "Permitir nesta conversa",
   "4ff23412c77844d6": "Não preencher",
-  "b304774f2bcda798": "Não foi possível enviar sua decisão. Tente novamente."
+  "b304774f2bcda798": "Não foi possível enviar sua decisão. Tente novamente.",
+  "c62678df59fc5dff": "Pareado",
+  "e8f9d3a00212d7f1": "Permitido por enquanto",
+  "264bb25647938bf3": "Aguardando sua resposta no brwsrrr",
+  "692d4035a0873cb8": "Não pareado",
+  "faa950fcf7ff2c0e": "brwsrrr não encontrado",
+  "489ad2620663935d": "Não disponível neste servidor",
+  "8f8c74f6c0458556": "Permitir que os agentes usem ferramentas do navegador."
 }

@@ -87,6 +87,14 @@ export function createPreviewEnvironmentAtoms<R, E>(
       label: "environment-data:preview:revoke-agent-login",
       tag: WS_METHODS.previewAgentLoginRevoke,
     }),
+    pairBrwsrrr: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:pair-brwsrrr",
+      tag: WS_METHODS.brwsrrrPair,
+    }),
+    forgetBrwsrrr: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:forget-brwsrrr",
+      tag: WS_METHODS.brwsrrrForget,
+    }),
     addLogin: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:add-login",
       tag: WS_METHODS.previewLoginsAdd,

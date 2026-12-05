@@ -9,6 +9,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 import {
   canOpenLinksInApp,
+  canOpenLinksInBrwsrrr,
   resolveBrowserLinkTargetPreference,
   resolveLinkTarget,
 } from "./browserLinkTarget";
@@ -38,6 +39,7 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
       event: options.event ?? NO_MODIFIER,
       preference: await resolveBrowserLinkTargetPreference(),
       canOpenInApp: canOpenLinksInApp(targetThreadRef),
+      canOpenInBrwsrrr: canOpenLinksInBrwsrrr(),
     });
     if (target === "app" && targetThreadRef) {
       const result = await openUrlInPreview({ threadRef: targetThreadRef, url, openPreview });
@@ -50,6 +52,7 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
       if (isBrowserSettingsReadError(failure)) throw failure;
       console.error(result.cause);
     }
-    await openInSystemBrowser(url);
+    if (target === "brwsrrr") await openInSystemBrowser(url, target);
+    else await openInSystemBrowser(url);
   };
 }

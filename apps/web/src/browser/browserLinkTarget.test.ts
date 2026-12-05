@@ -20,4 +20,22 @@ describe("resolveLinkTarget", () => {
       );
     }
   });
+  it.each([
+    { available: true, modifier: false, target: "brwsrrr" },
+    { available: false, modifier: false, target: "system" },
+    { available: true, modifier: true, target: "system" },
+  ])(
+    "honors the brwsrrr preference with desktop support ($available) and the system shortcut ($modifier)",
+    ({ available, modifier, target }) => {
+      expect(
+        resolveLinkTarget({
+          url: "https://example.com/",
+          event: { ...click, metaKey: modifier },
+          preference: "brwsrrr",
+          canOpenInApp: true,
+          canOpenInBrwsrrr: available,
+        }),
+      ).toBe(target);
+    },
+  );
 });

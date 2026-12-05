@@ -2633,6 +2633,7 @@ const make = Effect.gen(function* () {
     if (input.url !== undefined) return normalizePreviewUrl(input.url);
     const target = input.target!;
     if (target.kind === "url") return normalizePreviewUrl(target.url);
+    if (target.kind !== "environment-port") throw new Error("Navigation target requires a URL.");
 
     const path = target.path ?? "";
     return `${target.protocol ?? "http"}://localhost:${target.port}${path.startsWith("/") || path === "" ? path : `/${path}`}`;
@@ -3319,6 +3320,29 @@ const make = Effect.gen(function* () {
     switch (request.operation) {
       case "navigate": {
         const navigateInput = input as PreviewAutomationNavigateInput;
+        const kind = navigateInput.target?.kind;
+        if (kind === "back" || kind === "forward" || kind === "reload") {
+          const timeout = navigateInput.timeoutMs ?? request.timeoutMs;
+          const waitUntil =
+            navigateInput.readiness === "none"
+              ? "commit"
+              : navigateInput.readiness === "domContentLoaded"
+                ? "domcontentloaded"
+                : "load";
+          const options = { timeout, waitUntil } as const;
+          tab.pendingInitialRequestUrl = null;
+          await leaveBusyPage(tab, tab.cdp, timeout / 2);
+          await recordAction(tab, "navigate", () =>
+            settleOnAuth(tab, () =>
+              kind === "back"
+                ? tab.page.goBack(options)
+                : kind === "forward"
+                  ? tab.page.goForward(options)
+                  : tab.page.reload(options),
+            ),
+          );
+          return statusWithTitle(tab, request.agentSessionId);
+        }
         await recordAction(tab, "navigate", () =>
           navigate(
             tab,
@@ -4181,7 +4205,7 @@ const make = Effect.gen(function* () {
         environmentId,
         supportedOperations: [...PREVIEW_AUTOMATION_SERVER_OPERATIONS],
       },
-      { preferred: true },
+      { preferred: true, priority: 0 },
     )
     .pipe(
       Effect.flatMap((events) =>

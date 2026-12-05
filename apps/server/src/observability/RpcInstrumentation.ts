@@ -263,6 +263,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.previewList]: "preview",
   [WS_METHODS.previewClearProfile]: "preview",
   [WS_METHODS.previewLoginsList]: "preview",
+  [WS_METHODS.brwsrrrPair]: "preview",
+  [WS_METHODS.brwsrrrForget]: "preview",
   [WS_METHODS.previewFillLogin]: "preview",
   [WS_METHODS.previewAgentLoginAnswer]: "preview",
   [WS_METHODS.previewAgentLoginRevoke]: "preview",

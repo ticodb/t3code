@@ -95,6 +95,11 @@ import { readEnvironmentScope } from "../state/session";
 import { terminalEnvironment } from "../state/terminal";
 import { useEnvironmentScope } from "../state/session";
 import { openTerminalLinkInPreview } from "./preview/openTerminalLinkInPreview";
+import {
+  canOpenLinksInBrwsrrr,
+  isWebUrl,
+  resolveBrowserLinkTargetPreference,
+} from "../browser/browserLinkTarget";
 import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -707,7 +712,14 @@ function TerminalSessionViewport({
     },
   );
   const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
-  const openLinkInSystemBrowser = useEffectEvent((url: string) => openInSystemBrowser(url));
+  const openLinkInSystemBrowser = useEffectEvent(async (url: string, forceSystem: boolean) => {
+    const useBrwsrrr =
+      !forceSystem &&
+      canOpenLinksInBrwsrrr() &&
+      isWebUrl(url) &&
+      (await resolveBrowserLinkTargetPreference()) === "brwsrrr";
+    return openInSystemBrowser(url, useBrwsrrr ? "brwsrrr" : undefined);
+  });
   const openLinkInPreview = useEffectEvent(
     (url: string, forceBrowser: boolean, fallbackToBrowser: () => void) =>
       openTerminalLinkInPreview({ url, threadRef, openPreview, fallbackToBrowser, forceBrowser }),
@@ -1172,12 +1184,14 @@ function TerminalSessionViewport({
             return;
           }
           const fallbackToBrowser = () => {
-            void openLinkInSystemBrowser(text).catch((error: unknown) => {
-              writeSystemMessage(
-                latestTerminal,
-                thrownErrorMessage(error, m) ?? m(msg("Unable to open link")),
-              );
-            });
+            void openLinkInSystemBrowser(text, event.metaKey || event.ctrlKey).catch(
+              (error: unknown) => {
+                writeSystemMessage(
+                  latestTerminal,
+                  thrownErrorMessage(error, m) ?? m(msg("Unable to open link")),
+                );
+              },
+            );
           };
           if (!readEnvironmentScope(environmentId, AuthPreviewOperateScope)) {
             fallbackToBrowser();

@@ -1,3 +1,4 @@
+import { BRWSRRR_TAB_PREFIX } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Preview from "../../../preview/Manager.ts";
 import { requireThreadMcpCapability } from "../../McpInvocationContext.ts";
@@ -29,6 +30,7 @@ export const layer = McpToolAccess.toLayer(PreviewControlsToolkit, {
       const { scope, manager } = yield* access;
       const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
       if (
+        input.tabId.startsWith(BRWSRRR_TAB_PREFIX) ||
         sessions.some((session) => session.tabId === input.tabId && session.runtime === "server")
       ) {
         const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;

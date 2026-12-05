@@ -22578,5 +22578,16 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "c62678df59fc5dff": "Gekoppelt",
+  "e8f9d3a00212d7f1": "Vorübergehend erlaubt",
+  "264bb25647938bf3": "Wartet auf deine Antwort in brwsrrr",
+  "692d4035a0873cb8": "Nicht gekoppelt",
+  "faa950fcf7ff2c0e": "brwsrrr nicht gefunden",
+  "489ad2620663935d": "Auf diesem Server nicht verfügbar",
+  "786a6d408290eaec": "Koppeln mit brwsrrr fehlgeschlagen",
+  "0c9e1c40bcdccecb": "brwsrrr konnte nicht entkoppelt werden",
+  "072a2e405078d228": "Browser für Agenten",
+  "a583acca83e2ab82": "Mit brwsrrr koppeln",
+  "3ef2196e66d0e772": "brwsrrr entkoppeln"
 }

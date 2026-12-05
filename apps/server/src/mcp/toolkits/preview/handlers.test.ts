@@ -98,7 +98,7 @@ it.effect("preview_open navigates the opened tab to a dev server in one tool cal
       .pipe(Stream.unwrap, Stream.runCollect);
     expect(results.at(-1)?.result).toEqual(status);
     expect(requests.map(({ operation, input }) => ({ operation, input }))).toEqual([
-      { operation: "open", input: { open: false, show: false, reuseExistingTab: false } },
+      { operation: "open", input: { open: false, show: false, reuseExistingTab: false, target } },
       { operation: "navigate", input: { target } },
     ]);
     expect(requests[1]?.tabId).toBe(tabId);

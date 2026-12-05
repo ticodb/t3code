@@ -22197,5 +22197,16 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "c62678df59fc5dff": "Paired",
+  "e8f9d3a00212d7f1": "Allowed for now",
+  "264bb25647938bf3": "Waiting for you in brwsrrr",
+  "692d4035a0873cb8": "Not paired",
+  "faa950fcf7ff2c0e": "brwsrrr not found",
+  "489ad2620663935d": "Not available on this server",
+  "786a6d408290eaec": "Could not pair with brwsrrr",
+  "0c9e1c40bcdccecb": "Could not forget brwsrrr",
+  "072a2e405078d228": "Agents use",
+  "a583acca83e2ab82": "Pair with brwsrrr",
+  "3ef2196e66d0e772": "Forget brwsrrr"
 }

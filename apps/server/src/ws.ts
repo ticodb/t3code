@@ -219,6 +219,8 @@ import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
+import * as BrwsrrrHost from "./preview/brwsrrr/BrwsrrrHost.ts";
+import { PreviewAutomationBrwsrrrError } from "@t3tools/contracts";
 import * as DeviceService from "./device/DeviceService.ts";
 import { remoteSshDeviceHosts } from "./device/localSshDeviceHost.ts";
 import * as PreviewManager from "./preview/Manager.ts";
@@ -430,6 +432,10 @@ export const withLateConfigDiscovery = <E, R>(
             return [{ ...current, ...event.payload }, [event]];
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
+          case "brwsrrrStatusUpdated":
+            return current.brwsrrrStatus === event.status
+              ? [current, []]
+              : [{ ...current, brwsrrrStatus: event.status }, [event]];
           case "settingsUpdated":
             return [{ ...current, settings: event.payload.settings }, [event]];
           // Themes and usage-limit sources survive snapshots because snapshots never include them.
@@ -1492,6 +1498,7 @@ export const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
+  brwsrrr?: BrwsrrrHost.BrwsrrrHost["Service"],
 ) =>
   Layer.effectContext(
     Effect.gen(function* () {
@@ -2009,6 +2016,7 @@ export const layerWsRpc = (
             ),
           },
           settings,
+          ...(brwsrrr === undefined ? {} : { brwsrrrStatus: yield* brwsrrr.status }),
           ...(serverSettings.managedPolicy === undefined
             ? {}
             : { managedPolicy: serverSettings.managedPolicy }),
@@ -3658,6 +3666,14 @@ export const layerWsRpc = (
         [WS_METHODS.previewClose]: (input) => previewManager.close(input),
         [WS_METHODS.previewList]: (input) => previewManager.list(input),
         [WS_METHODS.previewClearProfile]: (input) => serverBrowser.clearProfile(input.profileId),
+        [WS_METHODS.brwsrrrPair]: () =>
+          brwsrrr?.pair ??
+          Effect.fail(
+            new PreviewAutomationBrwsrrrError({
+              message: "brwsrrr is not available on this server.",
+            }),
+          ),
+        [WS_METHODS.brwsrrrForget]: () => brwsrrr?.forget ?? Effect.void,
         [WS_METHODS.previewLoginsList]: () => previewLogins.list,
         [WS_METHODS.previewFillLogin]: (input) => serverBrowser.fillLogin(input, previewLogins),
         [WS_METHODS.previewAgentLoginAnswer]: (input) =>
@@ -3870,6 +3886,16 @@ export const layerWsRpc = (
                 })),
               );
 
+              const brwsrrrUpdates =
+                input.brwsrrrStatus && brwsrrr
+                  ? brwsrrr.changes.pipe(
+                      Stream.map((status) => ({
+                        version: 1 as const,
+                        type: "brwsrrrStatusUpdated" as const,
+                        status,
+                      })),
+                    )
+                  : Stream.empty;
               const liveUpdates = Stream.merge(
                 keybindingsUpdates,
                 Stream.merge(
@@ -3878,7 +3904,10 @@ export const layerWsRpc = (
                     settingsUpdates,
                     Stream.merge(
                       environmentThemeUpdates,
-                      Stream.merge(usageLimitSourceUpdates, hostPressureUpdates),
+                      Stream.merge(
+                        usageLimitSourceUpdates,
+                        Stream.merge(hostPressureUpdates, brwsrrrUpdates),
+                      ),
                     ),
                   ),
                 ),
@@ -4023,6 +4052,7 @@ export const WS_RPC_SERVER_OPTIONS = {
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
+    const brwsrrr = Option.getOrUndefined(yield* Effect.serviceOption(BrwsrrrHost.BrwsrrrHost));
     const previewLoginApproval = yield* PreviewLoginApproval.PreviewLoginApproval;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
@@ -4112,6 +4142,7 @@ export const layer = Layer.unwrap(
               serverBrowser,
               reportProfiles,
               readSettingsClient(url.value),
+              brwsrrr,
             ).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.

@@ -11036,7 +11036,6 @@
   "6e01051c277edcf0": "Strumieniowanie odpowiedzi",
   "080216bcb7953282": "Przeglądarka podglądu",
   "cc274ca68179cb42": "Dostęp agenta do przeglądarki",
-  "f10b70ce3d236ea6": "Pozwalaj agentom używać przeglądarki podglądu w aplikacji.",
   "f6f27d2ebdf5cb5a": "Karty pytań",
   "79496c718c2d20fc": "Agenci zadają pytania na kartach, na które odpowiadasz kliknięciem. Po wyłączeniu tej opcji pytają zwykłym tekstem.",
   "b6bcd5a674924f68": "Pull requesty",
@@ -14062,5 +14061,12 @@
   "7d560f0ddbfd3f1b": "Uzupełnij i zaloguj",
   "53ba69bbc26f9ad6": "Zezwól w tym wątku",
   "4ff23412c77844d6": "Nie uzupełniaj",
-  "b304774f2bcda798": "Nie udało się wysłać decyzji. Spróbuj ponownie."
+  "b304774f2bcda798": "Nie udało się wysłać decyzji. Spróbuj ponownie.",
+  "c62678df59fc5dff": "Sparowano",
+  "e8f9d3a00212d7f1": "Tymczasowo dozwolone",
+  "264bb25647938bf3": "Oczekiwanie na odpowiedź w brwsrrr",
+  "692d4035a0873cb8": "Nie sparowano",
+  "faa950fcf7ff2c0e": "Nie znaleziono brwsrrr",
+  "489ad2620663935d": "Niedostępne na tym serwerze",
+  "8f8c74f6c0458556": "Zezwól agentom na używanie narzędzi przeglądarki."
 }

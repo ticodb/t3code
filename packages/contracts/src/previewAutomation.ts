@@ -205,6 +205,7 @@ export const BrowserNavigationTarget = Schema.Union([
       }),
     ),
   }),
+  Schema.Struct({ kind: Schema.Literals(["back", "forward", "reload"]) }),
 ]);
 export type BrowserNavigationTarget = typeof BrowserNavigationTarget.Type;
 
@@ -706,6 +707,8 @@ const PreviewAutomationScopeErrorFields = {
 };
 
 export const SERVER_BROWSER_AUTOMATION_CLIENT_ID = "server-browser";
+export const BRWSRRR_AUTOMATION_CLIENT_ID = "brwsrrr";
+export const BRWSRRR_TAB_PREFIX = "brwsrrr-";
 
 const PreviewAutomationRequestErrorFields = {
   ...PreviewAutomationScopeErrorFields,
@@ -1003,7 +1006,13 @@ export class PreviewAutomationRecordingDeadlineExpiredError extends Schema.Tagge
   }
 }
 
+export class PreviewAutomationBrwsrrrError extends Schema.TaggedError<PreviewAutomationBrwsrrrError>()(
+  "PreviewAutomationBrwsrrrError",
+  { message: Schema.String },
+) {}
+
 export const PreviewAutomationError = Schema.Union([
+  PreviewAutomationBrwsrrrError,
   PreviewAutomationRecordingTransferError,
   PreviewAutomationRecordingDesktopUpdateRequiredError,
   PreviewAutomationRecordingTooLargeError,

@@ -179,6 +179,12 @@ export function applyServerConfigProjection(
           source: "live",
         };
       });
+    case "brwsrrrStatusUpdated":
+      return Option.map(current, (projection) => ({
+        config: { ...projection.config, brwsrrrStatus: event.status },
+        latestEvent: event,
+        source: "live",
+      }));
     case "environmentThemesUpdated":
       return Option.map(current, (projection) => ({
         config: {

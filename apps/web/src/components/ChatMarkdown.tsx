@@ -202,7 +202,7 @@ import {
   BrowserPreviewUnavailableError,
   isBrowserSettingsReadError,
 } from "../browser/openFileInPreview";
-import { resolveLinkTarget } from "../browser/browserLinkTarget";
+import { canOpenLinksInBrwsrrr, resolveLinkTarget } from "../browser/browserLinkTarget";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
@@ -802,8 +802,8 @@ function useChatMarkdownState(
   const openIssueLink = useOpenIssueLink(threadRef, pullRequestPanelRef);
   const openDeferredMarkdownLink = useOpenLink(threadRef);
   const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
-  const openExternalLink = (href: string) =>
-    openInSystemBrowser(href).catch((cause: unknown) => {
+  const openExternalLink = (href: string, target?: "brwsrrr") =>
+    openInSystemBrowser(href, target).catch((cause: unknown) => {
       reportMarkdownActionFailure({ operation: "open-link-external", target: href }, cause);
       toastManager.add(
         stackedThreadToast({
@@ -1461,14 +1461,20 @@ const CHAT_MARKDOWN_COMPONENTS = {
               return;
             }
             if (event.defaultPrevented) return;
-            if (
-              resolveLinkTarget({
-                url: href,
-                event,
-                preference: linkTargetPreference,
-                canOpenInApp: canOpenInPreview,
-              }) !== "app"
-            ) {
+            const target = resolveLinkTarget({
+              url: href,
+              event,
+              preference: linkTargetPreference,
+              canOpenInApp: canOpenInPreview,
+              canOpenInBrwsrrr: canOpenLinksInBrwsrrr(),
+            });
+            if (target === "brwsrrr") {
+              event.preventDefault();
+              event.stopPropagation();
+              void openExternalLink(href, target);
+              return;
+            }
+            if (target === "system") {
               // Open desktop Alt-clicks before Chromium downloads them so link routers can read the held key.
               // Editor links also go over IPC: the desktop popup handler only passes web links.
               // Localhost links too, on every client: the environment's loopback may be another machine's.

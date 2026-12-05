@@ -9962,7 +9962,6 @@
   "6e01051c277edcf0": "Strömning av svar",
   "080216bcb7953282": "Förhandsvisningswebbläsare",
   "cc274ca68179cb42": "Agenters webbläsaråtkomst",
-  "f10b70ce3d236ea6": "Låt agenter använda förhandsvisningswebbläsaren i appen.",
   "f6f27d2ebdf5cb5a": "Frågekort",
   "79496c718c2d20fc": "Agenter ställer frågor i kort som du kan svara på med ett klick. När funktionen är avstängd ställer de frågor i vanlig text.",
   "b6bcd5a674924f68": "Pull requests",
@@ -12867,5 +12866,12 @@
   "7d560f0ddbfd3f1b": "Fyll i och logga in",
   "53ba69bbc26f9ad6": "Tillåt i den här tråden",
   "4ff23412c77844d6": "Fyll inte i",
-  "b304774f2bcda798": "Det gick inte att skicka ditt beslut. Försök igen."
+  "b304774f2bcda798": "Det gick inte att skicka ditt beslut. Försök igen.",
+  "c62678df59fc5dff": "Parkopplad",
+  "e8f9d3a00212d7f1": "Tillfälligt tillåtet",
+  "264bb25647938bf3": "Väntar på ditt svar i brwsrrr",
+  "692d4035a0873cb8": "Inte parkopplad",
+  "faa950fcf7ff2c0e": "brwsrrr hittades inte",
+  "489ad2620663935d": "Inte tillgängligt på den här servern",
+  "8f8c74f6c0458556": "Tillåt att agenter använder webbläsarverktyg."
 }

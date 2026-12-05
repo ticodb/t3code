@@ -1261,6 +1261,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("browser preview clicks buttons drag overlay capture")],
   },
   {
+    id: "agent-browser-engine",
+    title: msg("Agents use"),
+    to: "/settings/browser",
+    searchTerms: ["brwsrrr"],
+  },
+  {
     id: "browser-link-target",
     title: msg("Open links in"),
     to: "/settings/browser",

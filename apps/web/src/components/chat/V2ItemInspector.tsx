@@ -20,7 +20,11 @@ import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { ExternalLinkIcon } from "lucide-react";
 import { memo, type ReactNode, Suspense, use } from "react";
 
-import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
+import {
+  canOpenLinksInApp,
+  canOpenLinksInBrwsrrr,
+  resolveLinkTarget,
+} from "../../browser/browserLinkTarget";
 import { useOpenLink } from "../../browser/useOpenLink";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useRenderedAppearance } from "../../hooks/useTheme";
@@ -244,7 +248,8 @@ function WebSearchResultLink(props: {
             event,
             preference: linkTargetPreference,
             canOpenInApp: canOpenLinksInApp(props.threadRef),
-          }) !== "app"
+            canOpenInBrwsrrr: canOpenLinksInBrwsrrr(),
+          }) === "system"
         ) {
           return;
         }

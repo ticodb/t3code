@@ -740,7 +740,18 @@ export const ServerFeatureFlags = Schema.Struct({
 });
 export type ServerFeatureFlags = typeof ServerFeatureFlags.Type;
 
+export const BrwsrrrStatus = Schema.Literals([
+  "paired",
+  "allowedOnce",
+  "waiting",
+  "notPaired",
+  "notFound",
+  "unsupported",
+]);
+export type BrwsrrrStatus = typeof BrwsrrrStatus.Type;
+
 export const ServerConfig = Schema.Struct({
+  brwsrrrStatus: Schema.optionalKey(BrwsrrrStatus),
   environment: ExecutionEnvironmentDescriptor,
   auth: ServerAuthDescriptor,
   cwd: TrimmedNonEmptyString,
@@ -955,7 +966,14 @@ export const ServerConfigStreamHostPressureUpdatedEvent = Schema.Struct({
 export type ServerConfigStreamHostPressureUpdatedEvent =
   typeof ServerConfigStreamHostPressureUpdatedEvent.Type;
 
+const BrwsrrrStatusUpdated = Schema.Struct({
+  version: Schema.Literal(1),
+  type: Schema.Literal("brwsrrrStatusUpdated"),
+  status: BrwsrrrStatus,
+});
+
 export const ServerConfigStreamEvent = Schema.Union([
+  BrwsrrrStatusUpdated,
   ServerConfigStreamSnapshotEvent,
   ServerConfigStreamKeybindingsUpdatedEvent,
   ServerConfigStreamProviderStatusesEvent,

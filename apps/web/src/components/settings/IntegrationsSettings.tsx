@@ -56,6 +56,8 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { formatEnvironmentQueryError } from "~/state/query";
 import { previewEnvironment } from "~/state/preview";
 import { PreviewLoginsSettings } from "./PreviewLoginsSettings";
+import { BrwsrrrSettings } from "./BrwsrrrSettings";
+import { canOpenLinksInBrwsrrr } from "~/browser/browserLinkTarget";
 import { useServerConfigs } from "~/state/entities";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -693,6 +695,7 @@ function BrowserRecordingFrameRateSetting({ disabled }: { readonly disabled: boo
 const LINK_TARGET_LABELS: Readonly<Record<BrowserLinkTarget, string>> = {
   system: msg("Your default browser"),
   app: "T3 Code",
+  brwsrrr: "brwsrrr",
 };
 
 function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) {
@@ -720,7 +723,7 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
           disabled={disabled}
           value={linkTarget}
           onValueChange={(value) => {
-            if (value === "system" || value === "app") {
+            if (value === "system" || value === "app" || value === "brwsrrr") {
               updateSettings({ browserLinkTarget: value });
             }
           }}
@@ -729,11 +732,13 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
             <SelectValue>{m(LINK_TARGET_LABELS[linkTarget])}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
-            {(Object.keys(LINK_TARGET_LABELS) as ReadonlyArray<BrowserLinkTarget>).map((target) => (
-              <SelectItem hideIndicator key={target} value={target}>
-                {m(LINK_TARGET_LABELS[target])}
-              </SelectItem>
-            ))}
+            {(Object.keys(LINK_TARGET_LABELS) as ReadonlyArray<BrowserLinkTarget>)
+              .filter((target) => target !== "brwsrrr" || canOpenLinksInBrwsrrr())
+              .map((target) => (
+                <SelectItem hideIndicator key={target} value={target}>
+                  {m(LINK_TARGET_LABELS[target])}
+                </SelectItem>
+              ))}
           </SelectPopup>
         </Select>
       }
@@ -1683,6 +1688,7 @@ export function BrowserSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="browser-agent-access" title={gt`Agent access`}>
         <AgentBrowserAccessSetting />
+        <BrwsrrrSettings />
       </SettingsSection>
       <SettingsSection id="browser" title={gt`Browsing`}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
