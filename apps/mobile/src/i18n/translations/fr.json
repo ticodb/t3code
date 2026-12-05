@@ -13062,5 +13062,12 @@
   "692d4035a0873cb8": "Non associé",
   "faa950fcf7ff2c0e": "brwsrrr introuvable",
   "489ad2620663935d": "Indisponible sur ce serveur",
-  "8f8c74f6c0458556": "Autoriser les agents à utiliser les outils du navigateur."
+  "8f8c74f6c0458556": "Autoriser les agents à utiliser les outils du navigateur.",
+  "06ae464ab6ed3d59": "Onglet de l’agent dans brwsrrr",
+  "8cad5252708f83a3": "brwsrrr",
+  "9da984fbeb3d6048": "Afficher dans brwsrrr",
+  "856fb0ee9d41770f": "La fenêtre de l’agent dans brwsrrr reste masquée tant que le capot du portable est fermé.",
+  "e01399bc6872aade": "L’agent a été arrêté dans brwsrrr. Envoyez un message dans ce fil pour qu’il puisse utiliser brwsrrr de nouveau.",
+  "f06859506839e2db": "L’agent a fermé cet onglet dans brwsrrr.",
+  "727a6748435972ca": "brwsrrr ne répond pas. L’image reviendra dès qu’il répondra."
 }

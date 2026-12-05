@@ -26,6 +26,7 @@ import * as SessionStore from "../auth/SessionStore.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import { routeLayer } from "./ServerBrowserStream.ts";
+import * as BrwsrrrHost from "./brwsrrr/BrwsrrrHost.ts";
 
 const platformLayer = NodeHttpPlatform.layer.pipe(Layer.provideMerge(NodeServices.layer));
 
@@ -82,176 +83,213 @@ it.effect.each([
   { hasOperateScope: false, interactive: true },
   { hasOperateScope: true, interactive: true },
   { hasOperateScope: true, interactive: false },
-])("streams frames and acks while gating page mutations (%s)", ({ hasOperateScope, interactive }) =>
-  Effect.gen(function* () {
-    const canOperate = hasOperateScope && interactive;
-    const scopes = hasOperateScope
-      ? [AuthOrchestrationReadScope, AuthPreviewOperateScope]
-      : [AuthOrchestrationReadScope];
-    const auth = makeAuth(scopes);
-    const inputs: unknown[] = [];
-    const attachments: Parameters<ServerBrowser.ServerBrowser["Service"]["attachViewer"]>[0][] = [];
-    const acked = Promise.withResolvers<void>();
-    const frame = new Uint8Array([255, 216, 255, 217]);
-    const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
-    yield* Queue.offer(output, { _tag: "viewport", width: 1280, height: 800 });
-    yield* Queue.offer(output, {
-      _tag: "frame",
-      data: frame,
-      ack: Effect.sync(() => acked.resolve()),
-    });
-    const browser = ServerBrowser.ServerBrowser.of({
-      fillLogin: () => Effect.die("unused"),
-      loginOrigin: () => Effect.die("unused"),
-      matchingLogins: () => Effect.die("unused"),
-      clearProfile: () => Effect.void,
-      profileReporter: Effect.succeed(() => Effect.void),
-      openDownload: () => Effect.succeedNone,
-      answerFileChooser: () => Effect.succeed(false),
-      attachViewer: (input) =>
-        Effect.sync(() => {
-          attachments.push(input);
-          return {
-            output,
-            input: (message) => Effect.sync(() => void inputs.push(message)),
-          };
-        }),
-    });
-    const services = yield* Layer.build(
-      HttpRouter.serve(
-        routeLayer.pipe(
-          Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
-          Layer.provide(platformLayer),
-        ),
-        { disableListenLog: true },
-      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(auth.layer)),
-    );
-    const server = Context.get(services, HttpServer.HttpServer);
-    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
-    const resource = `/api/preview-stream/ws?threadId=thread&tabId=tab&wsTicket=one-use-ticket${interactive ? "" : "&interactive=false"}`;
-    const received = Promise.withResolvers<void>();
-    const socket = yield* Effect.acquireRelease(
-      Effect.sync(() => new WebSocket(`${origin}${resource}`)),
-      (socket) => Effect.sync(() => socket.close()),
-    );
-    socket.binaryType = "arraybuffer";
-    const viewports: unknown[] = [];
-    const frames: Uint8Array[] = [];
-    socket.addEventListener("error", () => received.reject(new Error("stream failed")));
-    socket.addEventListener("message", (event) => {
-      if (typeof event.data === "string") {
-        viewports.push(JSON.parse(event.data));
-        return;
+  { hasOperateScope: true, interactive: true, mirror: true },
+])(
+  "streams frames and acks while gating page mutations (%s)",
+  ({ hasOperateScope, interactive, mirror }) =>
+    Effect.gen(function* () {
+      const canOperate = hasOperateScope && interactive && !mirror;
+      const scopes = hasOperateScope
+        ? [AuthOrchestrationReadScope, AuthPreviewOperateScope]
+        : [AuthOrchestrationReadScope];
+      const auth = makeAuth(scopes);
+      const inputs: unknown[] = [];
+      const attachments: Parameters<ServerBrowser.ServerBrowser["Service"]["attachViewer"]>[0][] =
+        [];
+      const mirrorAttachments: { threadId: string; tabId: string }[] = [];
+      const acked = Promise.withResolvers<void>();
+      const frame = new Uint8Array([255, 216, 255, 217]);
+      const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
+      yield* Queue.offer(output, { _tag: "viewport", width: 1280, height: 800 });
+      yield* Queue.offer(output, {
+        _tag: "frame",
+        data: frame,
+        ack: Effect.sync(() => acked.resolve()),
+      });
+      const browser = ServerBrowser.ServerBrowser.of({
+        fillLogin: () => Effect.die("unused"),
+        loginOrigin: () => Effect.die("unused"),
+        matchingLogins: () => Effect.die("unused"),
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () => Effect.succeedNone,
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: (input) =>
+          Effect.sync(() => {
+            attachments.push(input);
+            return {
+              output,
+              input: (message) => Effect.sync(() => void inputs.push(message)),
+            };
+          }),
+      });
+      const services = yield* Layer.build(
+        HttpRouter.serve(
+          routeLayer.pipe(
+            Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
+            Layer.provide(
+              Layer.mock(BrwsrrrHost.BrwsrrrHost)({
+                attachViewer: (input) =>
+                  Effect.sync(() => {
+                    mirrorAttachments.push(input);
+                    return {
+                      output,
+                      input: (message) => Effect.sync(() => void inputs.push(message)),
+                    };
+                  }),
+              }),
+            ),
+            Layer.provide(platformLayer),
+          ),
+          { disableListenLog: true },
+        ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(auth.layer)),
+      );
+      const server = Context.get(services, HttpServer.HttpServer);
+      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const resource = `/api/preview-stream/ws?threadId=thread&tabId=${mirror ? "brwsrrr-p1" : "tab"}&wsTicket=one-use-ticket${interactive ? "" : "&interactive=false"}`;
+      const received = Promise.withResolvers<void>();
+      const socket = yield* Effect.acquireRelease(
+        Effect.sync(() => new WebSocket(`${origin}${resource}`)),
+        (socket) => Effect.sync(() => socket.close()),
+      );
+      socket.binaryType = "arraybuffer";
+      const viewports: unknown[] = [];
+      const frames: Uint8Array[] = [];
+      socket.addEventListener("error", () => received.reject(new Error("stream failed")));
+      socket.addEventListener("message", (event) => {
+        if (typeof event.data === "string") {
+          viewports.push(JSON.parse(event.data));
+          return;
+        }
+        frames.push(new Uint8Array(event.data as ArrayBuffer));
+        for (const message of mutations) socket.send(JSON.stringify(message));
+        socket.send("malformed input");
+        socket.send(JSON.stringify({ type: "ack" }));
+        received.resolve();
+      });
+      yield* Effect.promise(() => received.promise);
+      // The socket ack follows every mutation, providing a barrier without sleeps.
+      yield* Effect.promise(() => acked.promise);
+      expect(frames).toEqual([frame]);
+      expect(viewports).toEqual([{ type: "viewport", width: 1280, height: 800 }]);
+      expect(inputs).toEqual(canOperate ? [...mutations, null] : []);
+      expect(attachments).toEqual(
+        mirror
+          ? []
+          : [
+              {
+                threadId: "thread",
+                tabId: "tab",
+                maxWidth: 1280,
+                maxHeight: 800,
+                quality: 70,
+                canOperate,
+              },
+            ],
+      );
+      expect(mirrorAttachments).toEqual(
+        mirror ? [{ threadId: "thread", tabId: "brwsrrr-p1" }] : [],
+      );
+      expect(auth.requests).toEqual([resource]);
+      if (mirror) {
+        const closed = Promise.withResolvers<number>();
+        socket.addEventListener("close", (event) => closed.resolve(event.code), { once: true });
+        yield* Queue.offer(output, { _tag: "gone" });
+        expect(yield* Effect.promise(() => closed.promise)).toBe(4404);
       }
-      frames.push(new Uint8Array(event.data as ArrayBuffer));
-      for (const message of mutations) socket.send(JSON.stringify(message));
-      socket.send("malformed input");
-      socket.send(JSON.stringify({ type: "ack" }));
-      received.resolve();
-    });
-    yield* Effect.promise(() => received.promise);
-    // The socket ack follows every mutation, providing a barrier without sleeps.
-    yield* Effect.promise(() => acked.promise);
-    expect(frames).toEqual([frame]);
-    expect(viewports).toEqual([{ type: "viewport", width: 1280, height: 800 }]);
-    expect(inputs).toEqual(canOperate ? [...mutations, null] : []);
-    expect(attachments).toEqual([
-      {
-        threadId: "thread",
-        tabId: "tab",
-        maxWidth: 1280,
-        maxHeight: 800,
-        quality: 70,
-        canOperate,
-      },
-    ]);
-    expect(auth.requests).toEqual([resource]);
-  }),
+    }),
 );
 
-it.effect("sends replies ahead of stale frames and only the newest frame after an ack", () =>
-  Effect.gen(function* () {
-    const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
-    const released: number[] = [];
-    const invalidated = yield* Deferred.make<void>();
-    const frame = (id: number): ServerBrowser.ServerBrowserViewerOutput => ({
-      _tag: "frame",
-      data: new Uint8Array([id]),
-      ack: Effect.sync(() => void released.push(id)),
-    });
-    const browser = ServerBrowser.ServerBrowser.of({
-      fillLogin: () => Effect.die("unused"),
-      loginOrigin: () => Effect.die("unused"),
-      matchingLogins: () => Effect.die("unused"),
-      clearProfile: () => Effect.void,
-      profileReporter: Effect.succeed(() => Effect.void),
-      openDownload: () => Effect.succeedNone,
-      answerFileChooser: () => Effect.succeed(false),
-      attachViewer: () => Effect.succeed({ output, input: () => Effect.void }),
-    });
-    const services = yield* Layer.build(
-      HttpRouter.serve(
-        routeLayer.pipe(
-          Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
-          Layer.provide(platformLayer),
-        ),
-        { disableListenLog: true },
-      ).pipe(
-        Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provide(
-          makeAuth([AuthOrchestrationReadScope], undefined, () => Deferred.await(invalidated))
-            .layer,
-        ),
-      ),
-    );
-    const server = Context.get(services, HttpServer.HttpServer);
-    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
-    const received: Array<number | string> = [];
-    let next = Promise.withResolvers<void>();
-    const socket = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new WebSocket(
-            `${origin}/api/preview-stream/ws?threadId=thread&tabId=tab&wsTicket=one-use-ticket`,
+it.effect.each(["tab", "brwsrrr-p1"])(
+  "sends only the newest waiting frame after an ack (%s)",
+  (tabId) =>
+    Effect.gen(function* () {
+      const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
+      const released: number[] = [];
+      const invalidated = yield* Deferred.make<void>();
+      const frame = (id: number): ServerBrowser.ServerBrowserViewerOutput => ({
+        _tag: "frame",
+        data: new Uint8Array([id]),
+        ack: Effect.sync(() => void released.push(id)),
+      });
+      const browser = ServerBrowser.ServerBrowser.of({
+        fillLogin: () => Effect.die("unused"),
+        loginOrigin: () => Effect.die("unused"),
+        matchingLogins: () => Effect.die("unused"),
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () => Effect.succeedNone,
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: () => Effect.succeed({ output, input: () => Effect.void }),
+      });
+      const services = yield* Layer.build(
+        HttpRouter.serve(
+          routeLayer.pipe(
+            Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
+            Layer.provide(
+              Layer.mock(BrwsrrrHost.BrwsrrrHost)({
+                attachViewer: () => Effect.succeed({ output, input: () => Effect.void }),
+              }),
+            ),
+            Layer.provide(platformLayer),
           ),
-      ),
-      (socket) => Effect.sync(() => socket.close()),
-    );
-    socket.binaryType = "arraybuffer";
-    socket.addEventListener("message", (event) => {
-      received.push(
-        typeof event.data === "string"
-          ? JSON.parse(event.data).type
-          : new Uint8Array(event.data as ArrayBuffer)[0]!,
+          { disableListenLog: true },
+        ).pipe(
+          Layer.provideMerge(NodeHttpServer.layerTest),
+          Layer.provide(
+            makeAuth([AuthOrchestrationReadScope], undefined, () => Deferred.await(invalidated))
+              .layer,
+          ),
+        ),
       );
-      next.resolve();
-    });
+      const server = Context.get(services, HttpServer.HttpServer);
+      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const received: Array<number | string> = [];
+      let next = Promise.withResolvers<void>();
+      const socket = yield* Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new WebSocket(
+              `${origin}/api/preview-stream/ws?threadId=thread&tabId=${tabId}&wsTicket=one-use-ticket`,
+            ),
+        ),
+        (socket) => Effect.sync(() => socket.close()),
+      );
+      socket.binaryType = "arraybuffer";
+      socket.addEventListener("message", (event) => {
+        received.push(
+          typeof event.data === "string"
+            ? JSON.parse(event.data).type
+            : new Uint8Array(event.data as ArrayBuffer)[0]!,
+        );
+        next.resolve();
+      });
 
-    yield* Queue.offer(output, frame(1));
-    yield* Effect.promise(() => next.promise);
-    next = Promise.withResolvers();
-    yield* Queue.offerAll(output, [
-      frame(2),
-      frame(3),
-      frame(4),
-      { _tag: "probe", x: 0, y: 0, editable: false },
-    ]);
-    yield* Effect.promise(() => next.promise);
-    expect(received).toEqual([1, "probe"]);
-    expect(released).toEqual([2, 3]);
+      yield* Queue.offer(output, frame(1));
+      yield* Effect.promise(() => next.promise);
+      next = Promise.withResolvers();
+      yield* Queue.offerAll(output, [
+        frame(2),
+        frame(3),
+        frame(4),
+        { _tag: "probe", x: 0, y: 0, editable: false },
+      ]);
+      yield* Effect.promise(() => next.promise);
+      expect(received).toEqual([1, "probe"]);
+      expect(released).toEqual([2, 3]);
 
-    next = Promise.withResolvers();
-    socket.send(JSON.stringify({ type: "ack" }));
-    yield* Effect.promise(() => next.promise);
-    expect(received).toEqual([1, "probe", 4]);
-    expect(released).toEqual([2, 3, 1]);
+      next = Promise.withResolvers();
+      socket.send(JSON.stringify({ type: "ack" }));
+      yield* Effect.promise(() => next.promise);
+      expect(received).toEqual([1, "probe", 4]);
+      expect(released).toEqual([2, 3, 1]);
 
-    const closed = new Promise<void>((resolve) =>
-      socket.addEventListener("close", () => resolve(), { once: true }),
-    );
-    yield* Deferred.succeed(invalidated, undefined);
-    yield* Effect.promise(() => closed);
-  }),
+      const closed = new Promise<void>((resolve) =>
+        socket.addEventListener("close", () => resolve(), { once: true }),
+      );
+      yield* Deferred.succeed(invalidated, undefined);
+      yield* Effect.promise(() => closed);
+    }),
 );
 
 it.effect.each([

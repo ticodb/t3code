@@ -171,6 +171,13 @@ export const PreviewStreamHostSetup = Schema.Struct({
 export type PreviewStreamHostSetup = typeof PreviewStreamHostSetup.Type;
 export const PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE = 4503;
 
+export const BrwsrrrDisplay = Schema.Literals(["builtin", "hidden"]);
+export type BrwsrrrDisplay = typeof BrwsrrrDisplay.Type;
+export const BrwsrrrPreviewState = Schema.Literals(["live", "stopped", "disconnected", "closed"]);
+export type BrwsrrrPreviewState = typeof BrwsrrrPreviewState.Type;
+export const BrwsrrrFrontInput = Schema.Struct({ threadId: ThreadId, tabId: PreviewTabId });
+export type BrwsrrrFrontInput = typeof BrwsrrrFrontInput.Type;
+
 export const PreviewSessionSnapshot = Schema.Struct({
   threadId: TrimmedNonEmptyString,
   tabId: PreviewTabId,
@@ -185,6 +192,7 @@ export const PreviewSessionSnapshot = Schema.Struct({
   runtime: Schema.optional(PreviewRuntime),
   /** The server runs this tab in headless Chromium, so the desktop streams it like other clients. */
   headless: Schema.optional(Schema.Boolean),
+  brwsrrr: Schema.optional(BrwsrrrPreviewState),
   automationOwner: Schema.optional(Schema.String),
   reveal: Schema.optional(Schema.Boolean),
   revealRequest: Schema.optional(Schema.Struct({ id: Schema.String, force: Schema.Boolean })),

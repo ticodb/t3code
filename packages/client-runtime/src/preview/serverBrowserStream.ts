@@ -1,7 +1,9 @@
 // @effect-diagnostics globalTimers:off globalFetch:off - This browser and WebView transport runs without an Effect runtime.
 import { type DeviceHubAccess, withDeviceHubQuery } from "../device/hubAccess.ts";
 import {
+  BRWSRRR_TAB_PREFIX,
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
+  type BrwsrrrPreviewState,
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
 } from "@t3tools/contracts";
@@ -9,6 +11,22 @@ import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export const PREVIEW_STREAM_BASE_PATH = "/api/preview-stream";
+
+export const brwsrrrPreviewLabels = {
+  picture: msg("Agent tab in brwsrrr"),
+  address: msg("brwsrrr"),
+  show: msg("Show in brwsrrr"),
+  stop: msg("Stop agent"),
+  hidden: msg("brwsrrr's agent window is hidden while the laptop lid is closed."),
+  stopped: msg(
+    "Agent stopped in brwsrrr. Send a message in this thread to let it use brwsrrr again.",
+  ),
+  closed: msg("The agent closed this tab in brwsrrr."),
+  disconnected: msg("brwsrrr isn't answering. The picture will come back when it does."),
+} satisfies Record<
+  Exclude<BrwsrrrPreviewState, "live"> | "picture" | "address" | "show" | "stop" | "hidden",
+  string
+>;
 
 export interface PreviewStreamViewport {
   readonly width: number;
@@ -254,7 +272,8 @@ export function createPreviewStreamClient(
     maxWidth: String(Math.max(1, Math.round(target.maxWidth))),
     maxHeight: String(Math.max(1, Math.round(target.maxHeight))),
   });
-  if (target.interactive === false) query.set("interactive", "false");
+  const interactive = target.interactive !== false && !target.tabId.startsWith(BRWSRRR_TAB_PREFIX);
+  if (!interactive) query.set("interactive", "false");
   const url = withDeviceHubQuery(`${target.access.wsBase}/ws?${query.toString()}`, target.access);
   let stopped = false;
   let socket: WebSocket | null = null;
@@ -447,6 +466,7 @@ export function createPreviewStreamClient(
 
   return {
     send: (input) => {
+      if (!interactive) return false;
       if (socket?.readyState !== WebSocket.OPEN) return false;
       if (!control?.canOperate) return false;
       if (input.type !== "takeControl" && control.controller !== "you") return false;

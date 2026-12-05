@@ -1,10 +1,12 @@
 import {
+  type BrwsrrrPreviewState,
   type PreviewCloseInput,
   type PreviewEvent,
   type PreviewError,
   PreviewInvalidUrlError,
   type PreviewListInput,
   type PreviewListResult,
+  type PreviewNavStatus,
   type PreviewOpenInput,
   type PreviewReportStatusInput,
   type PreviewResizeInput,
@@ -39,6 +41,14 @@ export class PreviewManager extends Context.Service<
         readonly beforePublish?: (snapshot: PreviewSessionSnapshot) => void;
       },
     ) => Effect.Effect<PreviewSessionSnapshot, PreviewError>;
+    readonly reportBrwsrrrTab: (input: {
+      readonly threadId: string;
+      readonly tabId: string;
+      readonly navStatus: PreviewNavStatus;
+      readonly brwsrrr: BrwsrrrPreviewState;
+      readonly opened: boolean;
+      readonly reveal: boolean;
+    }) => Effect.Effect<void>;
     readonly reportStatus: (
       input: PreviewReportStatusInput & { readonly serverControlled?: boolean },
     ) => Effect.Effect<void, PreviewError>;
@@ -288,6 +298,63 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     );
   });
 
+  const reportBrwsrrrTab: PreviewManager["Service"]["reportBrwsrrrTab"] = Effect.fn(
+    "PreviewManager.reportBrwsrrrTab",
+  )(function* ({ threadId, tabId, navStatus, brwsrrr, opened, reveal }) {
+    const updatedAt = yield* currentIsoTimestamp;
+    yield* SynchronizedRef.modifyEffect(stateRef, (state) =>
+      Effect.gen(function* () {
+        const key = compositeKey(threadId, tabId);
+        const previous = state.sessions.get(key)?.snapshot;
+        if (!previous && !opened) return [undefined, state] as const;
+        const snapshot: PreviewSessionSnapshot = {
+          threadId,
+          tabId,
+          runtime: "server",
+          headless: true,
+          brwsrrr,
+          navStatus,
+          canGoBack: false,
+          canGoForward: false,
+          reveal: brwsrrr === "closed" ? false : reveal,
+          ...(previous?.brwsrrr !== "closed" && previous?.revealRequest
+            ? { revealRequest: previous.revealRequest }
+            : {}),
+          updatedAt,
+        };
+        const sessions = new Map(state.sessions);
+        let revision = state.revision;
+        if (brwsrrr === "closed") {
+          // Leave the latest closure visible, including to clients catching up from a list.
+          for (const [id, entry] of sessions) {
+            if (id === key || entry.threadId !== threadId || entry.snapshot.brwsrrr !== "closed")
+              continue;
+            sessions.delete(id);
+            yield* PubSub.publish(eventsPubSub, {
+              type: "closed",
+              threadId,
+              tabId: entry.tabId,
+              createdAt: updatedAt,
+              serverEpoch,
+              revision: ++revision,
+            });
+          }
+        }
+        sessions.set(key, { threadId, tabId, snapshot });
+        yield* PubSub.publish(eventsPubSub, {
+          type: previous && previous.brwsrrr !== "closed" ? "navigated" : "opened",
+          threadId,
+          tabId,
+          createdAt: updatedAt,
+          serverEpoch,
+          revision: ++revision,
+          snapshot,
+        });
+        return [undefined, { sessions, revision }] as const;
+      }),
+    );
+  });
+
   const markHeadless: PreviewManager["Service"]["markHeadless"] = Effect.fn(
     "PreviewManager.markHeadless",
   )(function* (input) {
@@ -496,6 +563,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
 
   return PreviewManager.of({
     open,
+    reportBrwsrrrTab,
     requestReveal,
     reportStatus,
     markHeadless,

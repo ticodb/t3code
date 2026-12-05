@@ -13003,5 +13003,12 @@
   "692d4035a0873cb8": "Não pareado",
   "faa950fcf7ff2c0e": "brwsrrr não encontrado",
   "489ad2620663935d": "Não disponível neste servidor",
-  "8f8c74f6c0458556": "Permitir que os agentes usem ferramentas do navegador."
+  "8f8c74f6c0458556": "Permitir que os agentes usem ferramentas do navegador.",
+  "06ae464ab6ed3d59": "Aba do agente no brwsrrr",
+  "8cad5252708f83a3": "brwsrrr",
+  "9da984fbeb3d6048": "Mostrar no brwsrrr",
+  "856fb0ee9d41770f": "A janela do agente no brwsrrr fica oculta enquanto a tampa do notebook está fechada.",
+  "e01399bc6872aade": "O agente foi interrompido no brwsrrr. Envie uma mensagem neste tópico para que ele possa voltar a usar o brwsrrr.",
+  "f06859506839e2db": "O agente fechou esta aba no brwsrrr.",
+  "727a6748435972ca": "O brwsrrr não está respondendo. A imagem voltará quando ele responder."
 }

@@ -17,10 +17,14 @@ type Pending = {
 
 const MAX_LINE_BYTES = 16 * 1024 * 1024;
 
-export function connect(path: string, onEvent: (event: Event) => void, signal: AbortSignal) {
+export function connect(
+  path: string,
+  onEvent: (event: Event, client: BrwsrrrSocket) => void,
+  signal: AbortSignal,
+) {
   return new Promise<BrwsrrrSocket>((resolve, reject) => {
     const socket = NodeNet.createConnection({ path });
-    const client = new BrwsrrrSocket(socket, onEvent);
+    const client = new BrwsrrrSocket(socket, (event) => onEvent(event, client));
     const abort = () => client.close();
     signal.addEventListener("abort", abort, { once: true });
     socket.once("connect", () => resolve(client));

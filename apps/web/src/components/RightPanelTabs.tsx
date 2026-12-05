@@ -1419,7 +1419,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const menuPreviewTabId = previewTabIdOf(surface, props.previewSessions);
     const menuOverlay = menuPreviewTabId ? (props.desktopByTabId[menuPreviewTabId] ?? null) : null;
     const menuMuted = menuOverlay?.audioMuted ?? false;
-    if (surface.kind === "preview") {
+    const mirror = menuPreviewTabId ? props.previewSessions[menuPreviewTabId]?.brwsrrr : undefined;
+    if (surface.kind === "preview" && !mirror) {
       items.push({
         id: "duplicate",
         label: gt`Duplicate`,

@@ -44,16 +44,19 @@ const target = {
 describe("preview stream control", () => {
   beforeEach(() => vi.stubGlobal("WebSocket", FakeSocket));
   afterEach(() => vi.unstubAllGlobals());
-  const connect = () => {
+  const connect = (tabId = target.tabId) => {
     const onFrame = vi.fn();
     const onControl = vi.fn();
-    const client = createPreviewStreamClient(target, {
-      onFrame,
-      onControl,
-      onViewport: vi.fn(),
-      onConnectedChange: vi.fn(),
-      onUnauthorized: vi.fn(),
-    });
+    const client = createPreviewStreamClient(
+      { ...target, tabId },
+      {
+        onFrame,
+        onControl,
+        onViewport: vi.fn(),
+        onConnectedChange: vi.fn(),
+        onUnauthorized: vi.fn(),
+      },
+    );
     return { client, socket: FakeSocket.current, onFrame, onControl };
   };
   const agent: PreviewStreamControl = {
@@ -87,6 +90,21 @@ describe("preview stream control", () => {
     expect(client.send({ type: "takeControl" })).toBe(false);
     expect(client.send({ type: "resize", width: 390, height: 844 })).toBe(false);
     expect(client.send({ type: "reload" })).toBe(false);
+    expect(socket.sent).toEqual(['{"type":"ack"}']);
+    client.stop();
+  });
+
+  it("only sends acknowledgements for a brwsrrr tab even if control is offered", () => {
+    const { client, socket, onFrame } = connect("brwsrrr-p1");
+    expect(new URL(socket.url).searchParams.get("interactive")).toBe("false");
+    socket.control({ ...agent, controller: "you" });
+    const frame = new ArrayBuffer(3);
+    socket.message(frame);
+    expect(onFrame).toHaveBeenCalledWith(frame);
+    expect(client.send({ type: "takeControl" })).toBe(false);
+    expect(client.send({ type: "key", action: "down", key: "a", code: "KeyA", modifiers: 0 })).toBe(
+      false,
+    );
     expect(socket.sent).toEqual(['{"type":"ack"}']);
     client.stop();
   });

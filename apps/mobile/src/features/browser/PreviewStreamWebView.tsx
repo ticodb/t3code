@@ -4,6 +4,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import previewStreamScript from "@t3tools/mobile-preview-stream";
 import {
+  brwsrrrPreviewLabels,
   previewStreamControlLabel,
   previewStreamHostSetupMessage,
   type PreviewStreamControl,
@@ -12,7 +13,11 @@ import {
   type PreviewStreamInput,
   type PreviewStreamSelectMenu,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@t3tools/contracts";
+import type {
+  BrwsrrrPreviewState,
+  EnvironmentId,
+  PreviewStreamHostSetup,
+} from "@t3tools/contracts";
 import {
   useEffectEvent,
   useImperativeHandle,
@@ -55,6 +60,7 @@ export interface PreviewPictureInPictureState {
 }
 
 type NativeStreamBridge = {
+  readonly brwsrrr?: BrwsrrrPreviewState;
   readonly ref?: Ref<PreviewStreamRef>;
   readonly onUnauthorized: () => void;
   /** Asks for fresh access after a refusal, once `delayMs` has passed. */
@@ -129,6 +135,7 @@ export function PreviewStreamWebView(
 ) {
   const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
   const gt = useGT();
+  const resolve = useMessages();
   if (access && !props.paused) {
     return (
       <AuthorizedPreviewStream
@@ -156,7 +163,9 @@ export function PreviewStreamWebView(
               error ? "text-center text-sm text-foreground-muted" : "text-sm text-foreground-muted"
             }
           >
-            {error || gt`Connecting to browser...`}
+            {error && props.brwsrrr
+              ? resolve(brwsrrrPreviewLabels.disconnected)
+              : error || gt`Connecting to browser...`}
           </AppText>
           {error && (
             <View className="items-center">
@@ -174,6 +183,7 @@ function AuthorizedPreviewStream({
   ...props
 }: Omit<PreviewStreamConfiguration, "labels"> & NativeStreamBridge) {
   const gt = useGT();
+  const resolve = useMessages();
   const [attempt, setAttempt] = useState(0);
   const [previousAccess, setPreviousAccess] = useState(props.access);
   // Wait for refreshed access, including cookie credentials with unchanged JSON.
@@ -190,7 +200,7 @@ function AuthorizedPreviewStream({
     interactive: props.interactive,
     background: props.background,
     labels: {
-      page: gt`Browser page`,
+      page: props.brwsrrr ? resolve(brwsrrrPreviewLabels.picture) : gt`Browser page`,
       pageInput: gt`Browser page input`,
       pictureInPictureNotReady: gt`The page has not shown yet. Try again in a moment.`,
       pictureInPictureUnavailable: gt`Picture in picture is unavailable.`,
@@ -229,6 +239,7 @@ function AuthorizedPreviewStream({
 
 function PreviewStreamDocumentView({
   ref,
+  brwsrrr,
   configuration,
   background,
   compact,
@@ -306,7 +317,7 @@ function PreviewStreamDocumentView({
     setFileChooser(null);
     setSelectMenu(null);
     onControl?.(null);
-    setError(message);
+    setError(brwsrrr ? m(brwsrrrPreviewLabels.disconnected) : message);
     setStatus("error");
   };
   const bootstrapTimedOut = useEffectEvent(() =>
@@ -351,7 +362,7 @@ function PreviewStreamDocumentView({
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
       {/* With control, the bar's menu offers releasing it, so the row would only take space. */}
-      {!compact && control?.controller !== "you" ? (
+      {!brwsrrr && !compact && control?.controller !== "you" ? (
         <View className="flex-row items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
           <AppText className="text-xs text-foreground-muted">
             {previewStreamControlLabel(control, messages)}
@@ -411,8 +422,10 @@ function PreviewStreamDocumentView({
                 }
                 return;
               case "gone":
-                setGone(true);
-                fail(m(msg("This tab was closed.")));
+                if (!brwsrrr) {
+                  setGone(true);
+                  fail(m(msg("This tab was closed.")));
+                }
                 onGone?.();
                 return;
               case "hostSetup":
@@ -594,7 +607,7 @@ function PreviewStreamDocumentView({
           )}
         </View>
       ) : null}
-      {status !== "streaming" ? (
+      {status !== "streaming" && (!brwsrrr || brwsrrr === "live" || status === "error") ? (
         <View
           className="absolute inset-0 items-center justify-center gap-4 px-6"
           style={{ backgroundColor: background }}

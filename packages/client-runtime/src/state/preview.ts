@@ -95,6 +95,14 @@ export function createPreviewEnvironmentAtoms<R, E>(
       label: "environment-data:preview:forget-brwsrrr",
       tag: WS_METHODS.brwsrrrForget,
     }),
+    frontBrwsrrr: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:front-brwsrrr",
+      tag: WS_METHODS.brwsrrrFront,
+    }),
+    stopBrwsrrr: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:preview:stop-brwsrrr",
+      tag: WS_METHODS.brwsrrrStop,
+    }),
     addLogin: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:add-login",
       tag: WS_METHODS.previewLoginsAdd,

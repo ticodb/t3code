@@ -3674,6 +3674,12 @@ export const layerWsRpc = (
             }),
           ),
         [WS_METHODS.brwsrrrForget]: () => brwsrrr?.forget ?? Effect.void,
+        [WS_METHODS.brwsrrrFront]: (input) =>
+          brwsrrr?.front(input) ??
+          Effect.fail(new PreviewAutomationBrwsrrrError({ message: "brwsrrr isn't answering." })),
+        [WS_METHODS.brwsrrrStop]: (input) =>
+          brwsrrr?.stop(input) ??
+          Effect.fail(new PreviewAutomationBrwsrrrError({ message: "brwsrrr isn't answering." })),
         [WS_METHODS.previewLoginsList]: () => previewLogins.list,
         [WS_METHODS.previewFillLogin]: (input) => serverBrowser.fillLogin(input, previewLogins),
         [WS_METHODS.previewAgentLoginAnswer]: (input) =>

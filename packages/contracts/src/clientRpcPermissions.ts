@@ -30,6 +30,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.subscribePreviewAgentLoginState]: AuthPreviewOperateScope,
   [WS_METHODS.brwsrrrPair]: AuthSettingsWriteScope,
   [WS_METHODS.brwsrrrForget]: AuthSettingsWriteScope,
+  [WS_METHODS.brwsrrrFront]: AuthPreviewOperateScope,
+  [WS_METHODS.brwsrrrStop]: AuthPreviewOperateScope,
   [WS_METHODS.previewLoginsAdd]: AuthProvidersManageScope,
   [WS_METHODS.previewLoginsUpdate]: AuthProvidersManageScope,
   [WS_METHODS.previewLoginsRemove]: AuthProvidersManageScope,

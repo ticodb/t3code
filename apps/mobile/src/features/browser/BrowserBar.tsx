@@ -26,6 +26,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 
 type BrowserBarProps = {
   readonly url: string;
+  readonly addressLabel?: string;
   readonly editable: boolean;
   readonly canGoBack: boolean;
   readonly onClose: () => void;
@@ -196,7 +197,7 @@ function BrowserBar(
                 accessibilityLabel={gt({ context: "browser address bar" })`Address`}
                 editable={props.editable}
                 // Unfocused, the field shows only the host, like Safari; editing starts from the URL.
-                value={draft ?? hostOf(props.url)}
+                value={draft ?? (props.addressLabel ? props.url : hostOf(props.url))}
                 onFocus={() => setDraft(props.url)}
                 onChangeText={setDraft}
                 onBlur={() => setDraft(null)}
@@ -219,6 +220,11 @@ function BrowserBar(
                 className="h-11 min-w-0 flex-1 pl-3 font-sans text-[15px]"
                 style={{ color: inkColor }}
               />
+              {props.addressLabel ? (
+                <AppText className="shrink-0 pl-1 text-xs" style={{ color: inkColor }}>
+                  {props.addressLabel}
+                </AppText>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`Reload page`}

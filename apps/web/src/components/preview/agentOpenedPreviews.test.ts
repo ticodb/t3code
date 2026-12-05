@@ -325,6 +325,24 @@ describe("revealServerTabs", () => {
     expect(floatingTabId()).toBe("tab_forced");
   });
 
+  it("reveals a brwsrrr tab in the panel and does not float it when the panel closes", () => {
+    setup();
+    const mirror = { ...tab("brwsrrr-p1"), brwsrrr: "live" } as const;
+    revealServerTabs(ref, [mirror], { autoShowFloatingPreview: true });
+    const panel = useRightPanelStore.getState().byThreadKey[threadKey];
+    expect(panel).toMatchObject({ isOpen: true, activeSurfaceId: "browser:brwsrrr-p1" });
+    expect(floatingTabId()).toBeNull();
+    floatPanelSurfaceOnClose(ref, browserMiniPlayerSource(mirror.tabId), {
+      autoShowFloatingPreview: true,
+      previewState: {
+        ...previewStateTesting.EMPTY_THREAD_PREVIEW_STATE,
+        sessions: { [mirror.tabId]: mirror },
+      },
+      deviceState: null,
+    });
+    expect(floatingTabId()).toBeNull();
+  });
+
   it("focuses a tab already in the panel instead of floating it when forced", () => {
     setup();
     useRightPanelStore.getState().openBrowser(ref, "tab_a");

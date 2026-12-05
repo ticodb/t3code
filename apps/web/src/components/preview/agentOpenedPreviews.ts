@@ -57,7 +57,11 @@ export function revealServerTabs(
     if (surface && force) {
       useRightPanelStore.getState().revealSurface(threadRef, surface.id);
     } else if (!surface) {
-      usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(session.tabId));
+      if (session.brwsrrr) useRightPanelStore.getState().openBrowser(threadRef, session.tabId);
+      else
+        usePreviewMiniPlayerStore
+          .getState()
+          .open(threadRef, browserMiniPlayerSource(session.tabId));
     }
   }
 }
@@ -100,7 +104,9 @@ function freshlyRevealedServerTabs(
     if (previous.suppressedTabIds.has(session.tabId)) return false;
     const before = previous.sessions[session.tabId];
     const requested = session.revealRequest;
-    return requested ? before?.revealRequest?.id !== requested.id : before === undefined;
+    return requested
+      ? before?.revealRequest?.id !== requested.id
+      : before === undefined || before.brwsrrr === "closed";
   });
 }
 
@@ -226,6 +232,7 @@ export function floatBrowserSurface(
   state: ThreadPreviewState,
 ): void {
   const snapshot = state.sessions[tabId] ?? null;
+  if (snapshot?.brwsrrr) return;
   if (previewNavStatus(snapshot, state.desktopByTabId[tabId] ?? null)._tag === "Idle") return;
   usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(tabId));
 }

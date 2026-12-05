@@ -13052,5 +13052,12 @@
   "692d4035a0873cb8": "Nicht gekoppelt",
   "faa950fcf7ff2c0e": "brwsrrr nicht gefunden",
   "489ad2620663935d": "Auf diesem Server nicht verfügbar",
-  "8f8c74f6c0458556": "Agenten dürfen Browser-Tools verwenden."
+  "8f8c74f6c0458556": "Agenten dürfen Browser-Tools verwenden.",
+  "06ae464ab6ed3d59": "Agenten-Tab in brwsrrr",
+  "8cad5252708f83a3": "brwsrrr",
+  "9da984fbeb3d6048": "In brwsrrr anzeigen",
+  "856fb0ee9d41770f": "Das Agentenfenster von brwsrrr ist ausgeblendet, solange der Laptop zugeklappt ist.",
+  "e01399bc6872aade": "Der Agent wurde in brwsrrr gestoppt. Sende eine Nachricht in diesem Thread, damit er brwsrrr wieder verwenden kann.",
+  "f06859506839e2db": "Der Agent hat diesen Tab in brwsrrr geschlossen.",
+  "727a6748435972ca": "brwsrrr antwortet nicht. Sobald brwsrrr wieder antwortet, erscheint das Bild erneut."
 }

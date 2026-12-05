@@ -28,7 +28,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Scope from "effect/Scope";
+import * as Exit from "effect/Exit";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -38,6 +41,7 @@ import * as Broker from "../../mcp/PreviewAutomationBroker.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as PreviewManager from "../Manager.ts";
 import * as Brwsrrr from "./BrwsrrrHost.ts";
 
 const threadId = ThreadId.make("thread-1");
@@ -99,7 +103,8 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
       }),
   );
   const services = yield* Layer.build(
-    Layer.merge(Broker.layer, Brwsrrr.layer.pipe(Layer.provide(Broker.layer))).pipe(
+    Brwsrrr.layer.pipe(
+      Layer.provideMerge(Layer.merge(Broker.layer, PreviewManager.layer)),
       Layer.provide(
         Layer.mergeAll(
           NodeServices.layer,
@@ -163,6 +168,7 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
   );
   const broker = Context.get(services, Broker.PreviewAutomationBroker);
   const host = Context.get(services, Brwsrrr.BrwsrrrHost);
+  const manager = Context.get(services, PreviewManager.PreviewManager);
   const builtInReady = yield* Deferred.make<void>();
   const builtIn = yield* broker.connect(
     {
@@ -204,6 +210,7 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
     return {
       fields,
       event,
+      disconnect: () => peer.destroy(),
       reply: (reply: Record<string, unknown> = {}) => event({ id: fields.id, ok: true, ...reply }),
     };
   });
@@ -213,7 +220,7 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
       Stream.runHead,
     );
 
-  return { host, tool, next, notices, secrets, events, waitStatus };
+  return { host, manager, tool, next, notices, secrets, events, waitStatus };
 }, Effect.provide(NodeServices.layer));
 
 it.live("pairs on the first request, keeps the token local, and clears it when unpaired", () =>
@@ -420,5 +427,149 @@ it.live("refuses requests after Stop, resumes on a user message and releases on 
     const release = yield* h.next("release");
     expect(release.fields.thread).toMatchObject({ id: threadId });
     release.reply();
+  }),
+);
+
+it.live("shares one mirror watch, rewatches after Stop, and closes the mirror with the tab", () =>
+  Effect.gen(function* () {
+    const h = yield* harness(true);
+    const metadata = yield* h.manager.subscribeEvents;
+    const opening = yield* h.tool("open", { ...openRequest, open: true }).pipe(Effect.forkScoped);
+    (yield* h.next("hello")).reply({ paired: true });
+    const open = yield* h.next("open");
+    open.event({ event: "tab", kind: "opened", thread: threadId, ...fakeTab });
+    open.reply(fakeTab);
+    yield* Fiber.join(opening);
+    expect(yield* PubSub.take(metadata)).toMatchObject({
+      type: "opened",
+      snapshot: {
+        tabId,
+        headless: true,
+        brwsrrr: "live",
+        reveal: true,
+        navStatus: { url: example, title: "Example" },
+      },
+    });
+    open.event({ event: "tab", kind: "title", thread: threadId, tab: "p1", title: "New title" });
+    expect(yield* PubSub.take(metadata)).toMatchObject({
+      type: "navigated",
+      snapshot: { navStatus: { url: example, title: "New title" } },
+    });
+
+    const input = { threadId, tabId };
+    expect(
+      yield* h.host.attachViewer({ ...input, threadId: "another-thread" }).pipe(Effect.flip),
+    ).toMatchObject({ _tag: "ServerBrowserTabNotFoundError" });
+    const scope1 = yield* Scope.make();
+    const scope2 = yield* Scope.make();
+    const viewer1 = yield* h.host.attachViewer(input).pipe(Scope.provide(scope1));
+    const watching = yield* h.next("watch");
+    expect(watching.fields).toMatchObject({ tab: "p1", fps: 2, thread: { id: threadId } });
+    watching.reply({ fps: 2 });
+    const viewer2 = yield* h.host.attachViewer(input).pipe(Scope.provide(scope2));
+    const bytes = Buffer.from([255, 216, 1, 255, 217]);
+    const sendFrame = () =>
+      open.event({
+        event: "frame",
+        tab: "p1",
+        jpeg: bytes.toString("base64"),
+        width: 800,
+        height: 600,
+      });
+    sendFrame();
+    expect(yield* Queue.take(viewer1.output)).toMatchObject({ _tag: "frame", data: bytes });
+    expect(yield* Queue.take(viewer2.output)).toMatchObject({ _tag: "frame", data: bytes });
+    yield* viewer2.input({ type: "key", key: "Tab" });
+    yield* Scope.close(scope1, Exit.void);
+
+    const front = yield* h.host.front(input).pipe(Effect.forkScoped);
+    const bringForward = yield* h.next("front");
+    expect(bringForward.fields).toMatchObject({ tab: "p1", thread: { id: threadId } });
+    bringForward.reply({ display: "hidden" });
+    expect(yield* Fiber.join(front)).toBe("hidden");
+
+    const stopping = yield* h.host.stop({ threadId }).pipe(Effect.forkScoped);
+    const stop = yield* h.next("stop");
+    expect(stop.fields).toMatchObject({ thread: { id: threadId, title: "Browser thread" } });
+    stop.event({ event: "stopped", by: "t3", thread: threadId });
+    stop.reply();
+    yield* Fiber.join(stopping);
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "stopped" } });
+    sendFrame();
+    expect((yield* h.tool<object>("status").pipe(Effect.flip)).message).toBe(
+      "Stopped from brwsrrr. The agent's browser session ended.",
+    );
+    yield* Scope.close(scope2, Exit.void);
+    const reopenedScope = yield* Scope.make();
+    const reopened = yield* h.host.attachViewer(input).pipe(Scope.provide(reopenedScope));
+    expect(yield* Queue.take(reopened.output)).toMatchObject({ _tag: "frame", data: bytes });
+
+    yield* Queue.offer(h.events, {
+      id: EventId.make("reply"),
+      type: "message.updated",
+      threadId,
+      occurredAt: now,
+      payload: {
+        id: MessageId.make("reply"),
+        threadId,
+        role: "user",
+        createdBy: "user",
+        createdAt: now,
+        updatedAt: now,
+      } as OrchestrationV2ConversationMessage,
+    });
+    (yield* h.next("resume")).reply();
+    const resumed = yield* h.next("watch");
+    expect(resumed.fields).toMatchObject({ tab: "p1", fps: 2 });
+    expect(yield* Queue.poll(reopened.output)).toEqual(Option.none());
+    resumed.reply();
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "live" } });
+
+    yield* Scope.close(reopenedScope, Exit.void);
+    const unwatch = yield* h.next("unwatch");
+    expect(unwatch.fields).toMatchObject({ tab: "p1", thread: { id: threadId } });
+    unwatch.reply();
+
+    const viewer3 = yield* h.host.attachViewer(input);
+    (yield* h.next("watch")).reply();
+    open.event({ event: "tab", kind: "closed", thread: threadId, tab: "p1" });
+    expect(yield* Queue.take(viewer3.output)).toEqual({ _tag: "gone" });
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "closed" } });
+  }),
+);
+
+it.live("restores a viewed tab after disconnect and ignores personal tabs in the listing", () =>
+  Effect.gen(function* () {
+    const h = yield* harness(true);
+    const metadata = yield* h.manager.subscribeEvents;
+    const opening = yield* h.tool("open", openRequest).pipe(Effect.forkScoped);
+    (yield* h.next("hello")).reply({ paired: true });
+    const open = yield* h.next("open");
+    open.event({ event: "tab", kind: "opened", thread: threadId, ...fakeTab });
+    open.reply(fakeTab);
+    yield* Fiber.join(opening);
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { reveal: false } });
+    const viewer = yield* h.host.attachViewer({ threadId, tabId });
+    (yield* h.next("watch")).reply();
+    open.disconnect();
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "disconnected" } });
+
+    const hello = yield* h.next("hello");
+    expect(hello.fields.token).toBe(token);
+    hello.reply({ paired: true });
+    (yield* h.next("tabs")).reply({
+      tabs: [
+        { ...fakeTab, mine: true },
+        { ...fakeTab, mine: false, tab: "personal" },
+      ],
+    });
+    expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "live" } });
+    const watching = yield* h.next("watch");
+    expect(watching.fields.tab).toBe("p1");
+    watching.reply();
+    const jpeg = Buffer.from([255, 216, 255, 217]);
+    watching.event({ event: "frame", tab: "p1", jpeg: jpeg.toString("base64") });
+    expect(yield* Queue.take(viewer.output)).toMatchObject({ data: jpeg });
+    expect((yield* h.manager.list({ threadId })).sessions.map((tab) => tab.tabId)).toEqual([tabId]);
   }),
 );

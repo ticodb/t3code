@@ -79,6 +79,7 @@ import { openPreviewSession } from "./openPreviewSession";
 import { showPreviewPopup } from "./showPreviewPopup";
 import { PreviewFillLoginButton } from "./PreviewFillLoginButton";
 import { PreviewChromeRow } from "./PreviewChromeRow";
+import { BrwsrrrPreview } from "./BrwsrrrPreview";
 import { PreviewEmptyState } from "./PreviewEmptyState";
 import { PreviewMoreMenu, type PreviewMoreMenuActions } from "./PreviewMoreMenu";
 import { commitBrowserViewportChange } from "~/browser/browserViewportActions";
@@ -188,13 +189,32 @@ function focusPreviewPage(runtimeTabId: string) {
   focusPreviewWebview(runtimeTabId);
 }
 
-export function PreviewView({
+export function PreviewView(props: Props) {
+  const previewState = useThreadPreviewState(props.threadRef);
+  usePreviewSession(props.threadRef);
+  const tabId = props.tabId ?? previewState.activeTabId;
+  const snapshot = tabId ? previewState.sessions[tabId] : undefined;
+  if (snapshot?.brwsrrr)
+    return (
+      <BrwsrrrPreview
+        key={previewRuntimeTabId(props.threadRef, previewState.serverEpoch, snapshot.tabId)}
+        threadRef={props.threadRef}
+        snapshot={snapshot}
+        state={snapshot.brwsrrr}
+        visible={props.visible}
+      />
+    );
+  return <BuiltInPreviewView {...props} previewState={previewState} />;
+}
+
+function BuiltInPreviewView({
   threadRef,
   tabId: requestedTabId,
   configuredUrls,
   visible,
   onSendAnnotation,
-}: Props) {
+  previewState,
+}: Props & { readonly previewState: ReturnType<typeof useThreadPreviewState> }) {
   const gt = useGT();
   const messages = useMessages();
   const urlInputRef = useRef<HTMLInputElement | null>(null);
@@ -208,7 +228,6 @@ export function PreviewView({
   const [annotationVoice, setAnnotationVoice] =
     useState<DesktopPreviewAnnotationVoiceConfig | null>(null);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const previewState = useThreadPreviewState(threadRef);
   const recentHistoryEntries = useThreadRecentHistory(
     threadRef,
     BROWSER_HISTORY_MAX_ENTRIES_PER_PROJECT,
@@ -224,8 +243,6 @@ export function PreviewView({
   const serverBrowser = useEnvironmentSupportsServerBrowser(threadRef.environmentId);
   const desktopLoadsLoopback = useDesktopLoadsLoopback(threadRef.environmentId);
   const adjust = useAtomCommand(previewEnvironment.adjust, "preview appearance or zoom");
-
-  usePreviewSession(threadRef);
 
   const tabId = requestedTabId ?? previewState.activeTabId;
   const runtimeTabId = tabId

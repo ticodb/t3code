@@ -3,6 +3,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { brwsrrrPreviewLabels } from "@t3tools/client-runtime/preview/server-browser-stream";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -23,6 +24,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { BrowserFillLoginButton } from "./BrowserFillLoginButton";
 import { BrowserChrome } from "./BrowserBar";
 import { BrowserTabMenu } from "./BrowserTabMenu";
+import { BrwsrrrBrowserView } from "./BrwsrrrBrowserView";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
 import {
   PreviewStreamWebView,
@@ -88,7 +90,7 @@ function BrowserPreviewScreen({
   const resolveMessage = useMessages();
   const { themeVariables } = useAppearancePreferences();
   const prepared = usePreparedConnection(environmentId);
-  const supportsLoginFill = useEnvironmentServerConfig(environmentId)?.previewLoginFill;
+  const server = useEnvironmentServerConfig(environmentId);
   const httpBaseUrl = Option.isSome(prepared) ? prepared.value.httpBaseUrl : null;
   const focused = useIsFocused();
   const foreground = useAppForeground();
@@ -99,8 +101,11 @@ function BrowserPreviewScreen({
   const streamRef = useRef<PreviewStreamRef>(null);
   const { tabs, loaded } = useThreadServerBrowserTabs({ environmentId, threadId, enabled: true });
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
+  const mirror = tab?.brwsrrr;
   const pdfUri =
-    tab?.navStatus._tag === "Success" ? previewPdfAssetUrl(tab.navStatus.url, httpBaseUrl) : null;
+    !mirror && tab?.navStatus._tag === "Success"
+      ? previewPdfAssetUrl(tab.navStatus.url, httpBaseUrl)
+      : null;
   const tabId = tab?.tabId ?? null;
   if (tabId !== null && tabId !== selectedTabId) {
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
@@ -120,10 +125,11 @@ function BrowserPreviewScreen({
   };
   const live = (focused && foreground) || pictureInPicture.active;
 
-  const ready = streaming && canControl;
+  const ready = !mirror && streaming && canControl;
   const command: PreviewStreamRef["command"] = (input) => streamRef.current?.command(input);
   const showPictureInPicture =
     // Android WebView cannot play video in picture in picture.
+    !mirror &&
     Platform.OS === "ios" &&
     pictureInPicture.supported &&
     (pictureInPicture.active || pdfUri === null);
@@ -139,6 +145,7 @@ function BrowserPreviewScreen({
         scrollsUnderBar={false}
         bar={{
           url: tab ? browserTabUrl(tab) : "",
+          ...(mirror ? { addressLabel: resolveMessage(brwsrrrPreviewLabels.address) } : {}),
           editable: ready,
           canGoBack: ready && (tab?.canGoBack ?? false),
           onClose,
@@ -155,7 +162,7 @@ function BrowserPreviewScreen({
           },
           trailing: (
             <>
-              {supportsLoginFill && tab ? (
+              {!mirror && server?.previewLoginFill && tab ? (
                 <BrowserFillLoginButton
                   threadRef={{ environmentId, threadId }}
                   tabId={tab.tabId}
@@ -194,7 +201,7 @@ function BrowserPreviewScreen({
                   />
                 </Menu>
               ) : null}
-              {tab ? (
+              {tab && !mirror ? (
                 <BrowserTabMenu
                   environmentId={environmentId}
                   tab={tab}
@@ -209,7 +216,19 @@ function BrowserPreviewScreen({
       >
         {({ onScrollDirection }) =>
           tab ? (
-            live ? (
+            mirror ? (
+              <BrwsrrrBrowserView
+                key={tab.tabId}
+                environmentId={environmentId}
+                threadId={threadId}
+                tabId={tab.tabId}
+                title={tab.navStatus._tag === "Idle" ? "" : tab.navStatus.title}
+                state={mirror}
+                visible={focused && foreground}
+                mac={server?.environment.platform.os === "darwin"}
+                background={themeVariables["--color-sheet-solid"]}
+              />
+            ) : live ? (
               <PreviewStreamWebView
                 key={`stream:${tab.tabId}`}
                 environmentId={environmentId}

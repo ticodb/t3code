@@ -136,7 +136,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const duplicateBrowserSurface = (surface: RightPanelSurface) => {
     if (surface.kind !== "preview" || !surface.resourceId) return;
     const snapshot = activePreviewState.sessions[surface.resourceId];
-    if (snapshot) createBrowserSurface(undefined, snapshot);
+    if (snapshot && !snapshot.brwsrrr) createBrowserSurface(undefined, snapshot);
   };
   const duplicateBrowserSurfaceStable = useStableCallback(duplicateBrowserSurface);
   const createBrowserSurfaceStable = useStableCallback(createBrowserSurface);

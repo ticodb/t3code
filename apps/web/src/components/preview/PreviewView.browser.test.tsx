@@ -6,6 +6,7 @@ import {
   EnvironmentId,
   FILL_PREVIEW_VIEWPORT,
   ThreadId,
+  type BrwsrrrPreviewState,
 } from "@t3tools/contracts";
 import { type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   loading: false,
   nativeServerTab: false,
   streamedServerTab: false,
+  mirrorState: undefined as BrwsrrrPreviewState | undefined,
   serverEpoch: null as string | null,
   servers: [] as PreviewableServer[],
   recordingTabIds: new Set<string>(),
@@ -126,31 +128,45 @@ vi.mock(import("~/previewStateStore"), async (original) => ({
       },
     },
     recentlySeenUrls: [],
-    sessions: mocks.showEmptyState
-      ? {}
-      : mocks.idleServerTab || mocks.idleDesktopTab
-        ? {
-            "tab-1": {
-              threadId: "thread-1",
-              tabId: "tab-1",
-              runtime: mocks.idleDesktopTab ? "desktop" : "server",
-              navStatus: { _tag: "Idle" },
-              canGoBack: false,
-              canGoForward: false,
-              updatedAt: "2026-07-13T00:00:00.000Z",
-            },
-          }
-        : {
-            "tab-1": {
-              threadId: "thread-1",
-              tabId: "tab-1",
-              runtime: mocks.nativeServerTab || mocks.streamedServerTab ? "server" : "desktop",
-              navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
-              canGoBack: false,
-              canGoForward: false,
-              updatedAt: "2026-07-13T00:00:00.000Z",
-            },
+    sessions: mocks.mirrorState
+      ? {
+          "brwsrrr-p1": {
+            threadId: "thread-1",
+            tabId: "brwsrrr-p1",
+            runtime: "server",
+            headless: true,
+            brwsrrr: mocks.mirrorState,
+            navStatus: { _tag: "Success", url: "https://example.com/", title: "Example" },
+            canGoBack: false,
+            canGoForward: false,
+            updatedAt: "2026-07-13T00:00:00.000Z",
           },
+        }
+      : mocks.showEmptyState
+        ? {}
+        : mocks.idleServerTab || mocks.idleDesktopTab
+          ? {
+              "tab-1": {
+                threadId: "thread-1",
+                tabId: "tab-1",
+                runtime: mocks.idleDesktopTab ? "desktop" : "server",
+                navStatus: { _tag: "Idle" },
+                canGoBack: false,
+                canGoForward: false,
+                updatedAt: "2026-07-13T00:00:00.000Z",
+              },
+            }
+          : {
+              "tab-1": {
+                threadId: "thread-1",
+                tabId: "tab-1",
+                runtime: mocks.nativeServerTab || mocks.streamedServerTab ? "server" : "desktop",
+                navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
+                canGoBack: false,
+                canGoForward: false,
+                updatedAt: "2026-07-13T00:00:00.000Z",
+              },
+            },
   })) as never,
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
@@ -190,11 +206,33 @@ vi.mock(import("~/browser/previewRuntime"), async (original) => ({
 
 vi.mock(import("~/browser/browserViewportActions"), { spy: true });
 // The real surface opens a preview stream to the server; only its box matters here.
-vi.mock(import("~/browser/ServerBrowserSurface"), async (original) => ({
+vi.mock(import("~/browser/ServerBrowserSurface"), async (original) => {
+  const { ServerBrowserSurface } = await original();
+  return {
+    ServerBrowserSurface: (props) =>
+      props.viewOnly ? (
+        <ServerBrowserSurface {...props} />
+      ) : (
+        <div data-testid="server-browser-surface" className={props.className} />
+      ),
+  };
+});
+vi.mock(import("~/state/preview"), async (original) => {
+  const { previewEnvironment } = await original();
+  const { Atom } = await import("effect/reactivity");
+  const allowed = Atom.make(true);
+  return {
+    ...(await original()),
+    previewEnvironment: {
+      ...previewEnvironment,
+      frontBrwsrrr: { ...previewEnvironment.frontBrwsrrr, permissionAtom: () => allowed },
+      stopBrwsrrr: { ...previewEnvironment.stopBrwsrrr, permissionAtom: () => allowed },
+    },
+  };
+});
+vi.mock(import("~/state/previewStream"), async (original) => ({
   ...(await original()),
-  ServerBrowserSurface: ((props: { className?: string }) => (
-    <div data-testid="server-browser-surface" className={props.className} />
-  )) as never,
+  usePreviewStreamAccess: () => null,
 }));
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -260,6 +298,7 @@ function setup() {
   mocks.loading = false;
   mocks.nativeServerTab = false;
   mocks.streamedServerTab = false;
+  mocks.mirrorState = undefined;
   mocks.serverEpoch = null;
   mocks.servers = [];
   mocks.recordingTabIds = new Set();
@@ -629,4 +668,38 @@ describe("PreviewView", () => {
     await screen.rerender(tabView("tab-1"));
     await expect.element(findBar).not.toBeInTheDocument();
   });
+});
+
+it("shows a view-only brwsrrr picture, with agent controls and a stopped message", async () => {
+  setup();
+  mocks.mirrorState = "live";
+  const mirror = () => (
+    <div className="flex h-96 w-[640px]">
+      <PreviewView threadRef={TEST_THREAD_REF} tabId="brwsrrr-p1" visible />
+    </div>
+  );
+  await using screen = await render(mirror());
+  await expect.element(screen.getByText("brwsrrr", { exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Agent tab in brwsrrr" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Show in brwsrrr" })).toBeEnabled();
+  await expect.element(screen.getByRole("button", { name: "Stop agent" })).toBeEnabled();
+  await expect.element(screen.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
+  await expect.element(screen.getByRole("button", { name: "Forward", exact: true })).toBeDisabled();
+  await expect.element(screen.getByRole("button", { name: "Refresh", exact: true })).toBeDisabled();
+  await expect
+    .element(screen.getByRole("textbox", { name: "Browser page" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Take control" }))
+    .not.toBeInTheDocument();
+
+  mocks.mirrorState = "stopped";
+  await screen.rerender(mirror());
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent(
+      "Agent stopped in brwsrrr. Send a message in this thread to let it use brwsrrr again.",
+    );
+  await expect.element(screen.getByRole("button", { name: "Stop agent" })).toBeDisabled();
+  await expect.element(screen.getByRole("img", { name: "Agent tab in brwsrrr" })).toBeVisible();
 });

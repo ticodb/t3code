@@ -1,4 +1,5 @@
 import { PreviewAutomationBrwsrrrError } from "./previewAutomation.ts";
+import { BrwsrrrDisplay, BrwsrrrFrontInput } from "./preview.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -616,6 +617,8 @@ export const WS_METHODS = {
   previewMatchingLogins: "preview.matchingLogins",
   brwsrrrPair: "brwsrrr.pair",
   brwsrrrForget: "brwsrrr.forget",
+  brwsrrrFront: "brwsrrr.front",
+  brwsrrrStop: "brwsrrr.stop",
   previewLoginsList: "previewLogins.list",
   previewLoginsAdd: "previewLogins.add",
   previewLoginsUpdate: "previewLogins.update",
@@ -2221,6 +2224,18 @@ const WsBrwsrrrForgetRpc = Rpc.make(WS_METHODS.brwsrrrForget, {
   error: Schema.Union([PreviewAutomationBrwsrrrError, EnvironmentAuthorizationError]),
 });
 
+const WsBrwsrrrFrontRpc = Rpc.make(WS_METHODS.brwsrrrFront, {
+  payload: BrwsrrrFrontInput,
+  success: BrwsrrrDisplay,
+  error: Schema.Union([PreviewAutomationBrwsrrrError, EnvironmentAuthorizationError]),
+});
+
+const WsBrwsrrrStopRpc = Rpc.make(WS_METHODS.brwsrrrStop, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Void,
+  error: Schema.Union([PreviewAutomationBrwsrrrError, EnvironmentAuthorizationError]),
+});
+
 const WsPreviewLoginsListRpc = Rpc.make(WS_METHODS.previewLoginsList, {
   payload: Schema.Struct({}),
   success: Schema.Array(PreviewLogin),
@@ -2964,6 +2979,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewMatchingLoginsRpc,
   WsBrwsrrrPairRpc,
   WsBrwsrrrForgetRpc,
+  WsBrwsrrrFrontRpc,
+  WsBrwsrrrStopRpc,
   WsPreviewLoginsListRpc,
   WsPreviewLoginsAddRpc,
   WsPreviewLoginsUpdateRpc,

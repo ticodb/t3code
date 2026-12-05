@@ -58,6 +58,7 @@ export interface ServerBrowserHandle {
 }
 
 const RESIZE_THROTTLE_MS = 150;
+const MIRROR_FRAME_CAP = { width: 1280, height: 1280 };
 // Reuse nearby probes when a slow link would return the tap's answer after it ends.
 const PROBE_REUSE_PX = 24;
 const PROBE_REUSE_MS = 10_000;
@@ -157,6 +158,8 @@ export function ServerBrowserSurface(props: {
   readonly controlPosition?: "top" | "bottom";
   readonly onFirstFrame?: () => void;
   readonly onNoFrames?: () => void;
+  readonly viewOnly?: boolean;
+  readonly pictureLabel?: string;
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
   readonly onPopup?: (tabId: string) => void;
@@ -173,6 +176,8 @@ export function ServerBrowserSurface(props: {
     controlPosition = "top",
     onFirstFrame,
     onNoFrames,
+    viewOnly = false,
+    pictureLabel,
     onViewport,
     onControl,
     onPopup,
@@ -236,7 +241,8 @@ export function ServerBrowserSurface(props: {
   );
   const controlChanged = useEffectEvent((next: PreviewStreamControl | null) => onControl?.(next));
   const popupOpened = useEffectEvent((popupTabId: string) => onPopup?.(popupTabId));
-  const [cap, setCap] = useState<{ width: number; height: number } | null>(null);
+  const [measuredCap, setCap] = useState<{ width: number; height: number } | null>(null);
+  const cap = viewOnly ? MIRROR_FRAME_CAP : measuredCap;
 
   // Keep clearInput stable: a new identity reconnects the stream.
   const send = (input: PreviewStreamInput) => {
@@ -343,7 +349,7 @@ export function ServerBrowserSurface(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the canvas container's size, sends resizes to the stream and grows the frame cap
   useEffect(() => {
     const element = canvasRef.current?.parentElement;
-    if (!element) return;
+    if (!element || viewOnly) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let capTimer: ReturnType<typeof setTimeout> | null = null;
     const growCap = () => {
@@ -384,7 +390,7 @@ export function ServerBrowserSurface(props: {
       if (timer !== null) clearTimeout(timer);
       if (capTimer !== null) clearTimeout(capTimer);
     };
-  }, [followSize]);
+  }, [followSize, viewOnly]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the preview stream client and paints its frames onto the canvas while visible
   useEffect(() => {
@@ -404,7 +410,14 @@ export function ServerBrowserSurface(props: {
       firstFrame();
     });
     const client = createPreviewStreamClient(
-      { access, threadId, tabId, maxWidth: cap.width, maxHeight: cap.height },
+      {
+        access,
+        threadId,
+        tabId,
+        maxWidth: cap.width,
+        maxHeight: cap.height,
+        interactive: !viewOnly,
+      },
       {
         onFrame: (jpeg) => {
           unauthorizedRef.current = 0;
@@ -460,7 +473,7 @@ export function ServerBrowserSurface(props: {
         onConnectedChange: (connected) => {
           clearNoFrameTimer();
           if (connected) {
-            if (!hasFrameRef.current)
+            if (!viewOnly && !hasFrameRef.current)
               noFrameTimer = setTimeout(() => {
                 setFramesStalled(true);
                 noFrames();
@@ -510,13 +523,14 @@ export function ServerBrowserSurface(props: {
     hostSetup,
     tabId,
     threadId,
+    viewOnly,
     visible,
   ]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers a non-passive wheel listener on the canvas so it can stop the panel scrolling
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || viewOnly) return;
     // Registered natively: React's wheel listener is passive and cannot stop the panel scrolling.
     const onWheel = (event: WheelEvent) => {
       const point = pagePoint(event.clientX, event.clientY, false);
@@ -532,7 +546,7 @@ export function ServerBrowserSurface(props: {
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", onWheel);
-  }, [pagePoint, queueWheel]);
+  }, [pagePoint, queueWheel, viewOnly]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the pending input animation frame when the component unmounts
   useEffect(
@@ -789,30 +803,32 @@ export function ServerBrowserSurface(props: {
     <div
       className={cn("relative flex flex-col overflow-hidden", className)}
       data-server-browser-surface={tabId}
-      onMouseUp={handleMouseUp}
+      onMouseUp={viewOnly ? undefined : handleMouseUp}
     >
-      <div
-        className={cn(
-          "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
-          controlPosition === "bottom" ? "order-last border-t" : "border-b",
-        )}
-      >
-        <span role="status" className="text-xs text-muted-foreground">
-          {previewStreamControlLabel(control, resolve)}
-        </span>
-        {control?.canOperate ? (
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={control.controller === "another-viewer"}
-            onClick={() =>
-              send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
-            }
-          >
-            {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
-          </Button>
-        ) : null}
-      </div>
+      {viewOnly ? null : (
+        <div
+          className={cn(
+            "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
+            controlPosition === "bottom" ? "order-last border-t" : "border-b",
+          )}
+        >
+          <span role="status" className="text-xs text-muted-foreground">
+            {previewStreamControlLabel(control, resolve)}
+          </span>
+          {control?.canOperate ? (
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={control.controller === "another-viewer"}
+              onClick={() =>
+                send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
+              }
+            >
+              {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
+            </Button>
+          ) : null}
+        </div>
+      )}
       <div className="relative min-h-0 flex-1">
         {pdfUrl ? (
           <embed
@@ -824,13 +840,15 @@ export function ServerBrowserSurface(props: {
         ) : null}
         <canvas
           ref={canvasRef}
-          className="block size-full touch-none object-contain"
-          onPointerDown={handlePointer}
-          onPointerMove={handlePointer}
-          onPointerUp={handlePointer}
-          onPointerCancel={handlePointer}
-          onMouseDown={(event) => event.preventDefault()}
-          onContextMenu={(event) => event.preventDefault()}
+          role={viewOnly ? "img" : undefined}
+          aria-label={pictureLabel}
+          className={cn("block size-full object-contain", !viewOnly && "touch-none")}
+          onPointerDown={viewOnly ? undefined : handlePointer}
+          onPointerMove={viewOnly ? undefined : handlePointer}
+          onPointerUp={viewOnly ? undefined : handlePointer}
+          onPointerCancel={viewOnly ? undefined : handlePointer}
+          onMouseDown={viewOnly ? undefined : (event) => event.preventDefault()}
+          onContextMenu={viewOnly ? undefined : (event) => event.preventDefault()}
         />
         {!pdfUrl && agentCursor && control?.controller !== "you" ? (
           <AgentCursorMark
@@ -839,34 +857,36 @@ export function ServerBrowserSurface(props: {
           />
         ) : null}
         {/* Pin top-left to avoid focus scrolling; 16px prevents iOS focus zoom. */}
-        <textarea
-          ref={inputRef}
-          aria-label={gt`Browser page`}
-          aria-description={gt`Press Shift+Escape to leave the browser page.`}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          disabled={pdfUrl !== null || control?.controller !== "you"}
-          defaultValue={INPUT_SENTINEL}
-          onFocus={(event) => resetInput(event.currentTarget)}
-          className="sr-only top-0 left-0 text-base"
-          onKeyDown={(event) => handleKey("down", event)}
-          onKeyUp={(event) => handleKey("up", event)}
-          onInput={handleInput}
-          onCompositionEnd={(event) => {
-            const text = event.data.replace(/^\u200b/, "");
-            if (text) send({ type: "text", text });
-            resetInput(event.currentTarget);
-          }}
-          onCopy={(event) => handleClipboard(COPY, event)}
-          onCut={(event) => handleClipboard(CUT, event)}
-          onPaste={(event) => {
-            event.preventDefault();
-            const text = event.clipboardData.getData("text/plain");
-            if (text) send({ type: "text", text });
-          }}
-        />
+        {viewOnly ? null : (
+          <textarea
+            ref={inputRef}
+            aria-label={gt`Browser page`}
+            aria-description={gt`Press Shift+Escape to leave the browser page.`}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            disabled={pdfUrl !== null || control?.controller !== "you"}
+            defaultValue={INPUT_SENTINEL}
+            onFocus={(event) => resetInput(event.currentTarget)}
+            className="sr-only top-0 left-0 text-base"
+            onKeyDown={(event) => handleKey("down", event)}
+            onKeyUp={(event) => handleKey("up", event)}
+            onInput={handleInput}
+            onCompositionEnd={(event) => {
+              const text = event.data.replace(/^\u200b/, "");
+              if (text) send({ type: "text", text });
+              resetInput(event.currentTarget);
+            }}
+            onCopy={(event) => handleClipboard(COPY, event)}
+            onCut={(event) => handleClipboard(CUT, event)}
+            onPaste={(event) => {
+              event.preventDefault();
+              const text = event.clipboardData.getData("text/plain");
+              if (text) send({ type: "text", text });
+            }}
+          />
+        )}
         {selectMenu && control?.controller === "you" ? (
           <Menu open modal={false} onOpenChange={(open) => !open && setSelectMenu(null)}>
             <MenuPopup

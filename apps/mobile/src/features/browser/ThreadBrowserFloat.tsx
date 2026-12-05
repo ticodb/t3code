@@ -47,6 +47,7 @@ export function ThreadBrowserFloat(props: {
         ? undefined
         : tabs.findLast(
             (tab) =>
+              !tab.brwsrrr &&
               tab.reveal === true &&
               (tab.revealRequest
                 ? previous.get(tab.tabId) !== tab.revealRequest.id
