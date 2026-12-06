@@ -139,7 +139,7 @@ const ProjectCloneTool = Tool.make("t3_project_clone", {
 const ThreadLaunchTool = Tool.make("t3_thread_launch", {
   ...shared,
   description:
-    "Create a top-level thread in its workspace before starting. Task in `message`. Omit `projectId`, model and modes to inherit yours (outside a thread, pass `projectId` or `scratch`); modes cannot exceed yours. On error or lost reply, reuse `clientRequestId`. Follow it with `t3_thread_read` or `t3_thread_wait`. Mention it with its `link`.",
+    "Start a top-level thread with `message`. For a named model, set `modelSelection: {instanceId, model}` using the catalog's `providerInstanceId` as `instanceId`. Omit project, model and modes to inherit. Modes cannot exceed yours. Outside a thread, pass `projectId` or `scratch`. Reuse `clientRequestId` on retry. Follow with `t3_thread_read` or `t3_thread_wait` and share its `link`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),

@@ -215,7 +215,7 @@ const DeleteScheduledTaskTool = Tool.make("delete_scheduled_task", {
 
 const RequestSecretTool = Tool.make("request_secret", {
   description:
-    'Ask for secrets in a private card, one value per single-line input; never combine values in one. Open it, don\'t offer it. Returns one-use `secretRef`, or `delivery: "file"` a file read only in its command, e.g. `adb pair <ip:port> "$(cat <file>)"`. Asked how: call now. Sign-in link: `url`. Pasted secret for child/script: `value`. Never from an old thread.',
+    'Open a private card for missing or rejected secrets. Stop if declined. One value per input. Use `url` for sign-in. Default: one-use `secretRef`. For a CLI, use `delivery: "file"` and read it only in the command. For a pasted secret a child or script needs, pass `value` to save it without a card. Share only the path. Never write it yourself or reuse it from an old thread.',
   parameters: OrchestratorMcpRequestSecretInput,
   success: OrchestratorMcpRequestSecretResult,
   failure: OrchestratorMcpFailure,
@@ -230,7 +230,7 @@ const RequestSecretTool = Tool.make("request_secret", {
 
 const AskUserTool = Tool.make("ask_user", {
   description:
-    "Ask the user questions they answer by clicking. Each stands alone, with 2-6 options, your recommended one first; they can always type another answer. Does not wait: answers arrive as their next message, so finish what does not depend on them and end your turn. `context`: the file or page the questions come from.",
+    "Ask non-secret questions with 2-6 options each, recommended first. The user can type another answer. Use `context` for the source file or page. Finish independent work and end your turn. Answers arrive as the next message.",
   parameters: OrchestratorMcpAskUserInput,
   success: OrchestratorMcpAskUserResult,
   failure: OrchestratorMcpFailure,
