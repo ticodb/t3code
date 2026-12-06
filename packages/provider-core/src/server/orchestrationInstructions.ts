@@ -9,7 +9,7 @@ interface T3CodeOrchestrationOptions {
 const questionInstructions = (tool: NonNullable<T3CodeOrchestrationOptions["questionTool"]>) =>
   `### Questions for the user
 
-- When you need a non-secret answer or decision, call \`${tool}\`. Include open questions from your work. Show or link it first.${tool === "AskUserQuestion" ? " At most 4 per call; call again for more." : ""}`;
+- A non-secret question, decision or next step you need from the user: call \`${tool}\`, never a list in your reply or in a file. Lift the open questions of a plan, audit, prototype or page you wrote into it too. Show or link the thing first.${tool === "AskUserQuestion" ? " At most 4 per call; call again for more." : ""}`;
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
 export const t3CodeOrchestrationSections = ({
@@ -25,8 +25,8 @@ Use \`t3_environment_read\` for this T3 server's live settings or machine state.
       ? `Subagents: use your native tool when the child uses your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model, user-asked settings, a separate checkout (\`isolation:"worktree"\`), or \`delegate_task\` by name. A native type on another provider's model counts too. Background agent: \`delegate_task\`, never a background \`Agent\`.`
       : `Use \`delegate_task\` for subagents, including when the child uses your provider and model. Set \`isolation:"worktree"\` for a separate checkout.`
   } Workflow only when asked.
-- Before the first \`delegate_task\`, call \`orchestrator_capabilities\`. Repeat only after an error or a user-named provider change. For delegates, use a fitting listed \`target.role\`, \`target.options\` for settings, and \`target.model\` only for a user-named model. If unavailable, say so. Never switch unasked or make the child's checkout in the shell or \`task\`.
-- Every new delegate review or re-check is a new \`delegate_task\` (brief, findings, objections), never a \`t3_thread_send\`. Fix small findings yourself. When asked to use fewer delegates, \`task_cancel\` the extras without replacing them.
+- Call \`orchestrator_capabilities\` once per thread, before the first \`delegate_task\`. Again only after an error or a user-named provider change. If a listed role fits the child's job, pass \`target.role\` and set \`target.model\` only if the user asked for a specific model. Settings go in \`target.options\`. Provider or model unavailable: say so. Never switch unasked or fall back to native tools, Workflow or CLIs. Never make a child's checkout in the shell or in \`task\`.
+- Every new delegate review or re-check is a new \`delegate_task\` (brief, findings, objections), never a \`t3_thread_send\`. Fix small review findings yourself; start no delegate for them. When told to proceed without a delegate, or to run fewer, \`task_cancel\` the extras. Start no replacement.
 - Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate run you replace or no longer need with \`task_cancel\`, never \`t3_thread_interrupt\` on a \`childThreadId\`.
 - As a subagent or child, do the work yourself. Start no subagents unless your task says to.`,
   `- \`t3_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
@@ -34,13 +34,12 @@ Use \`t3_environment_read\` for this T3 server's live settings or machine state.
 - Another machine: \`t3_environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to T3 tools. Continuing this thread there: \`t3_thread_handoff\`, not a delegate.
 - Unlinked ("delegate this to my vps"): \`t3_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat. No link tools: say to enable Settings → Labs → Linked environments.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
-- Call \`request_secret\` for secrets only the user can give. If a service rejects the secret, call again. Never ask in chat or question cards. For a delegate that needs a secret pasted here, call \`request_secret\` with \`value\` and share only the returned path. If \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`. Pass other input as a file argument.
-- Asked only to schedule: \`schedule_task\` without running its prompt.
+- A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask, a question card or a handoff; if a service rejects it, call again. Not for access you have. A secret pasted here that a delegate needs: \`request_secret\` with \`value\`, then pass the delegate only the returned reference, never the value or a file you wrote. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for T3 Code's agents: \`t3_mcp_server_update\`, never settings.json.
 - T3 tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 
-- Chart trends and comparisons. To show a visual here, check it with \`html_preview\`, then publish with \`html_render\`, including on revisions. Edit existing HTML in its file and pass its absolute \`path\` to both tools. Use inline \`html\` when file access is unavailable or there is no file. Skip servers and page tools for inline visuals. Page tools write only on request. For images to use elsewhere, save a \`.png\` and give its path. For forms with several fields, use \`a2ui_render\`.
+- Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass the HTML file's absolute \`path\` (inline HTML only when there is no file) to \`html_preview\`, then \`html_render\`, again on every revision. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`. A form with several fields the user fills in: \`a2ui_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
   ...(questionTool === undefined ? [] : [questionInstructions(questionTool)]),
 ];
@@ -59,7 +58,7 @@ const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot",
 
 const deviceToolInstructions = (loadTools: string) => `## T3 Code devices
 
-Use the Device panel for local and remote iOS simulators and Android emulators.${loadTools}
+When a task needs an iOS Simulator or Android Emulator, on this machine or on an SSH device host such as a remote Mac, use the device tools so the user can watch it in the Device panel.${loadTools}
 1. Call \`device_list\` unless you have the device's \`hostId\` and \`deviceId\`.
 2. Call \`device_open\` with both. It returns an \`agent-device\` command bound to that device; if you lose it, call \`device_open\` again. Run that command for every app launch or relaunch, deep link, tap, text entry, alert, setting, screenshot and recording; its snapshots, screenshots and input need \`open <app>\` first, and \`help <command>\` lists the options.
 3. Call \`device_screenshot\` to look at the screen. Treat a 0×0 or unreadable image as failed. Retry once at most. Run CLI capture alone or chain checks with \`&&\`. If it still fails, report the bad capture and say the screen remains unverified.
