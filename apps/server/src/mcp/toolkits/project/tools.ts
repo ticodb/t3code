@@ -139,7 +139,7 @@ const ProjectCloneTool = Tool.make("t3_project_clone", {
 const ThreadLaunchTool = Tool.make("t3_thread_launch", {
   ...shared,
   description:
-    "Create a top-level thread in its workspace before starting. Task in `message`. Named model: `modelSelection: {instanceId, model}`, with the catalog's `providerInstanceId` as `instanceId`. Omit `projectId`, model and modes to inherit yours (outside a thread, pass `projectId` or `scratch`); modes cannot exceed yours. On error or lost reply, reuse `clientRequestId`. Follow it with `t3_thread_read` or `t3_thread_wait`. Mention it with its `link`.",
+    "Create a top-level thread in its workspace before starting. Task in `message`. Named model: the catalog's `providerInstanceId` is `modelSelection.instanceId`. Omit `projectId`, model and modes to inherit yours (outside a thread, pass `projectId` or `scratch`); modes cannot exceed yours. On error or lost reply, reuse `clientRequestId`. Follow it with `t3_thread_read` or `t3_thread_wait`. Mention it with its `link`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),
@@ -152,7 +152,12 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     title: TrimmedNonEmptyString,
     generateTitle: Schema.optional(Schema.Boolean),
     // An older peer must reject a role selection before it can launch with its default model.
-    modelSelection: Schema.optional(Schema.Union([ModelSelection, OrchestratorMcpRoleTarget])),
+    modelSelection: Schema.optional(
+      Schema.Union([ModelSelection, OrchestratorMcpRoleTarget]).annotate({
+        description:
+          "Named model: `{instanceId, model}`. `{role}` only for a role `orchestrator_capabilities` lists.",
+      }),
+    ),
     runtimeMode: Schema.optional(RuntimeMode),
     interactionMode: Schema.optional(ProviderInteractionMode),
     workspaceStrategy: Schema.optional(
