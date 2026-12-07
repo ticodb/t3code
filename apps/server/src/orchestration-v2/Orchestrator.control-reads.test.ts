@@ -1254,9 +1254,11 @@ it.effect("keeps the store's read failure as the cause when a command projection
       VALUES ('request:unreadable', ${unreadableRequest}, 'node:unreadable', 'user-input', 'pending', ${now}, '{}')`;
     for (const command of [
       {
-        type: "queue.resume",
-        commandId: CommandId.make("resume-unreadable"),
+        type: "queued-run.reorder",
+        commandId: CommandId.make("reorder-unreadable"),
         threadId: unreadableMessage,
+        runId: RunId.make("run:unreadable"),
+        beforeRunId: null,
       },
       {
         type: "thread.user-input.dismiss",
