@@ -482,7 +482,7 @@ function writableSessionGeneration(
 
 export function shouldHandleTerminalExit(
   current: TerminalSessionState["status"],
-  synchronized: TerminalSessionState["status"],
+  synchronized: TerminalSessionState["status"] | null,
   alreadyHandled: boolean,
   version: number,
 ): boolean {
@@ -688,7 +688,8 @@ function TerminalSessionViewport({
     }
   });
   const outputCursorRef = useRef<TerminalOutputCursor>(INITIAL_TERMINAL_OUTPUT_CURSOR);
-  const synchronizedStatusRef = useRef<TerminalSessionState["status"]>("closed");
+  // Null until a surface sees its first session, so one already closed while loading still closes.
+  const synchronizedStatusRef = useRef<TerminalSessionState["status"] | null>(null);
   const synchronizeTerminalStatus = useEffectEvent(
     (terminal: GhosttyTerminalSurface, status: TerminalSessionState["status"], version: number) => {
       const synchronized = synchronizedStatusRef.current;
@@ -824,7 +825,7 @@ function TerminalSessionViewport({
       }
       outputCursorRef.current = initialOutput.cursor;
       if (latestSession.error !== null) writeSystemMessage(terminal, latestSession.error);
-      synchronizedStatusRef.current = "closed";
+      synchronizedStatusRef.current = null;
       synchronizeTerminalStatus(terminal, latestSession.status, latestSession.version);
       // Read and subscribe in one synchronous step so no output lands between them.
       let previousSession = latestSession;
@@ -1043,7 +1044,7 @@ function TerminalSessionViewport({
         };
         return writeInput(
           data,
-          async (chunk, framing) => {
+          async (chunk, framing, cancelled) => {
             if (terminalRef.current !== terminal) return "not-dispatched";
             const currentSession = appAtomRegistry.get(terminalSessionAtom);
             if (
@@ -1062,7 +1063,11 @@ function TerminalSessionViewport({
             if (result._tag === "Success") return true;
             const error = squashAtomCommandFailure(result);
             if (isTerminalProcessChanged(error)) return "not-dispatched";
-            if (terminalRef.current === terminal && !isAtomCommandInterrupted(result)) {
+            if (
+              terminalRef.current === terminal &&
+              !isAtomCommandInterrupted(result) &&
+              !cancelled?.()
+            ) {
               report(thrownErrorMessage(error, m) ?? fallbackError);
             }
             return false;
@@ -1122,7 +1127,7 @@ function TerminalSessionViewport({
 
       function handleBeforeKey(event: KeyboardEvent): boolean {
         const currentKeybindings = readKeybindings();
-        const options = { context: { terminalFocus: true, terminalOpen: true } };
+        const options = { context: { ...readThreadShortcutContext(), terminalFocus: true } };
         if (preventTerminalCloseShortcut(event, currentKeybindings)) {
           return false;
         }
@@ -1134,9 +1139,7 @@ function TerminalSessionViewport({
           isTerminalCycleShortcut(event, currentKeybindings, options) ||
           isDiffToggleShortcut(event, currentKeybindings, options) ||
           // Match Sidebar's context, or a key it will reject skips the shell.
-          isThreadNavigationShortcut(event, currentKeybindings, {
-            context: { ...readThreadShortcutContext(), terminalFocus: true },
-          })
+          isThreadNavigationShortcut(event, currentKeybindings, options)
         ) {
           return false;
         }

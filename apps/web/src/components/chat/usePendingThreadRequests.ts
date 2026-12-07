@@ -54,7 +54,9 @@ import {
   threadContextsReferencedByAnswer,
 } from "../../pendingUserInput";
 import {
+  moveDraftAttachments,
   questionAttachmentDraftId,
+  setQuestionAttachmentsAside,
   usePendingUserInputAnswers,
   usePendingUserInputNavigation,
   useQuestionAttachmentPreparation,
@@ -332,7 +334,13 @@ export function usePendingThreadRequests(input: {
   const userInputBatchesInFlight = useRef(new Set<string>());
   // In the order the text went into the thread draft, which is how a copy is found again.
   const displacedAnswers = useRef<
-    Array<{ readonly draft: string; readonly key: string; readonly text: string }>
+    Array<{
+      readonly draft: string;
+      readonly key: string;
+      readonly text: string;
+      readonly attachmentIds: ReadonlyArray<string>;
+      readonly questionTarget: ReturnType<typeof questionAttachmentDraftId> | null;
+    }>
   >([]);
   // This hook outlives a thread switch, and each thread has its own draft.
   const displacedDraftKey =
@@ -578,21 +586,34 @@ export function usePendingThreadRequests(input: {
     const { activePendingUserInput, activePendingRequestKey } = readActive();
     const question = activePendingUserInput?.questions.find((entry) => entry.id === questionId);
     if (!activePendingUserInput || !question) return;
-    // The option replaces the custom answer. Anything typed there is the
-    // user's text, so it goes back to the thread draft instead of vanishing.
-    const displacedAnswer = seedUserInputDraftAnswers(
-      [question],
-      usePendingUserInputAnswers.getState()[activePendingRequestKey] ?? {},
-    )[questionId]?.customAnswer;
+    // The option replaces the custom answer. Anything typed there is the user's text, so it
+    // goes back to the thread draft instead of vanishing, with what was attached to it.
+    const displacedAnswer = readDraft().activePendingDraftAnswers[questionId]?.customAnswer;
     const currentPrompt =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "";
     const nextPrompt = carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
     if (nextPrompt !== currentPrompt) {
+      const questionTarget = activeThreadId
+        ? questionAttachmentDraftId(
+            environmentId,
+            activeThreadId,
+            activePendingUserInput.requestId,
+            questionId,
+          )
+        : null;
       setComposerDraftPrompt(composerDraftTarget, nextPrompt);
       displacedAnswers.current.push({
         draft: displacedDraftKey,
         key: `${activePendingRequestKey}:${questionId}`,
         text: displacedAnswer ?? "",
+        questionTarget,
+        attachmentIds:
+          activeThreadId && questionTarget
+            ? setQuestionAttachmentsAside(questionTarget, composerDraftTarget, {
+                environmentId,
+                threadId: activeThreadId,
+              })
+            : [],
       });
       toastManager.add({
         type: "info",
@@ -600,14 +621,8 @@ export function usePendingThreadRequests(input: {
         description: m(msg("It will be back in the composer once the question is answered.")),
         data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
       });
-      if (activeThreadId) {
+      if (questionTarget) {
         const store = useComposerDraftStore.getState();
-        const questionTarget = questionAttachmentDraftId(
-          environmentId,
-          activeThreadId,
-          activePendingUserInput.requestId,
-          questionId,
-        );
         store.addThreadContexts(
           composerDraftTarget,
           threadContextsReferencedByAnswer(
@@ -663,6 +678,13 @@ export function usePendingThreadRequests(input: {
       later,
     );
     if (nextPrompt !== currentPrompt) setComposerDraftPrompt(composerDraftTarget, nextPrompt);
+    if (displaced.questionTarget && displaced.attachmentIds.length > 0) {
+      moveDraftAttachments(
+        composerDraftTarget,
+        displaced.questionTarget,
+        new Set(displaced.attachmentIds),
+      );
+    }
   });
   const onChangeActivePendingUserInputCustomAnswer = makePendingCustomAnswerSetter({
     readActive,

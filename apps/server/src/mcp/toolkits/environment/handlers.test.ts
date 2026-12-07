@@ -4,13 +4,13 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   type Project,
+  type OrchestrationV2ThreadShell,
   ProjectId,
   ProviderInstanceId,
   SecretRef,
   type ServerSettingsPatch,
   type StorageCleanupReport,
   ThreadId,
-  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -24,6 +24,7 @@ import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as Projects from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
@@ -48,6 +49,13 @@ const layerEnvironment = (overrides: {
 }) =>
   Layer.mergeAll(
     ThreadCommandExecutor.layer,
+    Layer.mock(McpSignIn.McpSignIn)({
+      // Saves as settings would; sign-in cleanup is McpSignIn's own concern, tested there.
+      saveServer: ({ name, config }) =>
+        overrides.updateSettings === undefined
+          ? Effect.die("updateSettings not mocked")
+          : overrides.updateSettings({ mcpServers: { [name]: config } }),
+    }),
     Layer.succeed(McpInvocationContext.McpInvocationContext, {
       environmentId,
       requestNamespace: "provider:preferences",

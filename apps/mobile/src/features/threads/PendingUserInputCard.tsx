@@ -48,6 +48,7 @@ import {
   type PendingUserInputResponsePlan,
   type PendingUserInputStep,
 } from "@t3tools/client-runtime/state/pending-user-input";
+
 export interface PendingUserInputCardModel {
   readonly steps: ReadonlyArray<PendingUserInputStep>;
   readonly draftsByCard: PendingUserInputDraftsByCard;

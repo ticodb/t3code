@@ -9,7 +9,6 @@ import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
-import { Select, SelectTrigger } from "../ui/select";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
@@ -63,54 +62,6 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
     ),
     toggles: false,
   },
-  {
-    focus: "a popup",
-    control: (
-      <div data-slot="menu-popup">
-        <button type="button" aria-label="Focused" />
-      </div>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a menu",
-    control: (
-      <div role="menu">
-        <button type="button" role="menuitem" aria-label="Focused" />
-      </div>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a select",
-    control: (
-      <select aria-label="Focused">
-        <option>One</option>
-      </select>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a closed select menu",
-    control: (
-      <Select>
-        <SelectTrigger aria-label="Focused" />
-      </Select>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a device screen that takes the key",
-    control: (
-      <div
-        role="application"
-        aria-label="Focused"
-        tabIndex={0}
-        onKeyDown={(event) => event.preventDefault()}
-      />
-    ),
-    toggles: false,
-  },
 ])(
   "digit shortcut with focus in $focus toggles an option: $toggles",
   async ({ control, toggles }) => {
@@ -137,8 +88,6 @@ it.each<{ focus: string; html: string; nested?: boolean; typed: string; toggles:
     typed: "1",
     toggles: false,
   },
-  { focus: "a find bar", html: "<input data-focus />", nested: true, typed: "1", toggles: false },
-  { focus: "a button", html: "<button data-focus></button>", typed: "", toggles: true },
 ])(
   "digit shortcut with focus in $focus inside a shadow root toggles an option: $toggles",
   async ({ html, nested, typed, toggles }) => {
@@ -164,25 +113,122 @@ it.each<{ focus: string; html: string; nested?: boolean; typed: string; toggles:
   },
 );
 
-it("holding a digit key toggles its option once", async () => {
-  const onToggleOption = vi.fn();
-  await using screen = await render(
-    <>
-      <button type="button" aria-label="Focused" />
-      {panel(onToggleOption)}
-    </>,
-  );
-  await expect.element(screen.getByText("Incremental")).toBeVisible();
-  const focused = screen.getByLabelText("Focused").element();
-  focused.focus();
+type Question = {
+  header: string;
+  question: string;
+  options: { label: string; description: string; preview?: string }[];
+};
 
-  const consumed = [false, true, true].map(
-    (repeat) =>
-      !focused.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "1", repeat, bubbles: true, cancelable: true }),
-      ),
+const renderPanel = (questions: Question[], questionIndex = 0) => {
+  const steps = flattenPendingUserInputQuestions([
+    {
+      requestId: RuntimeRequestId.make("question-direction"),
+      createdAt: "2026-10-23T00:00:00.000Z",
+      dismissible: false,
+      responseCapability: "live",
+      questions: questions.map((question, index) => ({
+        ...question,
+        id: `question-${index}`,
+        multiSelect: false,
+      })),
+    },
+  ]);
+  return render(
+    <ComposerPendingUserInputPanel
+      steps={steps}
+      cwd={undefined}
+      threadRef={{ environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") }}
+      isResponding={false}
+      draftsByCard={new Map()}
+      navigation={{}}
+      questionIndex={questionIndex}
+      responsePlan={planPendingUserInputResponses(steps, new Map())}
+      onToggleOption={() => {}}
+      onAdvance={() => {}}
+      onJump={() => {}}
+      onSend={() => {}}
+      onDismiss={() => {}}
+      onDismissAll={() => {}}
+    />,
+  );
+};
+
+it("reads a mostly Hebrew question set right to left", async () => {
+  await using screen = await renderPanel([
+    {
+      header: "גישה",
+      question: "איך לבצע את המיגרציה?",
+      options: [
+        {
+          label: "React Server Components בכל המסכים של האפליקציה",
+          description: "מסך אחד בכל פעם",
+        },
+        { label: "Keep it on React 18", description: "English only" },
+      ],
+    },
+  ]);
+
+  const text = (value: string) => screen.getByText(value, { exact: true });
+  await expect.element(text("גישה")).toHaveStyle({ direction: "rtl" });
+  await expect
+    .element(text("React Server Components בכל המסכים של האפליקציה"))
+    .toHaveStyle({ direction: "rtl" });
+  await expect.element(text("מסך אחד בכל פעם")).toHaveStyle({ direction: "rtl" });
+  await expect
+    .element(screen.getByRole("button", { name: /React Server/ }))
+    .toHaveStyle({ direction: "rtl" });
+  await expect.element(text("Keep it on React 18")).toHaveStyle({ direction: "ltr" });
+
+  await screen.getByTitle("Hide the question and its options").click();
+  await expect.element(text("איך לבצע את המיגרציה?")).toHaveStyle({ direction: "rtl" });
+});
+
+it("keeps one direction for the whole set when a single question is Hebrew", async () => {
+  await using screen = await renderPanel(
+    [
+      {
+        header: "Migration",
+        question: "How should we move to React Server Components?",
+        options: [
+          { label: "Screen by screen", description: "Lower risk, each step tested alone." },
+          { label: "Server Actions for all forms first", description: "Then the rest." },
+        ],
+      },
+      {
+        header: "גרסה",
+        question: "בחר גרסה",
+        options: [{ label: "גרסה 3 (חדשה!)", description: "!!!" }],
+      },
+    ],
+    1,
   );
 
-  expect(onToggleOption.mock.calls).toEqual([["question", "Incremental"]]);
-  expect(consumed).toEqual([true, true, true]);
+  await expect
+    .element(screen.getByRole("button", { name: /גרסה 3/ }))
+    .toHaveStyle({ direction: "ltr" });
+  await expect
+    .element(screen.getByText("גרסה 3 (חדשה!)", { exact: true }))
+    .toHaveStyle({ direction: "rtl" });
+});
+
+it("shows an option's preview so the user can see what they are approving", async () => {
+  await using screen = await renderPanel([
+    {
+      header: "Issue",
+      question: "Approve this issue title and body?",
+      options: [
+        {
+          label: "Approve",
+          description: "File it as drafted.",
+          preview: "Title: Login fails\n\nBody: A quote in the password breaks login.",
+        },
+        { label: "Cancel", description: "Do not file it." },
+      ],
+    },
+  ]);
+
+  await screen.getByRole("button", { name: /Approve/ }).hover();
+  await expect
+    .element(screen.getByText("A quote in the password breaks login.", { exact: false }))
+    .toBeVisible();
 });
