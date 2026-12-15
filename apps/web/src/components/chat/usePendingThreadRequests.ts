@@ -54,6 +54,8 @@ import {
   threadContextsReferencedByAnswer,
 } from "../../pendingUserInput";
 import {
+  changeQuestionAttachmentPreparation,
+  hasActiveVoiceInputForQuestionRequest,
   moveDraftAttachments,
   questionAttachmentDraftId,
   setQuestionAttachmentsAside,
@@ -73,6 +75,7 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
+import { returnPreparingComposerImagesFromThread } from "./preparingComposerImages";
 
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
 const EMPTY_NAVIGATION: PendingUserInputNavigation = {};
@@ -453,6 +456,15 @@ export function usePendingThreadRequests(input: {
       return;
     const pendingInput = pendingUserInputs.find((input) => input.requestId === requestId);
     if (!pendingInput || pendingInput.responseCapability === "not_resumable") return;
+    if (
+      hasActiveVoiceInputForQuestionRequest(
+        environmentId,
+        activeThreadId,
+        requestId,
+        pendingInput.questions,
+      )
+    )
+      return;
     const answerDraftKey = userInputDraftKey(environmentId, activeThreadId, requestId);
     const answerDraftBeforePreparation = usePendingUserInputAnswers.getState()[answerDraftKey];
     const attachmentsByQuestionId = new Map<string, UserInputAttachments[string]>();
@@ -585,42 +597,55 @@ export function usePendingThreadRequests(input: {
   const onSelectActivePendingUserInputOption = (questionId: string, optionValue: string) => {
     const { activePendingUserInput, activePendingRequestKey } = readActive();
     const question = activePendingUserInput?.questions.find((entry) => entry.id === questionId);
-    if (!activePendingUserInput || !question) return;
+    if (!activePendingUserInput || !question) return false;
     // The option replaces the custom answer. Anything typed there is the user's text, so it
     // goes back to the thread draft instead of vanishing, with what was attached to it.
     const displacedAnswer = readDraft().activePendingDraftAnswers[questionId]?.customAnswer;
     const currentPrompt =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "";
     const nextPrompt = carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
-    if (nextPrompt !== currentPrompt) {
-      const questionTarget = activeThreadId
-        ? questionAttachmentDraftId(
+    const questionTarget = activeThreadId
+      ? questionAttachmentDraftId(
+          environmentId,
+          activeThreadId,
+          activePendingUserInput.requestId,
+          questionId,
+        )
+      : null;
+    // The answer can be attachments alone, so they leave the question with or without text.
+    // Without room for them the option is not taken: they would be sent with it.
+    const attachmentIds =
+      activeThreadId && questionTarget
+        ? setQuestionAttachmentsAside(questionTarget, composerDraftTarget, {
             environmentId,
-            activeThreadId,
-            activePendingUserInput.requestId,
-            questionId,
-          )
-        : null;
-      setComposerDraftPrompt(composerDraftTarget, nextPrompt);
+            threadId: activeThreadId,
+          })
+        : [];
+    if (attachmentIds === null) {
+      toastManager.add({
+        type: "error",
+        title: m(msg("The attachment limit has been reached.")),
+        data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
+      });
+      return false;
+    }
+    if (nextPrompt !== currentPrompt || attachmentIds.length > 0) {
+      if (nextPrompt !== currentPrompt) setComposerDraftPrompt(composerDraftTarget, nextPrompt);
       displacedAnswers.current.push({
         draft: displacedDraftKey,
         key: `${activePendingRequestKey}:${questionId}`,
         text: displacedAnswer ?? "",
         questionTarget,
-        attachmentIds:
-          activeThreadId && questionTarget
-            ? setQuestionAttachmentsAside(questionTarget, composerDraftTarget, {
-                environmentId,
-                threadId: activeThreadId,
-              })
-            : [],
+        attachmentIds,
       });
-      toastManager.add({
-        type: "info",
-        title: m(msg("Your typed text was set aside")),
-        description: m(msg("It will be back in the composer once the question is answered.")),
-        data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
-      });
+      if (nextPrompt !== currentPrompt) {
+        toastManager.add({
+          type: "info",
+          title: m(msg("Your typed text was set aside")),
+          description: m(msg("It will be back in the composer once the question is answered.")),
+          data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
+        });
+      }
       if (questionTarget) {
         const store = useComposerDraftStore.getState();
         store.addThreadContexts(
@@ -646,6 +671,7 @@ export function usePendingThreadRequests(input: {
     }));
     promptRef.current = "";
     composerRef.current?.resetCursorState({ cursor: 0 });
+    return true;
   };
   const onSelectActivePendingUserInputOptionStable = useStableCallback(
     onSelectActivePendingUserInputOption,
@@ -678,12 +704,18 @@ export function usePendingThreadRequests(input: {
       later,
     );
     if (nextPrompt !== currentPrompt) setComposerDraftPrompt(composerDraftTarget, nextPrompt);
-    if (displaced.questionTarget && displaced.attachmentIds.length > 0) {
-      moveDraftAttachments(
-        composerDraftTarget,
-        displaced.questionTarget,
-        new Set(displaced.attachmentIds),
-      );
+    if (activeThreadId && displaced.questionTarget && displaced.attachmentIds.length > 0) {
+      const questionTarget = displaced.questionTarget;
+      const ids = new Set(displaced.attachmentIds);
+      const moved = moveDraftAttachments(composerDraftTarget, questionTarget, ids);
+      for (const id of moved) ids.delete(id);
+      // Images set aside while preparing finish, or are still preparing, in the thread draft.
+      if (ids.size > 0) {
+        const thread = { environmentId, threadId: activeThreadId };
+        for (const id of moveDraftAttachments(thread, questionTarget, ids)) ids.delete(id);
+        const preparing = returnPreparingComposerImagesFromThread(thread, questionTarget, ids);
+        changeQuestionAttachmentPreparation(questionTarget, preparing.length);
+      }
     }
   });
   const onChangeActivePendingUserInputCustomAnswer = makePendingCustomAnswerSetter({

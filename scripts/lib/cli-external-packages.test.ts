@@ -40,6 +40,7 @@ describe("shouldBundleCliDependency", () => {
       "transcribe-cpp",
       "@transcribe-cpp/win32-x64-cpu-vulkan",
       "koffi",
+      "onnxruntime-node",
       "@clerk/electron-passkeys",
       "node-addon-api",
     ]) {
@@ -101,6 +102,11 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
   }).pipe(Effect.cached, Effect.runSync);
 
   const isRuntimeExternal = isRuntimeExternalCliDependency;
+  // Only onnxruntime-node's postinstall requires these; its runtime needs onnxruntime-common.
+  const installScriptOnly = new Set([
+    "onnxruntime-node -> adm-zip",
+    "onnxruntime-node -> global-agent",
+  ]);
 
   it.effect("keeps every runtime dependency of an external package external too", () =>
     Effect.gen(function* () {
@@ -122,6 +128,7 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
           ...manifest.peerDependencies,
         };
         for (const dependency of Object.keys(declared)) {
+          if (installScriptOnly.has(`${name} -> ${dependency}`)) continue;
           if (!isRuntimeExternal(dependency)) {
             violations.push(`${name} -> ${dependency}`);
           }
@@ -180,60 +187,36 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
 });
 
 describe("findInlinedExternalPackages", () => {
-  const region = (path: string) => `//#region ${path}
-var x = 1;
-//#endregion
-`;
-
   it("flags an external package that was inlined", () => {
-    const source =
-      region("../../node_modules/.pnpm/node-addon-api@7.1.1/node_modules/node-addon-api/index.js") +
-      region(
-        "../../node_modules/.pnpm/node-gyp-build-optional-packages@5.2.2/node_modules/node-gyp-build-optional-packages/index.js",
-      );
-    const result = findInlinedExternalPackages(source);
+    const result = findInlinedExternalPackages([
+      "\0rolldown/runtime.js",
+      "../../node_modules/.pnpm/node-addon-api@7.1.1/node_modules/node-addon-api/index.js",
+      "../../node_modules/.pnpm/node-gyp-build-optional-packages@5.2.2/node_modules/node-gyp-build-optional-packages/index.js",
+      "../src/server/main.ts",
+    ]);
 
     assert.deepStrictEqual(result.inlined, ["node-addon-api", "node-gyp-build-optional-packages"]);
-    assert.strictEqual(result.regionCount, 2);
+    assert.strictEqual(result.moduleCount, 4);
   });
 
   it("accepts zod 3, which packages built on it bundle, but not the external zod 4", () => {
-    const source =
-      region("../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js") +
-      region("../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/schemas.js");
-    assert.deepStrictEqual(findInlinedExternalPackages(source).inlined, ["zod"]);
-    assert.deepStrictEqual(
-      findInlinedExternalPackages(
-        region("../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js"),
-      ).inlined,
-      [],
-    );
+    const bundledZod3 = "../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js";
+    const bundledZod4 = "../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/schemas.js";
+    assert.deepStrictEqual(findInlinedExternalPackages([bundledZod3, bundledZod4]).inlined, [
+      "zod",
+    ]);
+    assert.deepStrictEqual(findInlinedExternalPackages([bundledZod3]).inlined, []);
   });
 
-  it("reports the packages that were inlined, not just the violations", () => {
-    const source =
-      region("../../node_modules/.pnpm/effect@4.0.0/node_modules/effect/dist/index.js") +
-      region("../../node_modules/.pnpm/yaml@2.4.0/node_modules/yaml/dist/index.js") +
-      region("../../src/server/main.ts");
-    const result = findInlinedExternalPackages(source);
+  it("reports the packages that were inlined, including those allowed in the bundle", () => {
+    const result = findInlinedExternalPackages([
+      "../../node_modules/.pnpm/effect@4.0.0/node_modules/effect/dist/index.js",
+      "../../node_modules/.pnpm/yaml@2.4.0/node_modules/yaml/dist/index.js",
+      "../../src/server/main.ts",
+    ]);
 
     assert.deepStrictEqual(result.inlinedPackages, ["effect", "yaml"]);
     assert.deepStrictEqual(result.inlined, []);
-  });
-
-  it("reads the plain `// <path>` markers newer Rolldown emits", () => {
-    const source = [
-      "// \0rolldown/runtime.js",
-      "var x = 1;",
-      "// ../../node_modules/.pnpm/node-addon-api@7.1.1/node_modules/node-addon-api/index.js",
-      "var y = 2; // trailing comment",
-      "// ../../src/server/main.ts",
-      "",
-    ].join("\n");
-    const result = findInlinedExternalPackages(source);
-
-    assert.strictEqual(result.regionCount, 3);
-    assert.deepStrictEqual(result.inlined, ["node-addon-api"]);
   });
 });
 

@@ -140,7 +140,7 @@ function setup(
         collapsed={false}
         onToggleCollapsed={() => {}}
         onStopThread={stepper?.onStopThread}
-        onSelectOption={() => {}}
+        onSelectOption={() => true}
         onChangeCustomAnswer={() => {}}
         onSubmit={async () => {}}
         onDismiss={async () => {}}

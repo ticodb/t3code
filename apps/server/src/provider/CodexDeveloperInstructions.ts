@@ -50,6 +50,7 @@ export function buildCodexAdditionalContext(
   return {
     ...Object.fromEntries(
       t3CodeOrchestrationSections({
+        themeRouting: true,
         nativeSubagents: availability.nativeSubagents,
         questionTool: availability.askUser === true ? "ask_user" : undefined,
       }).map((section, index) => [

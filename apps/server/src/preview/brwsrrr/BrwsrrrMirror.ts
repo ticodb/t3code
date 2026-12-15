@@ -151,7 +151,17 @@ export const make = Effect.fn("BrwsrrrMirror.make")(function* (options: {
         }),
     );
     yield* scheduleWatch(tab);
-    return { output, input: () => Effect.void } satisfies ServerBrowserViewer;
+    return {
+      output,
+      input: () => Effect.void,
+      setPaused: (paused) =>
+        Effect.sync(() => {
+          if (paused || tabs.get(tab.handle) !== tab) return;
+          const picture = tab.lastFrame ?? stoppedPictures.get(tab.handle);
+          if (picture) Queue.offerUnsafe(output, picture);
+        }),
+      setFrameCap: () => Effect.void,
+    } satisfies ServerBrowserViewer;
   });
 
   // The socket callback drops frames before decoding when nobody is watching.
