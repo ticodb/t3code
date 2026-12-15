@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Stands in for an Electron debugger.
 import { describe, expect, it, vi } from "@effect/vitest";
 import { DesktopBrowserEvent, PREVIEW_PROTECT_LOGIN_CDP_METHOD } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";

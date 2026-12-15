@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- imported thread IDs need a filesystem-safe deterministic name.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Imported thread IDs need a filesystem-safe deterministic name.
 import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
 import {

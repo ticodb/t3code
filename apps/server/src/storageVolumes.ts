@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the host mount table and statfs have no Effect platform API.
+// oxlint-disable effecttsgo/node-builtin-import -- The host mount table and statfs have no Effect platform API.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeUtil from "node:util";
@@ -19,17 +19,53 @@ const linuxStoragePath = /^\/(?:home(?:\/|$)|media\/|run\/media\/|mnt\/)/;
 const linuxSystemPath = /^\/(?:boot[^/]*|snap|proc|sys|var\/lib)(?:\/|$)|^\/run(?:$|\/(?!media\/))/;
 const linuxVirtualType = /^(?:autofs|overlay|squashfs|tmpfs)$/;
 
-async function macSystemDisks() {
-  const { stdout } = await exec("/usr/sbin/diskutil", ["apfs", "list"], {
-    timeout: 1500,
-    env: { ...process.env, LC_ALL: "C" },
-  }).catch(() => ({ stdout: "" }));
+export function parseMacSystemDisks(stdout: string) {
   return new Set(
     Array.from(
       stdout.matchAll(/APFS Volume Disk \(Role\):\s+(disk\S+) \((?!No specific role\))[^)]+\)/g),
       ([, disk]) => "/dev/" + disk,
     ),
   );
+}
+
+export function parseMacMountTable(stdout: string) {
+  return stdout.split("\n").flatMap((line) => {
+    const match = /^(.+?) on (.+) \(([^,)]+)(?:, ([^)]+))?\)$/.exec(line);
+    if (!match) return [];
+    const [, source = "", raw = "", type = "", options = ""] = match;
+    const folder = decodeMountPath(raw);
+    const network = networkType.test(type);
+    if (folder !== "/") {
+      if (options.split(", ").includes("nobrowse")) return [];
+      if (!network && !folder.startsWith("/Volumes/")) return [];
+      if (folder.toLowerCase() === "/volumes/recovery") return [];
+    }
+    return [{ source, folder, type, network }];
+  });
+}
+
+export function parseLinuxMountTable(table: string) {
+  return table.split("\n").flatMap((line) => {
+    const [left, right] = line.split(" - ");
+    const [, , device, , directory] = left?.split(" ") ?? [];
+    const [type] = right?.split(" ") ?? [];
+    if (!device || !directory || !type) return [];
+    const folder = decodeMountPath(directory);
+    const network = networkType.test(type);
+    if (folder !== "/") {
+      if (linuxSystemPath.test(folder) || linuxVirtualType.test(type)) return [];
+      if (!network && !linuxStoragePath.test(folder)) return [];
+    }
+    return [{ device, folder, network }];
+  });
+}
+
+async function macSystemDisks() {
+  const { stdout } = await exec("/usr/sbin/diskutil", ["apfs", "list"], {
+    timeout: 1500,
+    env: { ...process.env, LC_ALL: "C" },
+  }).catch(() => ({ stdout: "" }));
+  return parseMacSystemDisks(stdout);
 }
 
 const linuxRemovable = async (device: string) => {
@@ -76,19 +112,7 @@ async function readMounts(platform: NodeJS.Platform, path: Path.Path): Promise<M
   }
   if (platform === "darwin") {
     const { stdout } = await exec("/sbin/mount", [], { timeout: 2500 });
-    const mounts = stdout.split("\n").flatMap((line) => {
-      const match = /^(.+?) on (.+) \(([^,)]+)(?:, ([^)]+))?\)$/.exec(line);
-      if (!match) return [];
-      const [, source = "", raw = "", type = "", options = ""] = match;
-      const folder = decodeMountPath(raw);
-      const network = networkType.test(type);
-      if (folder !== "/") {
-        if (options.split(", ").includes("nobrowse")) return [];
-        if (!network && !folder.startsWith("/Volumes/")) return [];
-        if (folder.toLowerCase() === "/volumes/recovery") return [];
-      }
-      return [{ source, folder, type, network }];
-    });
+    const mounts = parseMacMountTable(stdout);
     const systemDisks = mounts.some(({ folder, type }) => folder !== "/" && type === "apfs")
       ? await macSystemDisks()
       : new Set<string>();
@@ -118,25 +142,16 @@ async function readMounts(platform: NodeJS.Platform, path: Path.Path): Promise<M
   if (platform !== "linux") return [];
   const table = await NodeFSP.readFile("/proc/self/mountinfo", "utf8");
   return Promise.all(
-    table.split("\n").flatMap((line) => {
-      const [left, right] = line.split(" - ");
-      const [, , device, , directory] = left?.split(" ") ?? [];
-      const [type] = right?.split(" ") ?? [];
-      if (!device || !directory || !type) return [];
-      const folder = decodeMountPath(directory);
-      const network = networkType.test(type);
-      if (folder === "/") return [Promise.resolve(internalDisk)];
-      if (linuxSystemPath.test(folder) || linuxVirtualType.test(type)) return [];
-      if (!network && !linuxStoragePath.test(folder)) return [];
-      return [
-        (async () => ({
-          path: folder,
-          name: path.basename(folder),
-          network,
-          removable: !network && (await linuxRemovable(device)),
-        }))(),
-      ];
-    }),
+    parseLinuxMountTable(table).map(async ({ device, folder, network }) =>
+      folder === "/"
+        ? internalDisk
+        : {
+            path: folder,
+            name: path.basename(folder),
+            network,
+            removable: !network && (await linuxRemovable(device)),
+          },
+    ),
   );
 }
 

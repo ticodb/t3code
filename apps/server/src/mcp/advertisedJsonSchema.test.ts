@@ -105,7 +105,7 @@ it("advertises target.options and modelSelection.options as an object map, not a
   const launch = advertisedOptions(ProjectToolkit.tools.t3_thread_launch, ["modelSelection"]);
   expect(launch).toMatchObject({
     anyOf: [
-      { properties: { options: { type: "object" } }, required: ["model"] },
+      { properties: { options: { type: "object" } }, required: ["instanceId", "model"] },
       { properties: { options: optionObjectMap }, required: ["role"] },
     ],
   });
@@ -119,11 +119,19 @@ it("advertises instanceId as a required string wherever an agent picks a model",
     [ProjectToolkit.tools.t3_project_update, "defaultModelSelection"],
   ] as const) {
     const selection = advertisedOptions(tool, [key]);
-    expect(selection, tool.name).toMatchObject({
+    const explicitModel = {
       properties: { instanceId: { type: "string" }, model: { type: "string" } },
       required: ["instanceId", "model"],
-    });
-    expect(selection, tool.name).not.toHaveProperty("properties.provider");
+    };
+    if (tool === ProjectToolkit.tools.t3_thread_launch) {
+      expect(selection, tool.name).toMatchObject({
+        anyOf: [explicitModel, { properties: { role: { type: "string" } }, required: ["role"] }],
+      });
+      expect(selection, tool.name).not.toHaveProperty("anyOf.0.properties.provider");
+    } else {
+      expect(selection, tool.name).toMatchObject(explicitModel);
+      expect(selection, tool.name).not.toHaveProperty("properties.provider");
+    }
 
     const fields: Record<string, Schema.Codec<unknown, unknown>> = tool.parametersSchema.fields;
     const decode = Schema.decodeUnknownSync(Schema.toCodecJson(fields[key]!));

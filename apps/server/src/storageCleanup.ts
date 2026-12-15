@@ -6,7 +6,6 @@ import {
   resolveStorageLocation,
   isFilesystemRoot,
 } from "./storageLocationPath.ts";
-// @effect-diagnostics nodeBuiltinImport:off
 // oxlint-disable effecttsgo/node-builtin-import -- readdir withFileTypes returns Dirents, which Effect's readDirectory does not
 import * as NodeFSP from "node:fs/promises";
 import {

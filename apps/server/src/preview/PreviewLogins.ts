@@ -120,6 +120,7 @@ const make = Effect.gen(function* () {
       () => Effect.succeed("[]"),
     ),
     Effect.flatMap(decodeLogins),
+    Effect.tapError((cause) => Effect.logDebug("Could not load saved login metadata", cause._tag)),
     Effect.mapError(() => new PreviewLoginError({ reason: "metadata" })),
   );
   const persist = Effect.fn("PreviewLogins.persist")(
@@ -129,7 +130,13 @@ const make = Effect.gen(function* () {
         Effect.provideContext(storeContext),
       );
     },
-    Effect.mapError(() => new PreviewLoginError({ reason: "metadata" })),
+    (effect) =>
+      effect.pipe(
+        Effect.tapError((cause) =>
+          Effect.logDebug("Could not persist saved login metadata", cause._tag),
+        ),
+        Effect.mapError(() => new PreviewLoginError({ reason: "metadata" })),
+      ),
   );
 
   const normalizeOrigin = (address: string) => {
@@ -153,9 +160,7 @@ const make = Effect.gen(function* () {
     input: PreviewLoginAddInput,
     entries: ReadonlyArray<SavedLogin>,
   ) {
-    const id = yield* random
-      .uuidV4()
-      .pipe(Effect.mapError(() => new PreviewLoginError({ reason: "metadata" })));
+    const id = yield* random.uuidV4();
     const login: PreviewLogin = {
       id,
       origin: input.origin,

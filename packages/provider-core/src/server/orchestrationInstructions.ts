@@ -54,8 +54,6 @@ ${themeRouting ? THEME_ROUTING : ""}- T3 tools may load late. Try the name once 
 export const t3CodeOrchestrationInstructions = (options?: T3CodeOrchestrationOptions) =>
   `\n\n${t3CodeOrchestrationSections(options).join("\n\n")}\n`;
 
-export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = t3CodeOrchestrationInstructions();
-
 export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
 ## T3 Code browser

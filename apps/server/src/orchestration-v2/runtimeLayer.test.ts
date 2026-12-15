@@ -484,6 +484,7 @@ const bootedSimulatorHost = DeviceHost.DeviceHost.of({
 const layerManagedProjectFoldersNoop = Layer.succeed(ManagedProjectFolders.ManagedProjectFolders, {
   scratchRoot: Effect.succeedNone,
   settledScratchRoot: Effect.succeedNone,
+  isScratchFolder: () => Effect.succeed(false),
   ensureScratchProject: Effect.die("unused ensureScratchProject"),
   isScratchProject: () => Effect.succeed(false),
   folderForThread: () => Effect.succeedNone,

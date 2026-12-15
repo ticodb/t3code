@@ -294,14 +294,10 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     ? storage.value.resolve("emulators").pipe(Effect.map(({ directory }) => directory ?? undefined))
     : Effect.undefined;
   const currentHostEnvironment = currentSdk.pipe(
-    Effect.flatMap((sdk) =>
-      currentStorageDirectory.pipe(
-        Effect.map((directory) => ({
-          ...deviceHostEnvironment(environment, sdk.root, hostPlatform, path),
-          ...(directory === undefined ? {} : { ANDROID_AVD_HOME: directory }),
-        })),
-      ),
-    ),
+    Effect.zipWith(currentStorageDirectory, (sdk, directory) => ({
+      ...deviceHostEnvironment(environment, sdk.root, hostPlatform, path),
+      ...(directory === undefined ? {} : { ANDROID_AVD_HOME: directory }),
+    })),
   );
   const simulatorShims = yield* Cache.make({
     capacity: 2,

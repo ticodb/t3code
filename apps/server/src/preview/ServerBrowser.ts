@@ -2192,6 +2192,9 @@ const make = Effect.gen(function* () {
 
   const loginTab = (input: { threadId: ThreadId; tabId: string }) =>
     findTab(input.threadId, input.tabId).pipe(
+      Effect.tapError((cause) =>
+        Effect.logDebug("Browser tab unavailable for saved login", cause._tag),
+      ),
       Effect.mapError(() => new PreviewFillLoginError({ reason: "tabUnavailable" })),
     );
 

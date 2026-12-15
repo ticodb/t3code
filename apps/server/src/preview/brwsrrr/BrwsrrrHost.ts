@@ -753,6 +753,9 @@ const make = Effect.gen(function* () {
         });
       }
       yield* pairing.unblock.pipe(
+        Effect.tapError((cause) =>
+          Effect.logDebug("Could not unblock brwsrrr pairing", cause._tag),
+        ),
         Effect.mapError(
           () => new PreviewAutomationBrwsrrrError({ message: "Could not pair with brwsrrr." }),
         ),
@@ -803,6 +806,9 @@ const make = Effect.gen(function* () {
         }),
       )
       .pipe(
+        Effect.tapError((cause) =>
+          Effect.logDebug("Could not clear brwsrrr pairing state", cause._tag),
+        ),
         Effect.mapError(
           () => new PreviewAutomationBrwsrrrError({ message: "Could not forget brwsrrr." }),
         ),

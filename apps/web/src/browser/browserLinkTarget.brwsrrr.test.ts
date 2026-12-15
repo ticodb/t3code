@@ -1,14 +1,6 @@
-import type { BrowserLinkTarget } from "@t3tools/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { resolveLinkTarget } from "./browserLinkTarget";
-
-const settings = vi.hoisted(() => ({ browserLinkTarget: "system" as BrowserLinkTarget }));
-
-vi.mock("~/hooks/useSettings", () => ({
-  ensureClientSettingsHydrated: vi.fn(async () => undefined),
-  getClientSettings: () => settings,
-}));
 
 const click = { metaKey: false, ctrlKey: false };
 

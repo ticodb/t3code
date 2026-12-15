@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Rolldown needs filesystem paths relative to this script.
 import * as NodePath from "node:path";
 import { build } from "rolldown";
 

@@ -121,7 +121,7 @@ const handlers = {
           height: A2UI_RENDER_HEIGHT,
           kind: "a2ui",
           localImages: false,
-          // @effect-diagnostics-next-line globalJsonInEffect:off -- decoded from JSON, so it serializes.
+          // oxlint-disable-next-line effecttsgo/global-json-in-effect -- The messages were decoded from JSON.
           recordedHtml: JSON.stringify(input.messages),
         })
         .pipe(Effect.mapError(toFailure));

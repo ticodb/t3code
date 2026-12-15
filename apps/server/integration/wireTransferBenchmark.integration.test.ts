@@ -150,6 +150,10 @@ import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as PreviewManager from "../src/preview/Manager.ts";
 import * as PortScanner from "../src/preview/PortScanner.ts";
+import * as PreviewLoginApproval from "../src/preview/PreviewLoginApproval.ts";
+import * as PreviewLogins from "../src/preview/PreviewLogins.ts";
+import * as PreviewLoginSecrets from "../src/preview/PreviewLoginSecrets.ts";
+import * as PreviewT3fillKeychain from "../src/preview/PreviewT3fillKeychain.ts";
 import * as ServerBrowser from "../src/preview/ServerBrowser.ts";
 import * as ExternalLauncher from "../src/process/externalLauncher.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
@@ -315,6 +319,7 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   modelCapabilityProfiles: true,
   discoveryDeltas: true,
   checkStampDeltas: true,
+  brwsrrrStatus: true,
 } satisfies Required<typeof WsSubscribeServerConfigRpc.payloadSchema.Type>;
 
 const query = (optIns: Readonly<Record<string, string>>) => new URLSearchParams(optIns).toString();
@@ -1087,6 +1092,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           const projections = yield* ProjectionStore.ProjectionStoreV2;
           const sink = yield* EventSink.EventSinkV2;
           return Layer.mock(ThreadManagementService.ThreadManagementService)({
+            streamDomainEvents: Stream.never,
             ensureLegacyTranscript: () => Effect.void,
             dispatch: (command) => {
               if (command.type === "message.dispatch") {
@@ -1427,7 +1433,23 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         FeatureFlags.layerTest(),
       );
 
+      const layerBrowser = Layer.mock(ServerBrowser.ServerBrowser)({
+        profileReporter: Effect.succeed(() => Effect.void),
+      });
+      const layerPreviewLogins = PreviewLogins.layer.pipe(
+        Layer.provide(
+          Layer.merge(
+            PreviewLoginSecrets.layer.pipe(Layer.provide(ServerSecretStore.layer)),
+            PreviewT3fillKeychain.layer,
+          ),
+        ),
+      );
+      const layerPreviewLoginApproval = PreviewLoginApproval.layer.pipe(
+        Layer.provide(Layer.mergeAll(layerBrowser, layerPreviewLogins, layerThreadManagement)),
+      );
       const layerAllServices = Layer.mergeAll(
+        layerPreviewLogins,
+        layerPreviewLoginApproval,
         layerUnusedServices,
         layerThreadManagement,
         layerGitWorkflow,
@@ -1440,9 +1462,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PullRequestService.PullRequestService)({
           diff: () => Effect.succeed(prDiffFixture),
         }),
-        Layer.mock(ServerBrowser.ServerBrowser)({
-          profileReporter: Effect.succeed(() => Effect.void),
-        }),
+        layerBrowser,
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
           namedProjectsRoot: terminalCwd,

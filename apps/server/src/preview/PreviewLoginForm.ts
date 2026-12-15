@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Playwright exposes its protocol logger from its CommonJS bundle.
 import { PreviewFillLoginError, type PreviewLogin } from "@t3tools/contracts";
 import { constVoid } from "effect/Function";
 import * as Redacted from "effect/Redacted";

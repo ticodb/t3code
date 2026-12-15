@@ -218,17 +218,15 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
     preserveSoftBreaks: true,
   };
   const submitEnabled = responsePlan.ready.length > 0 && !isResponding && props.canOperateThread;
-  const stopButton = (compact: boolean) =>
-    props.onStopThread ? (
-      <ControlPill
-        accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
-        icon="stop.fill"
-        variant="danger"
-        className={compact ? "h-9 w-9" : undefined}
-        disabled={!props.canOperateThread}
-        onPress={props.onStopThread}
-      />
-    ) : null;
+  const stopButton = props.onStopThread ? (
+    <ControlPill
+      accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
+      icon="stop.fill"
+      variant="danger"
+      disabled={!props.canOperateThread}
+      onPress={props.onStopThread}
+    />
+  ) : null;
   const bar = (
     <View
       onLayout={handleBarLayout}
@@ -274,7 +272,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           type="monochrome"
         />
       </Pressable>
-      {stopButton(true)}
+      {stopButton}
     </View>
   );
   const card = (
@@ -570,7 +568,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         ) : (
           <View className="flex-1" />
         )}
-        {stopButton(false)}
+        {stopButton}
       </View>
       {prompt.dismissible && !canDismissAll ? (
         <Button

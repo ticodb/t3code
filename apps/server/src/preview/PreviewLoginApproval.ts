@@ -218,6 +218,9 @@ const make = Effect.gen(function* () {
   const requestFill = Effect.fn("PreviewLoginApproval.requestFill")(function* (input: FillInput) {
     const { threadId, tabId, username } = input;
     const origin = yield* browser.loginOrigin({ threadId, tabId }).pipe(
+      Effect.tapError((cause) =>
+        Effect.logDebug("Could not read the browser tab origin for sign-in", cause._tag),
+      ),
       Effect.mapError(
         () =>
           new OrchestratorMcpFailure({

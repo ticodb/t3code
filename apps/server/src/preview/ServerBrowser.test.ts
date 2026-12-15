@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Serves the Chromium fixture over local HTTP.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Serve the Chromium fixture over Node HTTP.
 import * as NodeHttp from "node:http";
 import * as NodeEvents from "node:events";
 import * as NodeVM from "node:vm";

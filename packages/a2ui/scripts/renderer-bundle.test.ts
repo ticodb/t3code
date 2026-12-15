@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Read the committed bundle in this standalone build test.
 import * as NodeFSP from "node:fs/promises";
 import { expect, it } from "vite-plus/test";
 

@@ -100,6 +100,9 @@ const make = Effect.gen(function* () {
       }),
     ).pipe(
       Effect.timeout("10 seconds"),
+      Effect.tapError((cause) =>
+        Effect.logDebug("Could not read t3fill login metadata", cause._tag),
+      ),
       Effect.mapError(() => new PreviewLoginError({ reason: "t3fillList" })),
     );
     if (code !== 0) return yield* new PreviewLoginError({ reason: "t3fillList" });

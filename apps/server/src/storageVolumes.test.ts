@@ -1,10 +1,6 @@
-import * as NodePath from "@effect/platform-node/NodePath";
-import * as Effect from "effect/Effect";
-import * as Path from "effect/Path";
 import { expect, it } from "@effect/vitest";
-import { vi } from "vite-plus/test";
 
-import { listStorageVolumes } from "./storageVolumes.ts";
+import { parseLinuxMountTable, parseMacMountTable, parseMacSystemDisks } from "./storageVolumes.ts";
 
 const macMounts = `
 /dev/disk2s1s1 on / (apfs, sealed, local, read-only, journaled)
@@ -44,75 +40,37 @@ const linuxMounts = String.raw`
 38 22 7:1 / /mnt/image ro - squashfs /dev/loop1 ro
 `;
 
-const commands = vi.hoisted(() => ({ mount: "", apfs: "" }));
-vi.mock("node:child_process", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("node:child_process")>()),
-  execFile(
-    command: string,
-    args: string[],
-    _options: object,
-    callback: (error: null, result: { stdout: string }) => void,
-  ) {
-    const stdout =
-      command === "/sbin/mount"
-        ? commands.mount
-        : args[0] === "apfs"
-          ? commands.apfs
-          : "<key>Internal</key><false/>";
-    callback(null, { stdout });
-  },
-}));
+it("shows only the startup disk and external disk from a macOS mount table", () => {
+  expect(parseMacMountTable(macMounts).map(({ folder }) => folder)).toEqual([
+    "/",
+    "/Volumes/Seagate 2 TB",
+  ]);
+});
 
-vi.mock("node:fs/promises", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("node:fs/promises")>()),
-  readFile: async (file: string) => (file === "/proc/self/mountinfo" ? linuxMounts : ""),
-  realpath: async (file: string) => file,
-  statfs: async () => ({ bavail: 1, blocks: 2, bsize: 4096 }),
-}));
-
-function list(platform: "darwin" | "linux") {
-  return Path.Path.pipe(
-    Effect.flatMap((path) => listStorageVolumes(platform, path, "/home/tico")),
-    Effect.provide(NodePath.layerPosix),
-  );
-}
-
-it.effect("shows only the startup disk and external disk from a macOS mount table", () =>
-  Effect.gen(function* () {
-    commands.mount = macMounts;
-    commands.apfs = "";
-    const volumes = yield* list("darwin");
-    expect(volumes.map(({ name, path }) => [name, path])).toEqual([
-      ["Internal disk", "/"],
-      ["Seagate 2 TB", "/Volumes/Seagate 2 TB"],
-    ]);
-  }),
-);
-
-it.effect("includes macOS network shares and skips APFS volumes with system roles", () =>
-  Effect.gen(function* () {
-    commands.mount =
-      macMounts +
+it("includes macOS network shares and identifies APFS volumes with system roles", () => {
+  const mounts = parseMacMountTable(
+    macMounts +
       `//tico@nas/studio on /Users/tico/studio-nas (smbfs, nodev, nosuid, mounted by tico)
 /dev/disk7s2 on /Volumes/Spare Startup (apfs, local, journaled)
 /dev/disk7s3 on /Volumes/Projects (apfs, local, journaled)
-/dev/disk7s4 on /Volumes/Hidden (apfs, local, journaled, nobrowse)`;
-    commands.apfs = `|   |   APFS Volume Disk (Role):   disk7s2 (System)
-|   |   APFS Volume Disk (Role):   disk7s3 (No specific role)`;
-    const volumes = yield* list("darwin");
-    expect(volumes.map(({ path, network }) => [path, network])).toEqual([
-      ["/", false],
-      ["/Volumes/Seagate 2 TB", false],
-      ["/Users/tico/studio-nas", true],
-      ["/Volumes/Projects", false],
-    ]);
-  }),
-);
+/dev/disk7s4 on /Volumes/Hidden (apfs, local, journaled, nobrowse)`,
+  );
+  expect(mounts.map(({ folder, network }) => [folder, network])).toEqual([
+    ["/", false],
+    ["/Volumes/Seagate 2 TB", false],
+    ["/Users/tico/studio-nas", true],
+    ["/Volumes/Spare Startup", false],
+    ["/Volumes/Projects", false],
+  ]);
+  expect(
+    parseMacSystemDisks(`|   |   APFS Volume Disk (Role):   disk7s2 (System)
+|   |   APFS Volume Disk (Role):   disk7s3 (No specific role)`),
+  ).toEqual(new Set(["/dev/disk7s2"]));
+});
 
-it.effect("shows Linux user storage and network shares without system or virtual mounts", () =>
-  Effect.gen(function* () {
-    const volumes = yield* list("linux");
-    expect(volumes.map(({ path, network }) => [path, network])).toEqual([
+it("shows Linux user storage and network shares without system or virtual mounts", () => {
+  expect(parseLinuxMountTable(linuxMounts).map(({ folder, network }) => [folder, network])).toEqual(
+    [
       ["/", false],
       ["/home", false],
       ["/home/tico/work", false],
@@ -120,6 +78,6 @@ it.effect("shows Linux user storage and network shares without system or virtual
       ["/run/media/tico/USB", false],
       ["/mnt/archive", false],
       ["/srv/studio-nas", true],
-    ]);
-  }),
-);
+    ],
+  );
+});

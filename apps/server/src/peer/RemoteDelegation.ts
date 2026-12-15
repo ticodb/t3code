@@ -1,11 +1,13 @@
 import {
   CommandId,
   type EnvironmentId,
+  type ModelSelection,
   NodeId,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpRoleTarget,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpThreadRun,
   type OrchestratorMcpThreadSendInput,
@@ -308,59 +310,58 @@ const make = Effect.gen(function* () {
       }
       // The provider and model inherit as they do for a task here. Another
       // provider there has no model to inherit, so the caller names one.
-      const modelSelection =
-        target.role === undefined
-          ? yield* Effect.gen(function* () {
-              const inherited = parent.thread.modelSelection;
-              const instanceId =
-                target.driverKind === undefined
-                  ? (target.providerInstanceId ?? inherited.instanceId)
-                  : yield* resolveRemoteInstance(scope, target.environmentId, {
-                      driverKind: target.driverKind,
-                      providerInstanceId: target.providerInstanceId,
-                      inheritedInstanceId: inherited.instanceId,
-                    });
-              const model =
-                target.model ?? (instanceId === inherited.instanceId ? inherited.model : undefined);
-              if (model === undefined) {
-                return yield* new OrchestratorMcpFailure({
-                  code: "target_required",
-                  message:
-                    "Pass target.model from orchestrator_capabilities with this environmentId.",
-                });
-              }
-              const inheritedOptions =
-                instanceId === inherited.instanceId && model === inherited.model
-                  ? inherited.options
-                  : undefined;
-              // Only full access may pick an agent's own mode there, and the other side cannot see
-              // that this thread already runs in one. Below that the task starts in the agent's default.
-              const options =
-                target.options ??
-                (inheritedOptions === undefined ||
-                (parent.thread.runtimeMode === "full-access" &&
-                  (yield* links.get(target.environmentId).pipe(
-                    Effect.map((link) => Option.getOrUndefined(link)?.access === "full-access"),
-                    Effect.orElseSucceed(() => false),
-                  )))
-                  ? inheritedOptions
-                  : withoutAgentModePicks(
-                      inheritedOptions,
-                      providerOptionDescriptors(
-                        (yield* providerRegistry.getProviders).find(
-                          (provider) => provider.instanceId === instanceId,
-                        ),
-                      ),
-                    ));
-              return { instanceId, model, ...(options === undefined ? {} : { options }) };
-            })
-          : {
-              role: target.role,
-              providerInstanceId: target.providerInstanceId,
-              driverKind: target.driverKind,
-              model: target.model,
-              options: target.options,
-            };
+      let modelSelection: ModelSelection | OrchestratorMcpRoleTarget;
+      if (target.role === undefined) {
+        const inherited = parent.thread.modelSelection;
+        const instanceId =
+          target.driverKind === undefined
+            ? (target.providerInstanceId ?? inherited.instanceId)
+            : yield* resolveRemoteInstance(scope, target.environmentId, {
+                driverKind: target.driverKind,
+                providerInstanceId: target.providerInstanceId,
+                inheritedInstanceId: inherited.instanceId,
+              });
+        const model =
+          target.model ?? (instanceId === inherited.instanceId ? inherited.model : undefined);
+        if (model === undefined) {
+          return yield* new OrchestratorMcpFailure({
+            code: "target_required",
+            message: "Pass target.model from orchestrator_capabilities with this environmentId.",
+          });
+        }
+        const inheritedOptions =
+          instanceId === inherited.instanceId && model === inherited.model
+            ? inherited.options
+            : undefined;
+        // Only full access may pick an agent's own mode there, and the other side cannot see
+        // that this thread already runs in one. Below that the task starts in the agent's default.
+        const options =
+          target.options ??
+          (inheritedOptions === undefined ||
+          (parent.thread.runtimeMode === "full-access" &&
+            (yield* links.get(target.environmentId).pipe(
+              Effect.map((link) => Option.getOrUndefined(link)?.access === "full-access"),
+              Effect.orElseSucceed(() => false),
+            )))
+            ? inheritedOptions
+            : withoutAgentModePicks(
+                inheritedOptions,
+                providerOptionDescriptors(
+                  (yield* providerRegistry.getProviders).find(
+                    (provider) => provider.instanceId === instanceId,
+                  ),
+                ),
+              ));
+        modelSelection = { instanceId, model, ...(options === undefined ? {} : { options }) };
+      } else {
+        modelSelection = {
+          role: target.role,
+          providerInstanceId: target.providerInstanceId,
+          driverKind: target.driverKind,
+          model: target.model,
+          options: target.options,
+        };
+      }
       // Modes asked for are checked against this thread. Omitted ones are left
       // to the other side, which inherits this thread's modes capped by the
       // link's access, so a narrower link still takes the task.

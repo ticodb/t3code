@@ -362,7 +362,14 @@ it("persists question voice drafts while pending and stops writing once resolved
   makeThreadRequestsResolvedAnnouncer(
     environmentId,
     threadId,
-  )([{ id: request, status: "resolved" }]);
+  )([
+    {
+      id: request,
+      status: "resolved",
+      kind: "user_input",
+      responseCapability: { type: "message" },
+    },
+  ]);
   expect(draft.readStoredText()).toBeNull();
   draft.commitStoredText("ignored after resolved announcement");
   expect(usePendingUserInputAnswers.getState()[requestKey]).toBeUndefined();

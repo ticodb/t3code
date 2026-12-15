@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { PreviewLoginAddInput, PreviewLoginError } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -13,18 +14,12 @@ import * as ServerConfig from "../config.ts";
 import * as PreviewLogins from "./PreviewLogins.ts";
 import * as PreviewLoginSecrets from "./PreviewLoginSecrets.ts";
 import * as PreviewT3fillKeychain from "./PreviewT3fillKeychain.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
-const layerDependencies = ServerConfig.layerTest(process.cwd(), {
-  prefix: "t3-preview-logins-test-",
-}).pipe(
-  Layer.provideMerge(
-    Layer.mergeAll(
-      NodeServices.layer,
-      NodeCrypto.layer,
-      Layer.mock(PreviewT3fillKeychain.PreviewT3fillKeychain)({ available: false }),
-    ),
-  ),
-);
+const layerDependencies = Layer.merge(
+  ServerConfig.layerTest(process.cwd(), { prefix: "t3-preview-logins-test-" }),
+  PreviewT3fillKeychain.layer.pipe(Layer.provide(Layer.succeed(HostProcess.Platform, "linux"))),
+).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
 const decodeAddInput = Schema.decodeUnknownEffect(PreviewLoginAddInput);
 
 const input = {
@@ -141,8 +136,12 @@ it.effect("rejects invalid HTTP and HTTPS addresses", () =>
     Effect.provide(
       PreviewLogins.layer.pipe(
         Layer.provide(
-          Layer.merge(layerDependencies, Layer.mock(PreviewLoginSecrets.PreviewLoginSecrets)({})),
+          PreviewLoginSecrets.layer.pipe(
+            Layer.provide(ServerSecretStore.layer),
+            Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+          ),
         ),
+        Layer.provide(layerDependencies),
       ),
     ),
   ),

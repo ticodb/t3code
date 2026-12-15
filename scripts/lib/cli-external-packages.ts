@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the pack config calls this synchronously.
+// oxlint-disable effecttsgo/node-builtin-import -- The pack configuration resolves its dependencies synchronously.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
