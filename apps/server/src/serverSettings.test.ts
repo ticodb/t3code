@@ -2489,6 +2489,7 @@ it.effect("publishes edits made before the restored settings watch is registered
           FileSystem.FileSystem,
           FileSystem.FileSystem.of({
             ...fs,
+            // Startup can rewrite the settings file and emit a native watch event.
             watch: (directory, options) =>
               Stream.unwrap(
                 Effect.gen(function* () {
@@ -2499,8 +2500,7 @@ it.effect("publishes edits made before the restored settings watch is registered
                       Stream.concat(Stream.never),
                     );
                   }
-                  if (directory !== active) return fs.watch(directory, options);
-                  if (yield* Deferred.isDone(replaced)) {
+                  if (directory === active && (yield* Deferred.isDone(replaced))) {
                     yield* Deferred.succeed(registering, undefined);
                     yield* Deferred.await(allowRegistration);
                   }
