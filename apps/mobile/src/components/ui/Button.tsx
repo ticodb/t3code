@@ -4,6 +4,7 @@ import { Pressable } from "react-native";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { AppText } from "./AppText";
 import { cn } from "../../lib/cn";
+import { buttonSizeClass } from "./controlSizeClasses";
 
 export interface ButtonProps {
   readonly label: string;
@@ -41,7 +42,7 @@ export function Button(props: ButtonProps) {
       onPress={props.onPress}
       className={cn(
         "flex-row items-center justify-center gap-2 rounded-full active:opacity-70",
-        props.size === "compact" ? "min-h-10 px-5" : "min-h-[44px] px-6 android:min-h-[48px]",
+        buttonSizeClass(props.size),
         props.fullWidth ? "w-full" : "self-start",
         disabled ? "bg-subtle-strong" : containerClassName,
         props.disabled && "opacity-50",

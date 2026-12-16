@@ -1,9 +1,13 @@
-import { hasQuestionLine } from "@t3tools/shared/questionLines";
-import { msg, useMessages } from "gt-react-native";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMessages } from "gt-react-native";
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Button } from "../../components/ui/Button";
 import { Menu } from "../../components/ui/Menu";
+import {
+  askAsQuestionsLabel,
+  assistantQuestionMenu,
+  useAskAsQuestions,
+} from "./assistantQuestionActions.logic";
 
 export function AssistantQuestionMenu({
   children,
@@ -13,21 +17,14 @@ export function AssistantQuestionMenu({
   readonly onAsk: (() => Promise<boolean>) | undefined;
 }) {
   const m = useMessages();
-  if (!onAsk) return children;
+  const menu = assistantQuestionMenu(onAsk, m);
+  if (!menu) return children;
 
   return (
     <Menu
-      shouldOpenOnLongPress
-      actions={[
-        {
-          id: "ask-as-questions",
-          title: m(msg("Ask as questions")),
-          image: "questionmark.bubble",
-        },
-      ]}
-      onPressAction={({ nativeEvent }) => {
-        if (nativeEvent.event === "ask-as-questions") void onAsk();
-      }}
+      shouldOpenOnLongPress={menu.shouldOpenOnLongPress}
+      actions={menu.actions}
+      onPressAction={(event) => void menu.onPressAction(event)}
     >
       <Pressable>{children}</Pressable>
     </Menu>
@@ -42,21 +39,15 @@ export function AskAsQuestionsChip({
   readonly onAsk: () => Promise<boolean>;
 }) {
   const m = useMessages();
-  const [hidden, setHidden] = useState(false);
-  const hasQuestion = useMemo(() => hasQuestionLine(text), [text]);
-  if (!hasQuestion || hidden) return null;
-
-  async function ask() {
-    setHidden(true);
-    if (!(await onAsk())) setHidden(false);
-  }
+  const ask = useAskAsQuestions(text, onAsk);
+  if (!ask) return null;
 
   return (
     <View className="mt-2">
       <Button
         size="compact"
         icon="questionmark.bubble"
-        label={m(msg("Ask as questions"))}
+        label={m(askAsQuestionsLabel)}
         onPress={() => void ask()}
       />
     </View>

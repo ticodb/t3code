@@ -6,7 +6,7 @@ import type {
   PreviewAgentLoginChoice,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -15,6 +15,7 @@ import { Button } from "../../components/ui/Button";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { usePreviewLoginApproval } from "./usePreviewLoginApproval";
 
 export function PreviewLoginCard({
   projectedItem,
@@ -108,7 +109,7 @@ function LoginCard({
   );
 }
 
-export function PreviewLoginApprovalForm({
+function PreviewLoginApprovalForm({
   login,
   onAnswer,
 }: {
@@ -116,19 +117,12 @@ export function PreviewLoginApprovalForm({
   readonly onAnswer: (decision: PreviewAgentLoginChoice, loginId?: string) => Promise<boolean>;
 }) {
   const gt = useGT();
-  const [selection, setSelection] = useState<string | undefined>(
-    login.logins.length === 1 ? login.logins[0]?.id : undefined,
+  const resolve = useMessages();
+  const { selection, setSelection, busy, canFill, failure, decide } = usePreviewLoginApproval(
+    login.logins,
+    onAnswer,
   );
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const { origin, username } = login;
-  const decide = async (decision: PreviewAgentLoginChoice) => {
-    setBusy(true);
-    setFailed(false);
-    if (await onAnswer(decision, decision === "deny" ? undefined : selection)) return;
-    setBusy(false);
-    setFailed(true);
-  };
   return (
     <View className="mb-3 gap-3 rounded-xl border border-line bg-card p-4">
       <View className="gap-1">
@@ -168,13 +162,13 @@ export function PreviewLoginApprovalForm({
           fullWidth
           tone="primary"
           label={gt`Fill and sign in`}
-          disabled={busy || selection === undefined}
+          disabled={!canFill}
           onPress={() => void decide("once")}
         />
         <Button
           fullWidth
           label={gt`Allow for this thread`}
-          disabled={busy || selection === undefined}
+          disabled={!canFill}
           onPress={() => void decide("thread")}
         />
         <Button
@@ -185,9 +179,9 @@ export function PreviewLoginApprovalForm({
           onPress={() => void decide("deny")}
         />
       </View>
-      {failed ? (
+      {failure ? (
         <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
-          {gt`Could not send your decision. Try again.`}
+          {resolve(failure)}
         </Text>
       ) : null}
     </View>

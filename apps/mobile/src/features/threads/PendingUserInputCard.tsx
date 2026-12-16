@@ -23,15 +23,15 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { ListSection } from "../../components/ui/ListSection";
 import { cn } from "../../lib/cn";
-import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import {
-  fileRoutePathSegments,
-  resolveFileLinkPath,
-  resolveWorkspaceRelativeFilePath,
-} from "../files/filePath";
+  openQuestionLink,
+  questionStepClass,
+  questionStepperActionSize,
+  questionStopControl,
+} from "./pendingUserInputCard.logic";
 import { useLiveThreadLinkLabels } from "../../state/entities";
 import {
   activeUserInputStepIndex,
@@ -105,23 +105,6 @@ function QuestionText(props: {
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
   const navigation = useNavigation();
   const openPullRequest = useOpenPullRequest();
-  const openLink = (href: string) => {
-    const link = resolveMarkdownLinkPresentation(href);
-    if (link.kind !== "file") {
-      void openPullRequest(href);
-      return;
-    }
-    const path = resolveFileLinkPath(props.workspaceRoot, link.path);
-    if (path === null) return;
-    navigation.navigate("ThreadFile", {
-      environmentId: String(props.environmentId),
-      threadId: String(props.threadId),
-      path: fileRoutePathSegments(
-        resolveWorkspaceRelativeFilePath(props.workspaceRoot, path) ?? path,
-      ),
-      ...(link.line ? { line: String(link.line) } : {}),
-    });
-  };
   return (
     <SelectableMarkdownText
       markdown={markdown}
@@ -131,7 +114,13 @@ function QuestionText(props: {
       textAlign={
         Platform.OS === "android" ? undefined : props.setDirection === "rtl" ? "right" : "left"
       }
-      onLinkPress={openLink}
+      onLinkPress={(href) =>
+        openQuestionLink(href, {
+          ...props,
+          navigate: (route, params) => navigation.navigate(route, params),
+          openPullRequest,
+        })
+      }
       preserveSoftBreaks={props.preserveSoftBreaks}
     />
   );
@@ -218,13 +207,12 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
     preserveSoftBreaks: true,
   };
   const submitEnabled = responsePlan.ready.length > 0 && !isResponding && props.canOperateThread;
-  const stopButton = props.onStopThread ? (
+  const stop = questionStopControl(props.onStopThread, props.canOperateThread);
+  const stopButton = stop ? (
     <ControlPill
       accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
       icon="stop.fill"
-      variant="danger"
-      disabled={!props.canOperateThread}
-      onPress={props.onStopThread}
+      {...stop}
     />
   ) : null;
   const bar = (
@@ -291,6 +279,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           </Text>
           <Button
             label={gt`All questions`}
+            size={questionStepperActionSize}
             tone={overview ? "secondary" : "text"}
             onPress={() => setShowOverview(!overview)}
           />
@@ -317,10 +306,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   accessibilityState={{ selected: index === questionIndex }}
                   accessibilityLabel={`${pendingUserInputStepLabel(index + 1, questionCount, m)} · ${status[index]?.label}`}
                   onPress={() => jump(index)}
-                  className={cn(
-                    "h-[44px] w-[44px] items-center justify-center rounded-md active:bg-subtle",
-                    step.questionIndex === 0 && index > 0 && "ml-2",
-                  )}
+                  className={cn(questionStepClass, step.questionIndex === 0 && index > 0 && "ml-2")}
                 >
                   <View
                     className={cn(
@@ -540,6 +526,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             {canDismissAll ? (
               <Button
                 label={gt`Dismiss all`}
+                size={questionStepperActionSize}
                 icon="xmark"
                 tone="text"
                 disabled={isResponding || !props.canOperateThread}

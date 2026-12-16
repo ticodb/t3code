@@ -5,6 +5,7 @@ import { SymbolView } from "./AppSymbol";
 import { AppText as Text } from "./AppText";
 import { IconButton } from "./IconButton";
 import { Button } from "./Button";
+import { controlPillSizeClass } from "./controlSizeClasses";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 
 export function ControlPill(props: {
@@ -29,14 +30,8 @@ export function ControlPill(props: {
         ? "accent-danger-foreground"
         : "accent-icon";
 
-  const isCircle =
-    variant === "circle" || variant === "danger" || (variant === "primary" && !props.label);
   const containerClassName = cn(
-    isCircle
-      ? "h-[44px] w-[44px] items-center justify-center rounded-full android:h-[48px] android:w-[48px]"
-      : variant === "primary"
-        ? "h-[44px] flex-row items-center justify-center gap-2 rounded-full px-5 android:h-[48px]"
-        : "h-[44px] flex-row items-center justify-center gap-2 rounded-full px-3.5 android:h-[48px]",
+    controlPillSizeClass(variant, props.label),
     variant === "primary"
       ? props.disabled
         ? "bg-subtle-strong"

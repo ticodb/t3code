@@ -1,115 +1,71 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import type { ReactNode } from "react";
+import { AsyncResult } from "effect/reactivity";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vite-plus/test";
-
-const { front, stop } = vi.hoisted(() => ({
-  front: vi.fn(async (_input: unknown) => ({ _tag: "Success", value: "hidden" })),
-  stop: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),
-}));
-
-vi.mock("react-native", () => ({
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
-vi.mock("../../components/ui/AppText", () => ({
-  AppText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-}));
-vi.mock("../../components/ui/Button", () => ({
-  Button: ({
-    label,
-    disabled,
-    onPress,
-  }: {
-    label: string;
-    disabled?: boolean;
-    onPress: () => void;
-  }) => (
-    <button disabled={disabled} onClick={onPress}>
-      {label}
-    </button>
-  ),
-}));
-vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => true }));
-vi.mock("../../state/preview", () => ({
-  previewEnvironment: {
-    frontBrwsrrr: { cmd: front, permissionAtom: () => true },
-    stopBrwsrrr: { cmd: stop, permissionAtom: () => true },
-  },
-}));
-vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: (command: { cmd: unknown }) => command.cmd,
-}));
-vi.mock("./PreviewStreamWebView", () => ({
-  PreviewStreamWebView: ({ tabId, interactive }: { tabId: string; interactive: boolean }) => (
-    <div data-tab-id={tabId} data-interactive={interactive} />
-  ),
-}));
-
-import { BrwsrrrBrowserView } from "./BrwsrrrBrowserView";
+import { expect, it } from "vite-plus/test";
+import { renderHook } from "../../../test/renderHook";
+import { useBrwsrrrBrowserView } from "./useBrwsrrrBrowserView";
 
 it("shows the brwsrrr picture only on screen and offers Show in brwsrrr for a Mac server", async () => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const container = document.createElement("div");
-  const root = createRoot(container);
   const environmentId = EnvironmentId.make("env-1");
   const threadId = ThreadId.make("thread-1");
-  const show = (options?: Partial<React.ComponentProps<typeof BrwsrrrBrowserView>>) =>
-    act(() =>
-      root.render(
-        <BrwsrrrBrowserView
-          environmentId={environmentId}
-          threadId={threadId}
-          tabId="brwsrrr-p1"
-          title="Example"
-          state="live"
-          visible
-          mac
-          background="#fff"
-          {...options}
-        />,
-      ),
-    );
-  const button = (label: string) =>
-    Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent === label);
+  const fronted: unknown[] = [];
+  const stopped: unknown[] = [];
+  const props: Parameters<typeof useBrwsrrrBrowserView>[0] = {
+    environmentId,
+    threadId,
+    tabId: "brwsrrr-p1",
+    state: "live",
+    visible: true,
+    mac: true,
+    canFront: true,
+    canStop: true,
+    front: async (target: unknown) => {
+      fronted.push(target);
+      return AsyncResult.success("hidden" as const);
+    },
+    stop: async (target: unknown) => {
+      stopped.push(target);
+      return AsyncResult.success(undefined);
+    },
+    alert: () => {
+      throw new Error("Unexpected browser error");
+    },
+  };
+  await using screen = await renderHook(
+    (input: typeof props) => useBrwsrrrBrowserView(input),
+    props,
+  );
 
-  try {
-    show();
-    expect(container.textContent).toContain("Agent tab in brwsrrr");
-    expect(
-      container.querySelector('[data-tab-id="brwsrrr-p1"]')?.getAttribute("data-interactive"),
-    ).toBe("false");
-    await act(async () => button("Show in brwsrrr")?.click());
-    expect(front).toHaveBeenCalledWith({ environmentId, input: { threadId, tabId: "brwsrrr-p1" } });
-    expect(container.textContent).toContain(
-      "brwsrrr's agent window is hidden while the laptop lid is closed.",
-    );
-    await act(async () => button("Stop agent")?.click());
-    expect(stop).toHaveBeenCalledWith({ environmentId, input: { threadId } });
+  expect(screen.current.label).toBe("Agent tab in brwsrrr");
+  expect(screen.current.picture).toMatchObject({ tabId: "brwsrrr-p1", interactive: false });
+  expect(screen.current.frontButton?.label).toBe("Show in brwsrrr");
+  await act(async () => screen.current.frontButton?.onPress());
+  expect(fronted).toEqual([{ environmentId, input: { threadId, tabId: "brwsrrr-p1" } }]);
+  expect(screen.current.status).toBe(
+    "brwsrrr's agent window is hidden while the laptop lid is closed.",
+  );
+  await act(async () => screen.current.stopButton?.onPress());
+  expect(stopped).toEqual([{ environmentId, input: { threadId } }]);
 
-    show({ state: "stopped" });
-    expect(button("Stop agent")?.disabled).toBe(true);
-    expect(container.textContent).toContain(
-      "Agent stopped in brwsrrr. Send a message in this thread to let it use brwsrrr again.",
-    );
-    expect(container.querySelector("[data-tab-id]")).not.toBeNull();
+  await screen.rerender({ ...props, state: "stopped" });
+  expect(screen.current.stopButton?.disabled).toBe(true);
+  expect(screen.current.status).toBe(
+    "Agent stopped in brwsrrr. Send a message in this thread to let it use brwsrrr again.",
+  );
+  expect(screen.current.picture).not.toBeNull();
 
-    show({ state: "disconnected" });
-    expect(button("Show in brwsrrr")?.disabled).toBe(true);
-    expect(button("Stop agent")?.disabled).toBe(true);
-    expect(container.querySelector("[data-tab-id]")).not.toBeNull();
+  await screen.rerender({ ...props, state: "disconnected" });
+  expect(screen.current.frontButton?.disabled).toBe(true);
+  expect(screen.current.stopButton?.disabled).toBe(true);
+  expect(screen.current.picture).not.toBeNull();
 
-    show({ state: "closed", closedByAgent: true });
-    expect(button("Show in brwsrrr")).toBeUndefined();
-    expect(button("Stop agent")).toBeUndefined();
-    expect(container.querySelector("[data-tab-id]")).toBeNull();
-    expect(container.textContent).toContain("The agent closed this tab in brwsrrr.");
+  await screen.rerender({ ...props, state: "closed", closedByAgent: true });
+  expect(screen.current.frontButton).toBeNull();
+  expect(screen.current.stopButton).toBeNull();
+  expect(screen.current.picture).toBeNull();
+  expect(screen.current.status).toBe("The agent closed this tab in brwsrrr.");
 
-    show({ visible: false, mac: false });
-    expect(button("Show in brwsrrr")).toBeUndefined();
-    expect(container.querySelector("[data-tab-id]")).toBeNull();
-  } finally {
-    act(() => root.unmount());
-  }
+  await screen.rerender({ ...props, visible: false, mac: false });
+  expect(screen.current.frontButton).toBeNull();
+  expect(screen.current.picture).toBeNull();
 });
