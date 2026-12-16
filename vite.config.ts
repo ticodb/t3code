@@ -8,9 +8,6 @@ import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-all
 
 // Fork suites from before the mock limit. Lower each ceiling as the suite moves to Story or scenarios.
 const forkMockLimits = {
-  "apps/server/src/preview/PreviewLoginApproval.test.ts": 3,
-  "apps/server/src/preview/PreviewT3fillImport.test.ts": 1,
-  "apps/server/src/preview/brwsrrr/BrwsrrrHost.test.ts": 5,
   "apps/web/src/components/chat/ComposerPendingUserInputPanel.stepper.browser.test.tsx": 5,
   "apps/web/src/components/settings/BrowserSavedLogins.browser.test.tsx": 5,
 };

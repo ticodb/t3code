@@ -2,7 +2,9 @@ import {
   CommandId,
   OrchestratorMcpFailure,
   TurnItemId,
+  type OrchestrationV2InternalCommand,
   type OrchestrationV2Run,
+  type OrchestrationV2ThreadProjection,
   type PreviewAgentLoginAnswer,
   type PreviewAgentLoginCard,
   type PreviewAgentLoginRequest,
@@ -92,10 +94,31 @@ const unavailable = () =>
     message: "Could not request browser sign-in.",
   });
 
-const make = Effect.gen(function* () {
-  const browser = yield* ServerBrowser;
+type Threads = ThreadManagementService.ThreadManagementService["Service"];
+type LoginRunProjection = Pick<OrchestrationV2ThreadProjection, "runs" | "turnItems"> & {
+  readonly thread: Pick<OrchestrationV2ThreadProjection["thread"], "archivedAt" | "deletedAt">;
+};
+type LoginRecord = Extract<OrchestrationV2InternalCommand, { type: "preview_login.record" }>;
+
+export const make = Effect.fn("PreviewLoginApproval.make")(function* ({
+  browser,
+  threads,
+  loadLoginRun,
+  recordLogin,
+}: {
+  readonly browser: Pick<ServerBrowser["Service"], "loginOrigin" | "fillLogin">;
+  readonly threads: Pick<
+    Threads,
+    "getThreadEventSequence" | "streamStoredEventsFrom" | "streamDomainEvents"
+  >;
+  readonly loadLoginRun: (
+    threadId: ThreadId,
+  ) => Effect.Effect<LoginRunProjection, Effect.Error<ReturnType<Threads["getThreadRecords"]>>>;
+  readonly recordLogin: (
+    command: LoginRecord,
+  ) => Effect.Effect<unknown, Effect.Error<ReturnType<Threads["dispatch"]>>>;
+}) {
   const logins = yield* PreviewLogins;
-  const threads = yield* ThreadManagementService.ThreadManagementService;
   const random = yield* SecureRandom.SecureRandom;
   const state = yield* SubscriptionRef.make<ApprovalState>({
     pending: new Map(),
@@ -180,11 +203,7 @@ const make = Effect.gen(function* () {
   const loadActiveRun = Effect.fn("PreviewLoginApproval.loadActiveRun")(function* (
     input: FillInput,
   ) {
-    const projection = yield* threads
-      .getThreadRecords(input.threadId, ["runs", "turnItems"], {
-        turnItemTypes: ["run_interrupt_request"],
-      })
-      .pipe(Effect.mapError(unavailable));
+    const projection = yield* loadLoginRun(input.threadId).pipe(Effect.mapError(unavailable));
     if (projection.thread.archivedAt !== null || projection.thread.deletedAt !== null) return;
     const run = ThreadManagementService.latestActiveRun(projection);
     if (
@@ -293,17 +312,15 @@ const make = Effect.gen(function* () {
     const record = Effect.fn("PreviewLoginApproval.record")(function* (
       login: PreviewAgentLoginCard,
     ) {
-      yield* threads
-        .dispatch({
-          type: "preview_login.record",
-          commandId: CommandId.make(`preview-login:${requestId}:${login.outcome}`),
-          threadId,
-          runId: run.id,
-          nodeId: run.rootNodeId,
-          turnItemId: requestId,
-          login,
-        })
-        .pipe(Effect.mapError(unavailable));
+      yield* recordLogin({
+        type: "preview_login.record",
+        commandId: CommandId.make(`preview-login:${requestId}:${login.outcome}`),
+        threadId,
+        runId: run.id,
+        nodeId: run.rootNodeId,
+        turnItemId: requestId,
+        login,
+      }).pipe(Effect.mapError(unavailable));
     });
     const deferred = yield* Deferred.make<Decision>();
     const removePending = SubscriptionRef.update(state, (current) => {
@@ -424,4 +441,19 @@ const make = Effect.gen(function* () {
   return PreviewLoginApproval.of({ requestFill, answerFromClient, revokeFromClient, changes });
 });
 
-export const layer = Layer.effect(PreviewLoginApproval, make);
+export const layer = Layer.effect(
+  PreviewLoginApproval,
+  Effect.gen(function* () {
+    const browser = yield* ServerBrowser;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    return yield* make({
+      browser,
+      threads,
+      loadLoginRun: (threadId) =>
+        threads.getThreadRecords(threadId, ["runs", "turnItems"], {
+          turnItemTypes: ["run_interrupt_request"],
+        }),
+      recordLogin: threads.dispatch,
+    });
+  }),
+);

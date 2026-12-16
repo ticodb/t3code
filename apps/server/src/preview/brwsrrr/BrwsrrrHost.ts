@@ -9,6 +9,7 @@ import {
   type BrwsrrrDisplay,
   type BrwsrrrFrontInput,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ThreadProjection,
   type PreviewAutomationRequest,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -79,17 +80,41 @@ const fallbackMessage = (reason: Unavailable) =>
 const wireError = (cause: unknown) =>
   Socket.isWireError(cause) ? cause : new Socket.BrwsrrrWireError({ code: "invalid_response" });
 
-const make = Effect.gen(function* () {
+type Threads = ThreadManagementService.ThreadManagementService["Service"];
+
+export const make = Effect.fn("BrwsrrrHost.make")(function* ({
+  getEnvironmentId,
+  getThreadShell,
+  loadNoticeProjection,
+  streamDomainEvents,
+  writeEvents,
+}: {
+  readonly getEnvironmentId: ServerEnvironment.ServerEnvironment["Service"]["getEnvironmentId"];
+  readonly getThreadShell: (
+    id: ThreadId,
+  ) => Effect.Effect<
+    Pick<
+      NonNullable<Effect.Success<ReturnType<Threads["getThreadShell"]>>>,
+      "title" | "archivedAt" | "settledOverride" | "deletedAt"
+    > | null,
+    Effect.Error<ReturnType<Threads["getThreadShell"]>>
+  >;
+  readonly loadNoticeProjection: (
+    id: ThreadId,
+  ) => Effect.Effect<
+    Pick<OrchestrationV2ThreadProjection, "runs" | "turnItems">,
+    Effect.Error<ReturnType<Threads["getThreadRecords"]>>
+  >;
+  readonly streamDomainEvents: Threads["streamDomainEvents"];
+  readonly writeEvents: EventSink.EventSinkV2["Service"]["write"];
+}) {
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
   const settings = yield* ServerSettings.ServerSettingsService;
-  const environment = yield* ServerEnvironment.ServerEnvironment;
-  const threads = yield* ThreadManagementService.ThreadManagementService;
-  const eventSink = yield* EventSink.EventSinkV2;
   const random = yield* SecureRandom.SecureRandom;
   const launcher = yield* Launcher.make;
   const pairing = yield* Pairing.make(launcher.override);
   const owner = yield* Effect.scope;
-  const environmentId = yield* environment.getEnvironmentId;
+  const environmentId = yield* getEnvironmentId;
   const state = yield* SubscriptionRef.make<BrwsrrrStatus>(
     launcher.isMac ? "notPaired" : "unsupported",
   );
@@ -214,15 +239,13 @@ const make = Effect.gen(function* () {
   const noteFallback = Effect.fn("BrwsrrrHost.noteFallback")(
     function* (threadId: ThreadId, reason: Unavailable) {
       if (notified.has(threadId)) return;
-      const projection = yield* threads.getThreadRecords(threadId, ["runs", "turnItems"], {
-        turnItemTypes: ["system_notice"],
-      });
+      const projection = yield* loadNoticeProjection(threadId);
       const id = TurnItemId.make(`brwsrrr-fallback:${threadId}`);
       if (!projection.turnItems.some((item) => item.id === id)) {
         const run = ThreadManagementService.latestActiveRun(projection);
         if (!run) return;
         const now = yield* DateTime.now;
-        yield* eventSink.write({
+        yield* writeEvents({
           events: [
             {
               id: EventId.make(yield* random.uuidV4()),
@@ -612,9 +635,7 @@ const make = Effect.gen(function* () {
     const connected = yield* Effect.result(connectSession("agent"));
     if (connected._tag === "Failure") return yield* fallback(connected.failure);
     const client = connected.success;
-    const shell = yield* threads
-      .getThreadShell(request.threadId)
-      .pipe(Effect.orElseSucceed(() => null));
+    const shell = yield* getThreadShell(request.threadId).pipe(Effect.orElseSucceed(() => null));
     if (shell?.archivedAt || shell?.settledOverride === "settled" || shell?.deletedAt) {
       return yield* refuse("Reopen the thread before using brwsrrr.");
     }
@@ -835,7 +856,7 @@ const make = Effect.gen(function* () {
         event.type === "thread.deleted") &&
       usedThreads.has(id);
     if (!resume && !release) return;
-    const shell = yield* threads.getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
+    const shell = yield* getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
     const title = shell?.title ?? "";
     if (release) pendingRelease.set(id, title);
     else pendingResume.set(id, title);
@@ -846,7 +867,7 @@ const make = Effect.gen(function* () {
     if (!socket || !usedThreads.has(id))
       return yield* new PreviewAutomationBrwsrrrError({ message: "brwsrrr isn't answering." });
     const client = socket;
-    const shell = yield* threads.getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
+    const shell = yield* getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
     return { client, thread: { id, title: shell?.title ?? "" } };
   });
 
@@ -934,7 +955,7 @@ const make = Effect.gen(function* () {
       Stream.runForEach(refresh),
       Effect.forkScoped({ startImmediately: true }),
     );
-    yield* threads.streamDomainEvents.pipe(
+    yield* streamDomainEvents.pipe(
       Stream.runForEach(onLifecycleEvent),
       Effect.forkScoped({ startImmediately: true }),
     );
@@ -979,4 +1000,21 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(BrwsrrrHost, make);
+export const layer = Layer.effect(
+  BrwsrrrHost,
+  Effect.gen(function* () {
+    const environment = yield* ServerEnvironment.ServerEnvironment;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const eventSink = yield* EventSink.EventSinkV2;
+    return yield* make({
+      getEnvironmentId: environment.getEnvironmentId,
+      getThreadShell: threads.getThreadShell,
+      loadNoticeProjection: (threadId) =>
+        threads.getThreadRecords(threadId, ["runs", "turnItems"], {
+          turnItemTypes: ["system_notice"],
+        }),
+      streamDomainEvents: threads.streamDomainEvents,
+      writeEvents: eventSink.write,
+    });
+  }),
+);

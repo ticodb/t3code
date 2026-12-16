@@ -77,7 +77,14 @@ function readFailure(cause: unknown): ReadFailure {
   return "keychainRead";
 }
 
-const make = Effect.gen(function* () {
+async function readNativePassword(service: string, username: string) {
+  const { AsyncEntry } = await import("@napi-rs/keyring");
+  return new AsyncEntry(service, username).getPassword();
+}
+
+type PasswordReader = (service: string, username: string) => Promise<string | undefined | null>;
+
+const make = Effect.fn("PreviewT3fillKeychain.make")(function* (readPassword: PasswordReader) {
   const platform = yield* HostProcess.Platform;
   const home = yield* HostProcess.HomeDirectory;
   const path = yield* Path.Path;
@@ -112,8 +119,7 @@ const make = Effect.gen(function* () {
   const read = Effect.fn("PreviewT3fillKeychain.read")(function* ({ name, username }: Entry) {
     const password = yield* Effect.tryPromise({
       try: async () => {
-        const { AsyncEntry } = await import("@napi-rs/keyring");
-        const value = await new AsyncEntry(`${servicePrefix}${name}`, username).getPassword();
+        const value = await readPassword(`${servicePrefix}${name}`, username);
         return value ? Redacted.make(value) : undefined;
       },
       catch: readFailure,
@@ -124,4 +130,7 @@ const make = Effect.gen(function* () {
   return PreviewT3fillKeychain.of({ available: platform === "darwin", list, read });
 });
 
-export const layer = Layer.effect(PreviewT3fillKeychain, make);
+export const layerWithPasswordReader = (readPassword: PasswordReader) =>
+  Layer.effect(PreviewT3fillKeychain, make(readPassword));
+
+export const layer = layerWithPasswordReader(readNativePassword);

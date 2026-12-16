@@ -2,7 +2,6 @@ import * as NodeNet from "node:net";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   EventId,
   MessageId,
@@ -14,6 +13,7 @@ import {
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
   type PreviewAutomationOperation,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -30,19 +30,19 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as Exit from "effect/Exit";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
-import * as Environment from "../../environment/ServerEnvironment.ts";
+import * as ServerConfig from "../../config.ts";
 import * as Broker from "../../mcp/PreviewAutomationBroker.ts";
-import * as EventSink from "../../orchestration-v2/EventSink.ts";
-import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as PreviewManager from "../Manager.ts";
 import * as Brwsrrr from "./BrwsrrrHost.ts";
+import * as Pairing from "./BrwsrrrPairing.ts";
 
 const threadId = ThreadId.make("thread-1");
 const environmentId = EnvironmentId.make("environment-1");
@@ -75,9 +75,7 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
   const socketPath = path.join(directory, "s");
   const wires = yield* Queue.unbounded<{ peer: NodeNet.Socket; fields: Record<string, unknown> }>();
   const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
-  const settingsUpdates = yield* Queue.unbounded<typeof DEFAULT_SERVER_SETTINGS>();
   const notices: OrchestrationV2DomainEvent[] = [];
-  const secrets = new Map<string, Uint8Array>();
   const peers = new Set<NodeNet.Socket>();
   yield* Effect.acquireRelease(
     Effect.callback<NodeNet.Server>((resume) => {
@@ -102,73 +100,67 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
         server.close(() => resume(Effect.void));
       }),
   );
+  const secretLayer = ServerSecretStore.layer.pipe(
+    Layer.provide(ServerConfig.layerTest(process.cwd(), directory)),
+  );
   const services = yield* Layer.build(
-    Brwsrrr.layer.pipe(
-      Layer.provideMerge(Layer.merge(Broker.layer, PreviewManager.layer)),
-      Layer.provide(
+    Layer.mergeAll(
+      secretLayer,
+      Broker.layer,
+      PreviewManager.layer,
+      ServerSettings.layerTest(),
+    ).pipe(
+      Layer.provideMerge(
         Layer.mergeAll(
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.succeed(HostProcess.Platform, "darwin"),
           ConfigProvider.layer(ConfigProvider.fromUnknown({ T3_BRWSRRR_SOCKET: socketPath })),
-          Layer.mock(Environment.ServerEnvironment)({
-            getEnvironmentId: Effect.succeed(environmentId),
-          }),
-          Layer.mock(ServerSettings.ServerSettingsService)({
-            getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
-            subscribeChanges: Effect.succeed(Stream.fromQueue(settingsUpdates)),
-          }),
-          Layer.mock(ThreadManagement.ThreadManagementService)({
-            getThreadShell: (() =>
-              Effect.succeed({
-                title: "Browser thread",
-              })) as unknown as ThreadManagement.ThreadManagementService["Service"]["getThreadShell"],
-            getThreadRecords: (() =>
-              Effect.succeed({
-                runs: [
-                  {
-                    id: RunId.make("test-run"),
-                    status: "running",
-                    providerThreadId: null,
-                    rootNodeId: null,
-                  },
-                ],
-                turnItems: [],
-              })) as ThreadManagement.ThreadManagementService["Service"]["getThreadRecords"],
-            streamDomainEvents: Stream.fromQueue(events),
-          }),
-          Layer.mock(EventSink.EventSinkV2)({
-            write: (input) =>
-              Effect.sync(() => {
-                notices.push(...input.events);
-                return [];
-              }),
-          }),
-          Layer.mock(ServerSecretStore.ServerSecretStore)({
-            get: (name) =>
-              Effect.sync(() => {
-                if (remembered && !name.endsWith("-blocked") && !secrets.has(name)) {
-                  secrets.set(name, new TextEncoder().encode(token));
-                  remembered = false;
-                }
-                return Option.fromUndefinedOr(secrets.get(name));
-              }),
-            set: (name, value) =>
-              Effect.sync(() => {
-                secrets.set(name, value);
-              }),
-            remove: (name) =>
-              Effect.sync(() => {
-                secrets.delete(name);
-              }),
-          }),
         ),
       ),
     ),
   );
   const broker = Context.get(services, Broker.PreviewAutomationBroker);
-  const host = Context.get(services, Brwsrrr.BrwsrrrHost);
   const manager = Context.get(services, PreviewManager.PreviewManager);
+  const pairing = yield* Pairing.make(socketPath).pipe(Effect.provide(services));
+  if (remembered) yield* pairing.save(token);
+  const secretStore = Context.get(services, ServerSecretStore.ServerSecretStore);
+  const listSecrets = fs.readDirectory(secretStore.directory!);
+  const providerInstanceId = scope.thread.providerInstanceId;
+  const run: OrchestrationV2Run = {
+    id: RunId.make("test-run"),
+    threadId,
+    ordinal: 1,
+    providerInstanceId,
+    modelSelection: { instanceId: providerInstanceId, model: "test" },
+    providerThreadId: null,
+    userMessageId: MessageId.make("test-message"),
+    rootNodeId: null,
+    activeAttemptId: null,
+    status: "running",
+    requestedAt: now,
+    startedAt: now,
+    completedAt: null,
+    checkpointId: null,
+    contextHandoffId: null,
+  };
+  const host = yield* Brwsrrr.make({
+    getEnvironmentId: Effect.succeed(environmentId),
+    getThreadShell: () =>
+      Effect.succeed({
+        title: "Browser thread",
+        archivedAt: null,
+        settledOverride: null,
+        deletedAt: null,
+      }),
+    loadNoticeProjection: () => Effect.succeed({ runs: [run], turnItems: [] }),
+    streamDomainEvents: Stream.fromQueue(events),
+    writeEvents: ({ events }) =>
+      Effect.sync(() => {
+        notices.push(...events);
+        return [];
+      }),
+  }).pipe(Effect.provide(services));
   const builtInReady = yield* Deferred.make<void>();
   const builtIn = yield* broker.connect(
     {
@@ -224,7 +216,7 @@ const harness = Effect.fn("BrwsrrrHostTest.harness")(function* (remembered: bool
       Stream.runHead,
     );
 
-  return { host, manager, tool, next, notices, secrets, events, waitStatus };
+  return { host, manager, tool, next, notices, listSecrets, pairing, events, waitStatus };
 }, Effect.provide(NodeServices.layer));
 
 it.live("pairs on the first request, keeps the token local, and clears it when unpaired", () =>
@@ -246,11 +238,14 @@ it.live("pairs on the first request, keeps the token local, and clears it when u
     request.reply(fakeTab);
     expect(yield* Fiber.join(open)).toMatchObject({ tabId, url: example });
     expect(yield* h.host.status).toBe("paired");
-    expect([...h.secrets.values()]).toEqual([new TextEncoder().encode(token)]);
+    expect(yield* h.listSecrets).toHaveLength(1);
+    expect(Option.exists(yield* h.pairing.read, (value) => Redacted.value(value) === token)).toBe(
+      true,
+    );
 
     request.event({ event: "unpaired" });
     yield* h.waitStatus("notPaired");
-    expect([...h.secrets.keys()].every((name) => name.endsWith("-blocked"))).toBe(true);
+    expect((yield* h.listSecrets).every((name) => name.endsWith("-blocked.bin"))).toBe(true);
     expect(yield* h.tool("open", openRequest)).toBe("built-in");
   }),
 );
@@ -260,7 +255,7 @@ it.live("sends a remembered token in hello and forgets it on both sides", () =>
     const h = yield* harness(true);
     const pairing = yield* h.host.pair.pipe(Effect.forkScoped);
     const hello = yield* h.next("hello");
-    expect(hello.fields.token).toBe(token);
+    expect(hello.fields.token === token).toBe(true);
     hello.reply({ paired: true });
     yield* Fiber.join(pairing);
     const forgetting = yield* h.host.forget.pipe(Effect.forkScoped);
@@ -270,7 +265,7 @@ it.live("sends a remembered token in hello and forgets it on both sides", () =>
     request.event({ event: "unpaired" });
     yield* Fiber.join(forgetting);
     expect(yield* h.host.status).toBe("notPaired");
-    expect([...h.secrets.keys()].every((name) => name.endsWith("-blocked"))).toBe(true);
+    expect((yield* h.listSecrets).every((name) => name.endsWith("-blocked.bin"))).toBe(true);
   }),
 );
 
@@ -316,7 +311,7 @@ it.live(
       (yield* h.next("open")).reply(fakeTab);
       yield* Fiber.join(opening);
       expect(yield* h.host.status).toBe("allowedOnce");
-      expect(h.secrets.size).toBe(0);
+      expect(yield* h.listSecrets).toHaveLength(0);
 
       const snapshot = yield* h.tool("snapshot", { pixelsRequired: false }).pipe(Effect.forkScoped);
       const read = yield* h.next("read");
@@ -579,7 +574,7 @@ it.live("restores a viewed tab after disconnect and ignores personal tabs in the
     expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "disconnected" } });
 
     const hello = yield* h.next("hello");
-    expect(hello.fields.token).toBe(token);
+    expect(hello.fields.token === token).toBe(true);
     hello.reply({ paired: true });
     (yield* h.next("tabs")).reply({
       tabs: [
@@ -624,7 +619,7 @@ it.live("closes a stale mirror connection and lets the next agent request pair",
     expect(yield* PubSub.take(metadata)).toMatchObject({ snapshot: { brwsrrr: "disconnected" } });
 
     const mirror = yield* h.next("hello");
-    expect(mirror.fields.token).toBe(token);
+    expect(mirror.fields.token === token).toBe(true);
     yield* h.host.attachViewer({ threadId, tabId });
     mirror.reply({ paired: false, waiting_for_person: true });
     yield* mirror.closed;
