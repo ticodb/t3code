@@ -32,11 +32,12 @@ import {
   type TerminalMetadataStreamEvent,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import type {
-  ConnectionAttemptError,
-  ConnectionCatalogEntry,
-  EnvironmentConnectionLease,
-  RouteCheck,
+import {
+  ConnectionDriver,
+  type ConnectionAttemptError,
+  type ConnectionCatalogEntry,
+  type EnvironmentConnectionLease,
+  type RouteCheck,
 } from "@t3tools/client-runtime/connection";
 import type { WsRpcProtocolClient } from "@t3tools/client-runtime/rpc";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
@@ -44,6 +45,7 @@ import { APP_VERSION } from "~/branding";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
@@ -580,7 +582,7 @@ export const fakeDriver = {
         refusedRouteIds: [],
       }),
     ),
-  preflight: () => Effect.succeed(true),
+  preflight: () => Effect.succeed("ready" as const),
   checkHost: () => Effect.succeed<RouteCheck>("unchecked"),
 };
 export type FakeDriver = typeof fakeDriver;
@@ -611,6 +613,7 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    readonly previewLogins?: boolean;
   },
 ): Disposable {
   threads = fixtures;
@@ -622,6 +625,7 @@ export function installFakeEnvironment(
       options?.scratchWorkspaceRoot,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    ...(options?.previewLogins ? { previewLogins: true, previewT3fillImport: true } : {}),
   };
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;
@@ -699,4 +703,23 @@ export function answerRpc(method: string, handler: (input: never) => unknown): D
       else delete handlers[method];
     },
   };
+}
+
+/** Installs the fixture at the connection boundary of the real web atom runtime. */
+export async function installFakeConnection(
+  threads: ReadonlyArray<FakeThread>,
+  options?: Parameters<typeof installFakeEnvironment>[1],
+): Promise<Disposable> {
+  using stack = new DisposableStack();
+  stack.use(installFakeEnvironment(threads, options));
+  const [{ connectionAtomRuntime, makeConnectionLayer }, { appAtomRegistry }] = await Promise.all([
+    import("../src/connection/runtime"),
+    import("../src/rpc/atomRegistry"),
+  ]);
+  appAtomRegistry.reset();
+  stack.defer(() => appAtomRegistry.reset());
+  const layer = makeConnectionLayer({ driverLayer: Layer.succeed(ConnectionDriver, fakeDriver) });
+  appAtomRegistry.ensureNode(connectionAtomRuntime.layer).setInitialValue(layer);
+  stack.defer(appAtomRegistry.mount(connectionAtomRuntime.layer));
+  return stack.move();
 }

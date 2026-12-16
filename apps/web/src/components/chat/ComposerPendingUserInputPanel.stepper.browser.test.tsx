@@ -1,5 +1,7 @@
 import {
-  EnvironmentId,
+  ORCHESTRATION_V2_WS_METHODS,
+  WS_METHODS,
+  type OrchestrationV2Command,
   NodeId,
   RuntimeRequestId,
   ThreadId,
@@ -7,12 +9,14 @@ import {
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import { planPendingUserInputResponses } from "@t3tools/client-runtime/state/pending-user-input";
-import { AsyncResult } from "effect/reactivity";
+import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import { useRef } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 
+import { answerRpc, ENVIRONMENT_ID, installFakeConnection } from "../../../test/fakeEnvironment";
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 import { render } from "../../../test/render";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
@@ -21,39 +25,8 @@ import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { usePendingThreadRequests, usePendingUserInputDraft } from "./usePendingThreadRequests";
 import "~/index.css";
 
-const { respond, dismiss } = vi.hoisted(() => ({
-  respond: vi.fn(async (_input: unknown) => ({ _tag: "Success" as const })),
-  dismiss: vi.fn(async (_input: unknown) => ({ _tag: "Success" as const })),
-}));
-vi.mock(import("../../state/session"), async (original) => ({
-  ...(await original()),
-  readEnvironmentScope: () => true,
-  useEnvironmentScope: () => true,
-}));
-vi.mock(import("../../state/use-orchestration-command"), async (original) => ({
-  ...(await original()),
-  useOrchestrationCommand: (() => respond) as never,
-}));
-vi.mock(import("../../state/use-atom-command"), async (original) => ({
-  ...(await original()),
-  useAtomCommand: (() => dismiss) as never,
-}));
-
-vi.mock(import("../../state/filesystem"), async (original) => ({
-  ...(await original()),
-  useFilesystemReadAccess: () => ({ canReadFiles: true, isPending: false, error: null }),
-}));
-vi.mock(import("../../state/use-atom-query-runner"), async (original) => ({
-  ...(await original()),
-  useAtomQueryRunner: (() => async () =>
-    AsyncResult.success({
-      entries: [{ path: "docs/retry-plan.md", kind: "file" }],
-      truncated: false,
-    })) as never,
-}));
-
 const threadRef = {
-  environmentId: EnvironmentId.make("stepper"),
+  environmentId: ENVIRONMENT_ID,
   threadId: ThreadId.make("thread"),
 };
 const questions = [
@@ -154,7 +127,7 @@ function StepperFixture() {
         <ComposerBanner.Root detached variant="info">
           <ComposerPendingUserInputPanel
             steps={steps}
-            cwd="/repo"
+            cwd="/workspace/render"
             threadRef={threadRef}
             isResponding={requests.respondingUserInputRequestIds.length > 0}
             draftsByCard={draftsByCard}
@@ -176,7 +149,41 @@ function StepperFixture() {
 
 it("steps through and sends two cards, and shows every question in the overview", async () => {
   await page.viewport(800, 940);
-  await using screen = await render(<StepperFixture />);
+  using _connection = await installFakeConnection([
+    {
+      id: threadRef.threadId,
+      title: "Questions",
+      runs: [],
+      items: [],
+    },
+  ]);
+  const replies: OrchestrationV2Command[] = [];
+  const responses = Promise.withResolvers<void>();
+  const dismissals = Promise.withResolvers<void>();
+  using _dispatch = answerRpc(
+    ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+    (command: OrchestrationV2Command) =>
+      Effect.sync(() => {
+        replies.push(command);
+        if (replies.length === 2) responses.resolve();
+        if (replies.length === 4) dismissals.resolve();
+        return { sequence: 1 };
+      }),
+  );
+  using _metadata = answerRpc(WS_METHODS.filesystemGetMetadata, () =>
+    Effect.succeed({ entries: [null] }),
+  );
+  using _entries = answerRpc(WS_METHODS.projectsSearchEntries, () =>
+    Effect.succeed({
+      entries: [{ path: "docs/retry-plan.md", kind: "file" }],
+      truncated: false,
+    }),
+  );
+  await using screen = await render(
+    <AppAtomRegistryProvider>
+      <StepperFixture />
+    </AppAtomRegistryProvider>,
+  );
   const count = (index: number) => screen.getByText(`Question ${index} of 9`, { exact: true });
   const pip = (index: number) =>
     screen.getByRole("button", { name: new RegExp(`^Question ${index} of 9 ·`) });
@@ -193,13 +200,18 @@ it("steps through and sends two cards, and shows every question in the overview"
   expect(screen.container.querySelectorAll("[data-question-step]")).toHaveLength(9);
   expect(parseFloat(getComputedStyle(pip(6).element()).marginInlineStart)).toBeGreaterThan(0);
 
+  const openedFile = Promise.withResolvers<ReturnType<typeof selectActiveRightPanelSurface>>();
+  using _panel = {
+    [Symbol.dispose]: useRightPanelStore.subscribe(({ byThreadKey }) => {
+      const surface = selectActiveRightPanelSurface(byThreadKey, threadRef);
+      if (surface?.kind === "file") openedFile.resolve(surface);
+    }),
+  };
   await screen.getByRole("link", { name: /retry-plan\.md/ }).click();
-  await expect
-    .poll(() => selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef))
-    .toMatchObject({
-      kind: "file",
-      relativePath: "docs/retry-plan.md",
-    });
+  expect(await openedFile.promise).toMatchObject({
+    kind: "file",
+    relativePath: "docs/retry-plan.md",
+  });
   await userEvent.keyboard("1");
   await expect.element(pip(1)).toHaveAttribute("data-question-step", "answered");
   await expect.element(screen.getByRole("button", { name: "Send 1 answer" })).toBeEnabled();
@@ -258,21 +270,22 @@ it("steps through and sends two cards, and shows every question in the overview"
   await expect.element(count(9)).toBeVisible();
 
   await screen.getByRole("button", { name: "Send 2 answers" }).click();
-  await expect
-    .poll(() => respond.mock.calls.map(([input]) => input))
-    .toEqual(
-      requestIds.map((requestId) => ({
-        environmentId: threadRef.environmentId,
-        input: { threadId: threadRef.threadId, requestId, answers: { "question-0": ["first"] } },
-      })),
-    );
+  await responses.promise;
+  expect(replies).toMatchObject(
+    requestIds.map((requestId) => ({
+      type: "runtime-request.respond",
+      threadId: threadRef.threadId,
+      requestId,
+      answers: { "question-0": ["first"] },
+    })),
+  );
   await screen.getByRole("button", { name: "Dismiss all" }).click();
-  await expect
-    .poll(() => dismiss.mock.calls.map(([input]) => input))
-    .toEqual(
-      requestIds.map((requestId) => ({
-        environmentId: threadRef.environmentId,
-        input: { threadId: threadRef.threadId, requestId },
-      })),
-    );
+  await dismissals.promise;
+  expect(replies.slice(2)).toMatchObject(
+    requestIds.map((requestId) => ({
+      type: "thread.user-input.dismiss",
+      threadId: threadRef.threadId,
+      requestId,
+    })),
+  );
 });

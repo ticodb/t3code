@@ -6,12 +6,6 @@ import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.t
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
 
-// Fork suites from before the mock limit. Lower each ceiling as the suite moves to Story or scenarios.
-const forkMockLimits = {
-  "apps/web/src/components/chat/ComposerPendingUserInputPanel.stepper.browser.test.tsx": 5,
-  "apps/web/src/components/settings/BrowserSavedLogins.browser.test.tsx": 5,
-};
-
 const TEST_EXCLUDE = [
   "**/.repos/**",
   "**/.t3/**",
@@ -585,15 +579,6 @@ export default defineConfig({
         excludeFiles: legacyMockSoupAllowlist,
         rules: { "t3code/no-mock-soup-in-tests": "error" },
       },
-      ...Object.entries(forkMockLimits).map(([file, maxOccurrences]) => ({
-        files: [file],
-        rules: {
-          "t3code/no-mock-soup-in-tests": ["error", { maxOccurrences }] satisfies [
-            "error",
-            { maxOccurrences: number },
-          ],
-        },
-      })),
       {
         files: ["apps/web/src/**", "apps/mobile/src/**", "apps/desktop/src/**"],
         // Users still pick their own project icon from the full Lucide set.
