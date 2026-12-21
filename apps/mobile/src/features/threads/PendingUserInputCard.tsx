@@ -8,7 +8,7 @@ import {
   type TextDirection,
 } from "@t3tools/shared/textDirection";
 import { useNavigation } from "@react-navigation/native";
-import { Plural, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
+import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
@@ -20,6 +20,8 @@ import Animated, {
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Chip } from "../../components/ui/Chip";
+import { useControlTheme } from "../../components/ui/useControlTheme";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { ListSection } from "../../components/ui/ListSection";
 import { cn } from "../../lib/cn";
@@ -32,7 +34,9 @@ import {
   questionStepperActionSize,
   questionStopControl,
 } from "./pendingUserInputCard.logic";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useLiveThreadLinkLabels } from "../../state/entities";
+import { serverEnvironment } from "../../state/server";
 import {
   activeUserInputStepIndex,
   isPendingUserInputOptionSelected,
@@ -117,6 +121,8 @@ function QuestionText(props: {
       onLinkPress={(href) =>
         openQuestionLink(href, {
           ...props,
+          homeDirectory: appAtomRegistry.get(serverEnvironment.configValueAtom(props.environmentId))
+            ?.homeDirectory,
           navigate: (route, params) => navigation.navigate(route, params),
           openPullRequest,
         })
@@ -128,6 +134,7 @@ function QuestionText(props: {
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
+  const { colorScheme } = useControlTheme();
   const m = useMessages();
   const { steps, draftsByCard, responsePlan, isResponding } = props.userInput;
   const [navigation, setNavigation] = useState<PendingUserInputNavigation>({});
@@ -141,6 +148,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const canDismissAll = multipleCards && steps.every((step) => step.card.dismissible);
   const overview = multipleQuestions && showOverview;
   const canRespond = prompt?.responseCapability !== "not_resumable";
+  const count = questionCount;
   const responseDisabled = !canRespond || isResponding;
   const jump = (index: number) => {
     setNavigation((current) => moveToUserInputStep(current, steps, draftsByCard, index));
@@ -208,59 +216,48 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   };
   const submitEnabled = responsePlan.ready.length > 0 && !isResponding && props.canOperateThread;
   const stop = questionStopControl(props.onStopThread, props.canOperateThread);
-  const stopButton = stop ? (
-    <ControlPill
-      accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
-      icon="stop.fill"
-      {...stop}
-    />
-  ) : null;
+  const stopButton = (compact: boolean) =>
+    stop ? (
+      <ControlPill
+        accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
+        icon="stop.fill"
+        iconNode={
+          compact ? (
+            <SymbolView name="stop.fill" size={13} tintColorClassName="accent-danger-foreground" />
+          ) : undefined
+        }
+        {...stop}
+        className={compact ? "bg-transparent" : undefined}
+      />
+    ) : null;
   const bar = (
     <View
       onLayout={handleBarLayout}
       pointerEvents={props.collapsed ? "auto" : "none"}
       accessibilityElementsHidden={!props.collapsed}
       importantForAccessibility={props.collapsed ? "auto" : "no-hide-descendants"}
-      className="flex-row items-center gap-2 rounded-full border border-border bg-card-alt py-1.5 pl-4 pr-1.5"
+      className="flex-row items-center justify-center gap-2"
     >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={gt`${plural(
-          { count: questionCount },
+          { count },
           {
-            one: part`Expand user input, ${{ count: questionCount }} question`,
-            other: part`Expand user input, ${{ count: questionCount }} questions`,
+            one: part`Expand user input, ${{ count }} question`,
+            other: part`Expand user input, ${{ count }} questions`,
           },
         )}`}
         onPress={props.onToggleCollapsed}
-        className="min-h-10 flex-1 flex-row items-center gap-2 active:opacity-70"
+        className="min-h-[44px] shrink justify-center active:opacity-70"
       >
-        <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-          <T>User input needed</T>
-        </Text>
-        <Text className="font-sans text-xs text-foreground-muted">
-          <T>
-            <Plural
-              n={questionCount}
-              one={
-                <>
-                  <Var>{questionCount}</Var> question
-                </>
-              }
-            >
-              <Var>{questionCount}</Var> questions
-            </Plural>
-          </T>
-        </Text>
-        <View className="flex-1" />
-        <SymbolView
-          name="chevron.up"
-          size={12}
-          tintColorClassName={"accent-icon-subtle"}
-          type="monochrome"
+        <Chip
+          glass
+          colorScheme={colorScheme}
+          label={gt`${plural({ count }, { one: part`${{ count }} question`, other: part`${{ count }} questions` })}`}
+          trailingIcon="chevron.up"
         />
       </Pressable>
-      {stopButton}
+      {stopButton(true)}
     </View>
   );
   const card = (
@@ -555,7 +552,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         ) : (
           <View className="flex-1" />
         )}
-        {stopButton}
+        {stopButton(false)}
       </View>
       {prompt.dismissible && !canDismissAll ? (
         <Button

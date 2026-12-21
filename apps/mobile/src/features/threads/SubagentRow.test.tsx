@@ -1,6 +1,6 @@
 import { roleUsageFallbackLabel } from "@t3tools/client-runtime/state/subagent-display";
 import { expect, it } from "vite-plus/test";
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 
 it("explains the delegated task's model fallback", () => {
   const fallback = {

@@ -12,12 +12,14 @@ export function openQuestionLink(
     environmentId,
     threadId,
     workspaceRoot,
+    homeDirectory,
     navigate,
     openPullRequest,
   }: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
     readonly workspaceRoot: string | null;
+    readonly homeDirectory?: string | undefined;
     readonly navigate: (
       route: "ThreadFile",
       params: {
@@ -35,7 +37,7 @@ export function openQuestionLink(
     void openPullRequest(href);
     return;
   }
-  const path = resolveFileLinkPath(workspaceRoot, link.path);
+  const path = resolveFileLinkPath(workspaceRoot, link.path, homeDirectory);
   if (path === null) return;
   navigate("ThreadFile", {
     environmentId: String(environmentId),

@@ -12,7 +12,8 @@ import type {
 } from "@t3tools/contracts";
 import { useState } from "react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource } from "gt-react-native";
 
 export function useBrwsrrrBrowserView<FrontError, StopError>({
   environmentId,
@@ -27,7 +28,7 @@ export function useBrwsrrrBrowserView<FrontError, StopError>({
   front,
   stop,
   alert,
-  resolve = m,
+  resolve = mSource,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;

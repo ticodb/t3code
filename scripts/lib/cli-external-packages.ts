@@ -109,7 +109,8 @@ export function findInlinedExternalPackages(modulePaths: Iterable<string>): {
     moduleCount += 1;
     for (const candidate of modulePath.matchAll(packagePattern)) {
       const name = candidate[1];
-      if (name === undefined || name === ".pnpm") continue;
+      if (name === undefined || name === ".pnpm" || (name !== "zod" && inlinedPackages.has(name)))
+        continue;
       inlinedPackages.add(name);
       // zod 3 is bundled on purpose for the packages that need it; see isExternalCliDependency.
       if (name === "zod" && /[\\/]\.pnpm[\\/]zod@3\./.test(modulePath)) continue;

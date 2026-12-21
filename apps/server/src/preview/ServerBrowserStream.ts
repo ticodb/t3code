@@ -10,6 +10,7 @@ import {
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
@@ -85,10 +86,16 @@ const parseMessage = (chunk: Uint8Array | string): unknown => {
   }
 };
 
+type StreamBrowser = Pick<
+  ServerBrowser.ServerBrowser["Service"],
+  "attachViewer" | "openDownload" | "answerFileChooser"
+>;
+type MirrorBrowser = Pick<BrwsrrrHost.BrwsrrrHost["Service"], "attachViewer">;
+
 // Request middleware owns tracing, including long-lived WebSocket sessions.
 const makeHandler = Effect.fnUntraced(function* (
-  browser: ServerBrowser.ServerBrowser["Service"],
-  brwsrrr: BrwsrrrHost.BrwsrrrHost["Service"] | undefined,
+  browser: StreamBrowser,
+  brwsrrr: MirrorBrowser | undefined,
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const url = requestUrl(request);
@@ -355,7 +362,7 @@ const closeReason = (setup: PreviewStreamHostSetup) => {
 
 // The request span already covers this download route.
 const serveDownload = Effect.fnUntraced(function* (
-  browser: ServerBrowser.ServerBrowser["Service"],
+  browser: StreamBrowser,
   params: URLSearchParams,
 ) {
   yield* authenticateMediaRequest(AuthOrchestrationReadScope);
@@ -378,7 +385,7 @@ const UPLOAD_MAX_FILES = 20;
 
 // The request span already covers this upload route.
 const receiveUpload = Effect.fnUntraced(
-  function* (browser: ServerBrowser.ServerBrowser["Service"], params: URLSearchParams) {
+  function* (browser: StreamBrowser, params: URLSearchParams) {
     yield* authenticateMediaRequest(AuthPreviewOperateScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
     const fs = yield* FileSystem.FileSystem;
@@ -419,15 +426,22 @@ const receiveUpload = Effect.fnUntraced(
   (effect, _browser, _params) => effect.pipe(Effect.scoped),
 );
 
-export const routeLayer = HttpRouter.use((router) =>
+export const routesFor = (browser: StreamBrowser, brwsrrr?: MirrorBrowser) =>
+  HttpRouter.use((router) =>
+    Effect.gen(function* () {
+      const platform = yield* Effect.context<
+        HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
+      >();
+      const handler = makeHandler(browser, brwsrrr).pipe(Effect.provideContext(platform));
+      yield* router.add("GET", `${PREVIEW_STREAM_ROUTE_PREFIX}/*`, handler);
+      yield* router.add("POST", `${PREVIEW_STREAM_ROUTE_PREFIX}/upload`, handler);
+    }),
+  );
+
+export const routeLayer = Layer.unwrap(
   Effect.gen(function* () {
     const browser = yield* ServerBrowser.ServerBrowser;
     const brwsrrr = Option.getOrUndefined(yield* Effect.serviceOption(BrwsrrrHost.BrwsrrrHost));
-    const platform = yield* Effect.context<
-      HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
-    >();
-    const handler = makeHandler(browser, brwsrrr).pipe(Effect.provideContext(platform));
-    yield* router.add("GET", `${PREVIEW_STREAM_ROUTE_PREFIX}/*`, handler);
-    yield* router.add("POST", `${PREVIEW_STREAM_ROUTE_PREFIX}/upload`, handler);
+    return routesFor(browser, brwsrrr);
   }),
 );

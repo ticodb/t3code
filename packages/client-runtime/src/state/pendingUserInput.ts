@@ -1,5 +1,5 @@
 import type { RuntimeRequestId } from "@t3tools/contracts";
-import { mFallback, msg, part, plural, type M } from "gt-i18n";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 import type { Nodes } from "mdast";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -371,19 +371,19 @@ function pendingUserInputStepAnswer(
   return answer === draft?.customAnswer?.trim() ? answer : optionLabel(answer);
 }
 
-function pendingUserInputCardLabel(step: PendingUserInputStep, resolve: M = mFallback) {
+function pendingUserInputCardLabel(step: PendingUserInputStep, resolve: M = mSource) {
   return step.contextLabel || resolve(msg`Card ${{ n: step.cardIndex + 1 }}`);
 }
 
 export function pendingUserInputHeaderCardLabel(
   step: PendingUserInputStep,
   multipleCards: boolean,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   return multipleCards && !step.card.context ? pendingUserInputCardLabel(step, resolve) : null;
 }
 
-export function pendingUserInputStepLabel(n: number, total: number, resolve: M = mFallback) {
+export function pendingUserInputStepLabel(n: number, total: number, resolve: M = mSource) {
   return resolve(msg`Question ${{ n }} of ${{ total }}`);
 }
 
@@ -391,7 +391,7 @@ export function pendingUserInputStepStatus(
   step: PendingUserInputStep,
   drafts: PendingUserInputDraftsByCard,
   navigation: PendingUserInputNavigation,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const answer = pendingUserInputStepAnswer(step, drafts);
   if (answer !== null) {
@@ -405,7 +405,7 @@ export function pendingUserInputStepStatus(
       } as const);
 }
 
-export function pendingUserInputGroupLabel(step: PendingUserInputStep, resolve: M = mFallback) {
+export function pendingUserInputGroupLabel(step: PendingUserInputStep, resolve: M = mSource) {
   const n = step.card.questions.length;
   const count = resolve(
     msg`${plural(
@@ -419,7 +419,7 @@ export function pendingUserInputGroupLabel(step: PendingUserInputStep, resolve: 
   return `${pendingUserInputCardLabel(step, resolve)} · ${count}`;
 }
 
-export function pendingUserInputSendLabel(n: number, resolve: M = mFallback) {
+export function pendingUserInputSendLabel(n: number, resolve: M = mSource) {
   return n === 0
     ? resolve(msg("Answer to send"))
     : resolve(
@@ -435,7 +435,7 @@ export function pendingUserInputSendLabel(n: number, resolve: M = mFallback) {
 
 export function pendingUserInputSendHints(
   plan: PendingUserInputResponsePlan,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const hints = plan.blocked.map((step) => {
     const card = pendingUserInputCardLabel(step, resolve);

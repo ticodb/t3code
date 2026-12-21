@@ -99,7 +99,7 @@ vi.mock("gt-react-native", async (importOriginal) => {
     ...gt,
     useGT: () => sourceGT,
     useLocale: () => "en",
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
   };
 });
 vi.mock("@t3tools/client-runtime/state/context-window", async (importOriginal) => ({
@@ -174,7 +174,10 @@ vi.mock("./use-thread-selection", () => ({
 vi.mock("./use-thread-detail", () => ({
   useSelectedThreadProjection: () =>
     state.projection === null ? null : { projection: state.projection },
+  useSelectedQuietThreadStructure: () =>
+    state.projection === null ? null : { projection: state.projection },
   useSelectedThreadVisibleTurnItems: () => [],
+  useSelectedQuietVisibleTurnItems: () => [],
   useSelectedThreadPendingRequests: () => state.pendingRequests,
 }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: <A>(command: A) => command }));
@@ -270,7 +273,7 @@ import {
 } from "./question-attachments";
 import { startQuestionImagePreparation } from "./question-attachment-preparation";
 import { abortComposerDraftOperations } from "./composerDraftOperations";
-import { composerDraftsAtom } from "./use-composer-drafts";
+import { appendComposerDraftText, composerDraftsAtom } from "./use-composer-drafts";
 
 const NO_SIDE_CHATS = { startSideChat: async () => false };
 
@@ -750,6 +753,50 @@ describe("mobile task permissions", () => {
         useSelectedThreadRequests().userInput.draftsByCard.get(requestId)?.[state.question.id];
       expect(answer).toMatchObject({ attachmentCount: 1 });
       expect(answer).not.toHaveProperty("selectedOptionValues");
+    },
+  );
+
+  it.each(["cancelled", "expired"] as const)(
+    "returns a typed custom answer to the thread draft when its question is %s",
+    (status) => {
+      const requestId = RuntimeRequestId.make(`unsent-${status}`);
+      const environmentId = EnvironmentId.make("secondary");
+      const threadId = ThreadId.make("thread");
+      state.draft.text = "";
+      state.pendingRequests = {
+        approvals: [],
+        userInputs: [
+          {
+            requestId,
+            createdAt: "2026-09-05T00:00:00.000Z",
+            responseCapability: "live",
+            dismissible: false,
+            questions: [state.question],
+          },
+        ],
+      };
+      const typed = "A long answer I typed but did not send";
+      useSelectedThreadRequests().onChangeUserInputCustomAnswer(
+        requestId,
+        state.question.id,
+        typed,
+      );
+
+      const announce = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
+      const request = {
+        id: requestId,
+        kind: "user_input",
+        responseCapability: { type: "message" },
+      } as const;
+      announce([{ ...request, status: "pending" }]);
+      announce([{ ...request, status }]);
+
+      const threadDraftWrites = [
+        state.draft.text,
+        ...vi.mocked(appendComposerDraftText).mock.calls,
+        ...state.mergeDraft.mock.calls,
+      ].filter((write) => JSON.stringify(write).includes(typed));
+      expect(threadDraftWrites).not.toEqual([]);
     },
   );
 

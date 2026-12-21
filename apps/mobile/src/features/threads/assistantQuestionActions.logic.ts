@@ -1,14 +1,15 @@
 import { hasQuestionLine } from "@t3tools/shared/questionLines";
 import { msg } from "gt-react-native";
 import { useMemo, useState } from "react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource } from "gt-react-native";
 
 const askActionId = "ask-as-questions";
 export const askAsQuestionsLabel = msg("Ask as questions");
 
 export function assistantQuestionMenu(
   onAsk: (() => Promise<boolean>) | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (!onAsk) return null;
   return {

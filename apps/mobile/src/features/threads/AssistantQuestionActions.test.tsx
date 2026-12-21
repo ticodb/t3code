@@ -1,7 +1,7 @@
 import { act } from "react";
 import { expect, it } from "vite-plus/test";
 import { renderHook } from "../../../test/renderHook";
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import {
   askAsQuestionsLabel,
   assistantQuestionMenu,

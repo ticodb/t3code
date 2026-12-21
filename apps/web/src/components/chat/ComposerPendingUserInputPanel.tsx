@@ -7,10 +7,12 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import {
@@ -87,6 +89,8 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   const canRespond = prompt?.responseCapability !== "not_resumable";
   const responseDisabled = disabled || isResponding || !canRespond;
   const autoAdvanceTimerRef = useRef<number | null>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const questionTextId = useId();
   const advance = useStableCallback(onAdvance);
   const [optimisticSingleSelect, setOptimisticSingleSelect] = useState<{
     stepKey: string;
@@ -128,6 +132,9 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     return clearAutoAdvance;
   }, [activeStep?.key, overview, responseDisabled]);
 
+  // The panel's own window: a thread pop-out has its own keys and focus.
+  const ownerDocument = useOwnerWindow().document;
+
   const handleOptionSelection = (questionId: string, optionValue: string) => {
     if (responseDisabled || !activeStep) return;
     if (activeQuestion?.multiSelect) {
@@ -142,7 +149,15 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     if (multipleQuestions && questionIndex === steps.length - 1) return;
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
-      advance();
+      const hadFocus = optionsRef.current?.contains(ownerDocument.activeElement) ?? false;
+      flushSync(advance);
+      // The next question's options replace the focused one, so focus would fall to <body>.
+      const options = optionsRef.current;
+      if (!hadFocus || !options || options.contains(ownerDocument.activeElement)) return;
+      (
+        options.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+        options.querySelector<HTMLElement>("button")
+      )?.focus();
     }, 200);
   };
 
@@ -152,8 +167,6 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     activeQuestion && !responseDisabled && !isCollapsed && !overview && !backgroundThread
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
-  // The panel's own window: a thread pop-out has its own keys and focus.
-  const ownerDocument = useOwnerWindow().document;
   const answerBoxFocused = useSyncExternalStore(
     (onChange) => subscribeToDocumentFocus(ownerDocument, onChange),
     () => isComposerEditorElement(ownerDocument.activeElement),
@@ -427,15 +440,22 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
                   className={cn("pb-1 text-xs text-muted-foreground", questionTextAlign)}
                 />
               ) : null}
-              <ChatMarkdown
-                text={activeQuestion.question}
-                cwd={cwd}
-                threadRef={threadRef}
-                lineBreaks
-                className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
-              />
+              <div id={questionTextId}>
+                <ChatMarkdown
+                  text={activeQuestion.question}
+                  cwd={cwd}
+                  threadRef={threadRef}
+                  lineBreaks
+                  className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
+                />
+              </div>
               {/* Rows span the header row's width so the radios align with the question text and the shortcut column sits under the dismiss button. */}
-              <div className="-ms-2 mt-1.5 sm:-ms-1.5">
+              <div
+                ref={optionsRef}
+                role="group"
+                aria-labelledby={questionTextId}
+                className="-ms-2 mt-1.5 sm:-ms-1.5"
+              >
                 {activeQuestion.options.map((option, index) => {
                   const optionValue = option.value ?? option.label;
                   const isOptimisticallySelected =
