@@ -32,12 +32,11 @@ import {
   type TerminalMetadataStreamEvent,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import {
-  ConnectionDriver,
-  type ConnectionAttemptError,
-  type ConnectionCatalogEntry,
-  type EnvironmentConnectionLease,
-  type RouteCheck,
+import type {
+  ConnectionAttemptError,
+  ConnectionCatalogEntry,
+  EnvironmentConnectionLease,
+  RouteCheck,
 } from "@t3tools/client-runtime/connection";
 import type { WsRpcProtocolClient } from "@t3tools/client-runtime/rpc";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
@@ -714,7 +713,13 @@ export async function installFakeConnection(
 ): Promise<Disposable> {
   using stack = new DisposableStack();
   stack.use(installFakeEnvironment(threads, options));
-  const [{ connectionAtomRuntime, makeConnectionLayer }, { appAtomRegistry }] = await Promise.all([
+  // Driver mock factories import this fixture, so loading ConnectionDriver at module scope deadlocks them.
+  const [
+    { ConnectionDriver },
+    { connectionAtomRuntime, makeConnectionLayer },
+    { appAtomRegistry },
+  ] = await Promise.all([
+    import("@t3tools/client-runtime/connection"),
     import("../src/connection/runtime"),
     import("../src/rpc/atomRegistry"),
   ]);
