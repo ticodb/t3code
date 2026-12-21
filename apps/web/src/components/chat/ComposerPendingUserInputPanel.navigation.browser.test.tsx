@@ -241,7 +241,9 @@ it("keeps keyboard focus on the options when an answer moves to the next questio
     />,
   );
   using _timers = fakeTimers();
-  const option = screen.getByRole("button", { name: /Incremental/ });
+  const option = screen
+    .getByRole("group", { name: /Choose for question/ })
+    .getByRole("button", { name: /Incremental/ });
   option.element().focus();
   await userEvent.keyboard("{Enter}");
   await act(() => vi.advanceTimersByTime(200));
